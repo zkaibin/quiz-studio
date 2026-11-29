@@ -1256,6 +1256,43 @@ import {
     else showDistrictMenu();
   }
 
+  // Minimap atlas must exist before the first menu backdrop (open mode draws it).
+  const mapLayer = document.createElement('canvas');
+  mapLayer.width = mapLayer.height = minimap.width;
+  function buildMapLayer() {
+    const c = mapLayer.getContext('2d');
+    const k = mapLayer.width / SIZE;
+    const city = currentCity();
+    c.fillStyle = city.style.minimapSea || '#7fb2c9';
+    c.fillRect(0, 0, mapLayer.width, mapLayer.height);
+    for (let i = 0; i < GRID; i++) {
+      for (let j = 0; j < GRID; j++) {
+        c.fillStyle = DISTRICT_COLORS[cellInfo(i, j).kind];
+        c.fillRect(i * PITCH * k, j * PITCH * k, PITCH * k + 0.5, PITCH * k + 0.5);
+      }
+    }
+    c.strokeStyle = '#fbfaf3';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    if (usesOrganicLayout(city)) {
+      for (let i = 0; i <= GRID; i++) {
+        c.moveTo(avenueX(i, 0, city) * k, 0);
+        for (let j = 1; j <= GRID; j++) c.lineTo(avenueX(i, j * PITCH, city) * k, j * PITCH * k);
+      }
+      for (let j = 0; j <= GRID; j++) {
+        c.moveTo(0, streetZ(j, 0, city) * k);
+        for (let i = 1; i <= GRID; i++) c.lineTo(i * PITCH * k, streetZ(j, i * PITCH, city) * k);
+      }
+    } else {
+      for (let n = 0; n <= GRID; n++) {
+        c.moveTo(n * PITCH * k, 0); c.lineTo(n * PITCH * k, SIZE * k);
+        c.moveTo(0, n * PITCH * k); c.lineTo(SIZE * k, n * PITCH * k);
+      }
+    }
+    c.stroke();
+  }
+  buildMapLayer();
+
   menuBackdropReady = true;
   syncMenuBackdrop();
 
@@ -1356,43 +1393,6 @@ import {
     player.rotation.set(0, 0, 0);
     carModel.userData.frontPivots.forEach((p) => { p.rotation.y = 0; });
   }
-
-  // Static map layer for the minimap: district colours per block and the road grid.
-  const mapLayer = document.createElement('canvas');
-  mapLayer.width = mapLayer.height = minimap.width;
-  function buildMapLayer() {
-    const c = mapLayer.getContext('2d');
-    const k = mapLayer.width / SIZE;
-    const city = currentCity();
-    c.fillStyle = city.style.minimapSea || '#7fb2c9';
-    c.fillRect(0, 0, mapLayer.width, mapLayer.height);
-    for (let i = 0; i < GRID; i++) {
-      for (let j = 0; j < GRID; j++) {
-        c.fillStyle = DISTRICT_COLORS[cellInfo(i, j).kind];
-        c.fillRect(i * PITCH * k, j * PITCH * k, PITCH * k + 0.5, PITCH * k + 0.5);
-      }
-    }
-    c.strokeStyle = '#fbfaf3';
-    c.lineWidth = 1.2;
-    c.beginPath();
-    if (usesOrganicLayout(city)) {
-      for (let i = 0; i <= GRID; i++) {
-        c.moveTo(avenueX(i, 0, city) * k, 0);
-        for (let j = 1; j <= GRID; j++) c.lineTo(avenueX(i, j * PITCH, city) * k, j * PITCH * k);
-      }
-      for (let j = 0; j <= GRID; j++) {
-        c.moveTo(0, streetZ(j, 0, city) * k);
-        for (let i = 1; i <= GRID; i++) c.lineTo(i * PITCH * k, streetZ(j, i * PITCH, city) * k);
-      }
-    } else {
-      for (let n = 0; n <= GRID; n++) {
-        c.moveTo(n * PITCH * k, 0); c.lineTo(n * PITCH * k, SIZE * k);
-        c.moveTo(0, n * PITCH * k); c.lineTo(SIZE * k, n * PITCH * k);
-      }
-    }
-    c.stroke();
-  }
-  buildMapLayer();
 
   // Switching city: swap the map, style and routes, then pick that city's first route.
   function selectCity(city) {
@@ -2140,14 +2140,23 @@ import {
       return;
     }
 
+    const sessionAtClaim = driveSessionId || newDriveSessionId();
     try {
-      const claim = await store.claimDriveReward({
-        claimId: driveSessionId || newDriveSessionId(),
-        amount: baseEarned,
-        dailyAmount: dailyPart,
-        dailyId: dailyPart > 0 ? dailyChallenge.id : null,
-        kind: mode
-      });
+      // Cap wait so a hung Firestore write cannot soft-lock "Drive again".
+      const claim = await Promise.race([
+        store.claimDriveReward({
+          claimId: sessionAtClaim,
+          amount: baseEarned,
+          dailyAmount: dailyPart,
+          dailyId: dailyPart > 0 ? dailyChallenge.id : null,
+          kind: mode
+        }),
+        new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('Reward claim timed out')), 8000);
+        })
+      ]);
+      // User already started another drive — drop stale claim UI.
+      if (sessionAtClaim !== driveSessionId) return;
       rewardsSettled = true;
       pendingResults = null;
       if (dailyPart > 0 && claim.awarded > 0 && claim.reason !== 'duplicate') {
@@ -2173,10 +2182,12 @@ import {
       }
     } catch (error) {
       console.warn('Could not save trip points.', error);
-      // Keep unsettled so Drive again can retry the same claimId (idempotent).
-      tripPointsOut.textContent = `+${displayTotal} points could not be saved. Tap Drive again to retry.`;
+      if (sessionAtClaim !== driveSessionId) return;
+      // Keep unsettled so a later Drive again can retry the same claimId (idempotent).
+      tripPointsOut.textContent = `+${displayTotal} points could not be saved. Tap Drive again to retry, or it will start a new drive.`;
     } finally {
-      payoutInFlight = false;
+      // Only the active session owns the lock; a newer Drive again already cleared it.
+      if (sessionAtClaim === driveSessionId) payoutInFlight = false;
     }
   }
 
@@ -2942,19 +2953,56 @@ import {
       }
       forward = speed;
     } else {
+      // District corridor (and any other grounded highway rail): same car, same nitro flight.
       heading = THREE.MathUtils.clamp(heading + turnRate * delta, -headingLimit - 0.05, headingLimit + 0.05);
       let x = player.position.x + speed * Math.sin(heading) * delta;
-      // Kerb: scraping the side bleeds speed and turns the nose back onto the road (wider circuit asphalt)
-      const edge = Math.abs(x) - 9.6;
-      if (edge > 0) {
-        speed *= 1 - Math.min(0.9, delta * (isRace() ? 0.55 : 1.2) * (1 + edge));
-        heading -= Math.sign(x) * Math.min(Math.abs(heading) + 0.05, delta * 1.4) * (Math.sign(heading) === Math.sign(x) ? 1 : 0.2);
-        x = THREE.MathUtils.clamp(x, -10.4, 10.4);
+      const districtFlying = currentCar.fly && altitude > 1.5;
+      if (!districtFlying) {
+        // Kerb: scraping the side bleeds speed and turns the nose back onto the road.
+        const edge = Math.abs(x) - 9.6;
+        if (edge > 0) {
+          speed *= 1 - Math.min(0.9, delta * (isRace() ? 0.55 : 1.2) * (1 + edge));
+          heading -= Math.sign(x) * Math.min(Math.abs(heading) + 0.05, delta * 1.4) * (Math.sign(heading) === Math.sign(x) ? 1 : 0.2);
+          x = THREE.MathUtils.clamp(x, -10.4, 10.4);
+        }
+      } else {
+        // Airborne over the corridor — wider lateral freedom, no sticky kerb.
+        x = THREE.MathUtils.clamp(x, -24, 24);
       }
       player.position.x = x;
       forward = speed * Math.cos(heading);
       // Highway scroll speed matches throttle — meter follows the same value.
       displaySpeed = Math.abs(speed);
+
+      if (currentCar.fly) {
+        const maxAlt = currentCar.maxAlt || 30;
+        const thrusting = driving && isPressed('nitro') && nitro > 0;
+        climb += (thrusting ? 34 : -7.2) * delta;
+        climb = THREE.MathUtils.clamp(climb, -16, 22);
+        if (thrusting) nitro = Math.max(0, nitro - delta * 0.028);
+        else nitro = Math.min(1, nitro + delta * (altitude < 0.2 ? 0.3 : 0.045));
+        altitude += climb * delta;
+        if (altitude >= maxAlt) { altitude = maxAlt; climb = Math.min(climb, 0); }
+        if (altitude <= 0) {
+          if (altitude < -climb * delta - 0.01 && climb < -9) {
+            impactShake = Math.max(impactShake, 0.18);
+            pulseImpact(0.22);
+          }
+          altitude = 0;
+          climb = Math.max(climb, 0);
+          if (!thrusting) climb = 0;
+        }
+        nitroFx = THREE.MathUtils.lerp(nitroFx, thrusting ? 1 : (altitude > 0.3 ? 0.18 : 0), Math.min(1, delta * 10));
+        if (carModel.userData.setThrust) carModel.userData.setThrust(nitroFx, clock);
+        nitroBar.style.width = `${Math.round(nitro * 100)}%`;
+        altOutput.textContent = String(Math.round(altitude));
+        player.position.y = altitude;
+      } else {
+        altitude = 0;
+        climb = 0;
+        nitroFx = 0;
+        player.position.y = THREE.MathUtils.lerp(player.position.y, 0, Math.min(1, delta * 14));
+      }
     }
 
     wheelAngle += (speed * delta) / (carModel.userData.wheelRadius || 0.35);
@@ -3011,7 +3059,8 @@ import {
       go: driving, playerTop: stats.top, playerAccel: stats.accel, length: route.length
     });
     collisionCooldown = Math.max(0, collisionCooldown - delta);
-    if (collisionCooldown === 0 && driving) {
+    // Flying cars clear the traffic deck — no bumper scrapes in the air.
+    if (collisionCooldown === 0 && driving && !(currentCar.fly && altitude > 1.5)) {
       const hit = trafficSystem.findCollision(player.position.x);
       if (hit) {
         collisionCooldown = isRace() ? 0.85 : 1.3;
@@ -3134,14 +3183,19 @@ import {
     });
   }
   document.getElementById('trip-again').addEventListener('click', async () => {
-    if (payoutInFlight) return;
-    // Network failure: retry the same session claim (Firestore claim doc makes this safe).
-    if (!rewardsSettled && pendingResults) {
-      await showResults(pendingResults);
-      return;
+    // Best-effort: retry a failed/hung claim briefly, then always start a new drive.
+    // A hung Firestore payout used to soft-lock this button forever (payoutInFlight).
+    if (!rewardsSettled && pendingResults && !payoutInFlight) {
+      await Promise.race([
+        showResults(pendingResults).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 2500))
+      ]);
     }
-    if (!rewardsSettled) return;
+    payoutInFlight = false;
+    rewardsSettled = true;
+    pendingResults = null;
     tripPanelDone.classList.add('hidden');
+    hint.style.display = '';
     startDrive();
   });
   document.getElementById('trip-menu').addEventListener('click', () => {
