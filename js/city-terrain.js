@@ -8,7 +8,9 @@ export const TERRAIN_ROAD_HALF = 14;
 export const TERRAIN_DRIVE_LIMIT = 14.5;
 
 const BEND_AMP = 10;
-const HILL_PEAK = 5;
+// Keep open-city hills subtle — steep rolls made the chassis/camera bob at 200+ km/h
+// while district mode (flat corridor) stayed silky.
+const HILL_PEAK = 1.25;
 // Roughly 30% of avenues/streets bend; the rest stay arrow-straight.
 const BEND_CHANCE = 3; // out of 10
 
@@ -73,10 +75,19 @@ export function streetZ(line, x, city) {
 export function groundHeight(x, z, city) {
   if (!usesOrganicLayout(city)) return 0;
   const s = (hash(7, 9, citySalt(city)) % 500) / 80;
-  const h1 = Math.sin(x * 0.0036 + s) * Math.cos(z * 0.0030 - s * 0.5);
-  const h2 = Math.sin((x + z) * 0.0020 + s * 1.3) * 0.45;
-  const raw = (h1 * 0.6 + h2) * HILL_PEAK;
-  return Math.max(0, raw + HILL_PEAK * 0.25);
+  // Long wavelengths only — short ripples read as road shake at hyper speed.
+  const h1 = Math.sin(x * 0.00115 + s) * Math.cos(z * 0.00095 - s * 0.5);
+  const h2 = Math.sin((x + z) * 0.00065 + s * 1.3) * 0.35;
+  const raw = (h1 * 0.55 + h2) * HILL_PEAK;
+  return Math.max(0, raw + HILL_PEAK * 0.2);
+}
+
+/** Approx |grad h| for harness / tuning — open-city roads should stay near-flat. */
+export function groundSlopeMagnitude(x, z, city, eps = 1.5) {
+  if (!usesOrganicLayout(city)) return 0;
+  const hx = (groundHeight(x + eps, z, city) - groundHeight(x - eps, z, city)) / (2 * eps);
+  const hz = (groundHeight(x, z + eps, city) - groundHeight(x, z - eps, city)) / (2 * eps);
+  return Math.hypot(hx, hz);
 }
 
 // Nearest road centre: which axis, centre-line coord, lateral offset, and road heading.

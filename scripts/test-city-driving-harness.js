@@ -36,6 +36,7 @@ import {
   todayKey
 } from '../js/city-garage.js';
 import { CARS, computeStats, maxSteerAngle, defaultUpgrades } from '../js/city-cars.js';
+import { groundSlopeMagnitude, groundHeight } from '../js/city-terrain.js';
 
 const DT = 1 / 60;
 
@@ -263,6 +264,31 @@ assert.equal(flyingAllowedInMode('garage'), false);
   assert.ok(blend.flyCruise > 0.8);
   assert.ok(blend.hyperBlend < 0.25);
   assert.equal(blend.ultraHyper, false);
+}
+
+
+// ---------------------------------------------------------------------------
+// 5) Open-city road smoothness (gentle hills, not washboard)
+// ---------------------------------------------------------------------------
+{
+  const earthCity = { id: 'singapore', planet: false, wrap: false, grid: 12 };
+  let maxSlope = 0;
+  let maxDy = 0;
+  let prev = groundHeight(0, 0, earthCity);
+  for (let i = 0; i < 400; i++) {
+    const x = i * 2.5;
+    const z = i * 1.1;
+    const slope = groundSlopeMagnitude(x, z, earthCity);
+    if (slope > maxSlope) maxSlope = slope;
+    const y = groundHeight(x, z, earthCity);
+    const dy = Math.abs(y - prev);
+    if (dy > maxDy) maxDy = dy;
+    prev = y;
+  }
+  assert.ok(maxSlope < 0.01, `open-city slope should be near-flat, got ${maxSlope}`);
+  assert.ok(maxDy < 0.04, `2.5m step height jump too large: ${maxDy}`);
+  // ~86 m/s * maxSlope ≈ vertical rate; keep under ~1 m/s for a calm ride.
+  assert.ok(86 * maxSlope < 1.0, `vertical rate at hyper speed too high: ${86 * maxSlope}`);
 }
 
 console.log('city-driving-harness tests OK');
