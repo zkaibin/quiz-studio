@@ -264,16 +264,7 @@ function curbRibbon(curve, halfW, sideSign, samples = 200) {
   return geo;
 }
 
-function nearestOnCurve(curve, x, y, z, samples = 240) {
-  let bestT = 0;
-  let bestD = Infinity;
-  const p = new THREE.Vector3();
-  for (let i = 0; i <= samples; i++) {
-    const t = i / samples;
-    curve.getPointAt(t, p);
-    const d = (p.x - x) ** 2 + (p.z - z) ** 2;
-    if (d < bestD) { bestD = d; bestT = t; }
-  }
+function refineNear(curve, x, z, bestT, samples, p) {
   let lo = bestT - 2 / samples;
   let hi = bestT + 2 / samples;
   for (let k = 0; k < 8; k++) {
@@ -287,7 +278,43 @@ function nearestOnCurve(curve, x, y, z, samples = 240) {
     const d1 = (p.x - x) ** 2 + (p.z - z) ** 2;
     if (d0 < d1) hi = t1; else lo = t0;
   }
-  const t = (((lo + hi) / 2) % 1 + 1) % 1;
+  return (((lo + hi) / 2) % 1 + 1) % 1;
+}
+
+function nearestOnCurve(curve, x, y, z, samples = 240, hintT = null) {
+  let bestT = 0;
+  let bestD = Infinity;
+  const p = new THREE.Vector3();
+
+  // Warm-start: cars rarely jump far along the ribbon between queries — search locally first.
+  if (hintT != null && Number.isFinite(hintT)) {
+    const window = Math.max(12, Math.floor(samples * 0.08));
+    for (let i = -window; i <= window; i++) {
+      const t = ((hintT + i / samples) % 1 + 1) % 1;
+      curve.getPointAt(t, p);
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < bestD) { bestD = d; bestT = t; }
+    }
+    // Accept local minimum when clearly near the track (runoff is large; 90² covers curb/grass).
+    if (bestD < 90 * 90) {
+      const t = refineNear(curve, x, z, bestT, samples, p);
+      curve.getPointAt(t, p);
+      const tangent = curve.getTangentAt(t).normalize();
+      const side = Math.sign((x - p.x) * (-tangent.z) - (z - p.z) * tangent.x) || 1;
+      const lat = side * Math.hypot(x - p.x, z - p.z);
+      return { t, point: p.clone(), tangent, heading: Math.atan2(tangent.x, -tangent.z), lateral: lat, dist: Math.hypot(x - p.x, z - p.z) };
+    }
+    bestT = 0;
+    bestD = Infinity;
+  }
+
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples;
+    curve.getPointAt(t, p);
+    const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+    if (d < bestD) { bestD = d; bestT = t; }
+  }
+  const t = refineNear(curve, x, z, bestT, samples, p);
   curve.getPointAt(t, p);
   const tangent = curve.getTangentAt(t).normalize();
   const side = Math.sign((x - p.x) * (-tangent.z) - (z - p.z) * tangent.x) || 1;
@@ -380,6 +407,7 @@ export function createPlanetOrbitTrack() {
     get circuit() { return active; },
     sample,
     project,
+    beginFrame() {},
     isOnTrack,
     heightAt,
     clampToTrack,
@@ -576,8 +604,23 @@ export function createCircuitTrack({ scene, renderer, circuit }) {
     return { t: u, point, tangent, heading: Math.atan2(tangent.x, -tangent.z) };
   }
 
+  // Per-frame spatial cache + warm-start t — high-speed canDrive/substeps hit project many times.
+  let projectHintT = 0;
+  const projectCache = new Map();
+  const PROJECT_Q = 0.25;
+
+  function beginFrame() {
+    projectCache.clear();
+  }
+
   function project(x, z) {
-    return nearestOnCurve(curve, x, 0, z);
+    const key = `${Math.round(x / PROJECT_Q)}:${Math.round(z / PROJECT_Q)}`;
+    const cached = projectCache.get(key);
+    if (cached) return cached;
+    const hit = nearestOnCurve(curve, x, 0, z, 240, projectHintT);
+    projectHintT = hit.t;
+    projectCache.set(key, hit);
+    return hit;
   }
 
   function isOnTrack(x, z, margin = 0.6) {
@@ -647,6 +690,7 @@ export function createCircuitTrack({ scene, renderer, circuit }) {
     get circuit() { return active; },
     sample,
     project,
+    beginFrame,
     isOnTrack,
     heightAt,
     clampToTrack,
