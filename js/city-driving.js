@@ -17,6 +17,12 @@ import {
   computeCameraFollow,
   applyCameraShake
 } from './city-driving-camera.js';
+import {
+  normalizeResultsPayload,
+  buildResultsBoardHTML,
+  describeClaimOutcome,
+  describeClaimFailure
+} from './city-driving-results.js';
 import { createCircuitTrack, createPlanetOrbitTrack, circuitById, circuitsFor } from './city-circuit.js';
 import {
   PITCH, GRID, SIZE, DRIVE_LIMIT, setCity, currentCity, cellInfo, infoAt, isDrivable, isFreeDrivable,
@@ -2125,7 +2131,7 @@ import {
       dailyBonus = 0,
       racing = false,
       rows = null
-    } = payload || {};
+    } = normalizeResultsPayload(payload);
 
     // One successful payout per completed drive — blocks double finish / re-entrant UI.
     if (rewardsSettled) {
@@ -2146,7 +2152,7 @@ import {
     tripSummary.textContent = summary;
     resultsBoard.hidden = !racing;
     if (racing && rows) {
-      resultsBoard.innerHTML = rows.map((r, i) => `<li class="${r.you ? 'you' : ''}"><span>${i + 1}. ${r.you ? 'You' : `${r.name} · ${r.car}`}</span><span>${r.finished ? formatTime(r.time) : 'DNF'}</span></li>`).join('');
+      resultsBoard.innerHTML = buildResultsBoardHTML(rows, formatTime);
     }
     if (unlockedThisSession.length) {
       tripMilestones.hidden = false;
@@ -2201,28 +2207,13 @@ import {
       }
       await persistProgressCloud();
       refreshDailyCard();
-      if (claim.reason === 'duplicate') {
-        tripPointsOut.textContent = 'Rewards already claimed for this drive.';
-      } else if (claim.reason === 'day-cap' || (claim.dayCapHit && claim.awarded === 0)) {
-        tripPointsOut.textContent = 'Daily City Drive point limit reached.';
-      } else if (claim.awarded <= 0) {
-        tripPointsOut.textContent = 'No points this run';
-      } else if (claim.reason === 'partial') {
-        tripPointsOut.textContent = `+${claim.awarded} points (daily cap) · total ${store.points}`;
-      } else {
-        tripPointsOut.textContent = `+${claim.awarded} points · total ${store.points}`;
-      }
+      tripPointsOut.textContent = describeClaimOutcome({ claim, points: store.points });
     } catch (error) {
       console.warn('Could not save trip points.', error);
       if (sessionAtClaim !== driveSessionId) return;
       // Keep unsettled so a later Drive again can retry the same claimId (idempotent).
       const code = error?.code || error?.message || '';
-      const hintText = /permission|insufficient/i.test(String(code))
-        ? 'Permission denied saving points — try Drive again, or re-sign in.'
-        : /timeout/i.test(String(code))
-          ? 'Saving points timed out. Tap Drive again to retry.'
-          : `+${displayTotal} points could not be saved. Tap Drive again to retry, or it will start a new drive.`;
-      tripPointsOut.textContent = hintText;
+      tripPointsOut.textContent = describeClaimFailure({ code, displayTotal });
     } finally {
       // Only the active session owns the lock; a newer Drive again already cleared it.
       if (sessionAtClaim === driveSessionId) payoutInFlight = false;
