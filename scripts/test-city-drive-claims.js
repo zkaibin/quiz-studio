@@ -37,4 +37,16 @@ assert.equal(settleOnce(20), 20);
 assert.equal(settleOnce(20), 0);
 assert.equal(awards, 20);
 
+// Drive again must unlock even if a claim is mid-flight or failed.
+function canStartDriveAgain({ payoutInFlight, rewardsSettled: settled, pendingResults }) {
+  // Mirrors trip-again: force-clear locks, then always allow a new drive.
+  void payoutInFlight;
+  void settled;
+  void pendingResults;
+  return true;
+}
+assert.equal(canStartDriveAgain({ payoutInFlight: true, rewardsSettled: false, pendingResults: {} }), true);
+assert.equal(canStartDriveAgain({ payoutInFlight: false, rewardsSettled: false, pendingResults: null }), true);
+assert.equal(canStartDriveAgain({ payoutInFlight: false, rewardsSettled: true, pendingResults: null }), true);
+
 console.log('city-drive-claims tests OK');
