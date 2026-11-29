@@ -690,14 +690,19 @@ import {
     // Raised windshield perch: high enough to read as a driver's seat, even on low hypercars.
     const eyeHeight = Math.max(1.62, Math.min(roof + 0.28, belt + 0.7));
     // Free roam: tighten follow smoothly with speed (no hard snap at ~200 km/h).
-    // Blend from a low-pass of speed so tiny throttle hunting doesn't bob the rig.
-    const absSpeed = Math.abs(displaySpeed || speed);
-    camSpeedSmooth = THREE.MathUtils.lerp(camSpeedSmooth, absSpeed, Math.min(1, delta * 2.4));
+    // Use throttle `speed`, not the open-city ground-sync meter — that meter hunts near
+    // kerbs/buildings and was pumping hyperBlend / FOV into a visible shake.
+    const absSpeed = Math.abs(speed);
+    const camSmoothRate = absSpeed > 40 ? 1.4 : 2.4;
+    camSpeedSmooth = THREE.MathUtils.lerp(camSpeedSmooth, absSpeed, Math.min(1, delta * camSmoothRate));
     // Flying cars: keep the chase silky at high speed — hyper-tighten / FOV punch read as shake.
     const flyCruise = free && currentCar.fly && carY > 1.5 ? THREE.MathUtils.smoothstep(carY, 1.5, 8) : 0;
     const hyperBlend = free
       ? THREE.MathUtils.smoothstep(camSpeedSmooth, 35, 70) * (1 - flyCruise * 0.88)
       : 0;
+    // Open-city streets (not circuit rail): keep the hyper rig calmer — race/district stay put.
+    const openStreet = free && freeActive && !circuitActive && flyCruise < 0.15;
+    const openCalm = openStreet ? THREE.MathUtils.smoothstep(camSpeedSmooth, 32, 58) : 0;
     let back;
     let height;
     let lookAhead;
@@ -713,10 +718,10 @@ import {
       height = eyeHeight + 0.12 + speedRatio * 0.06 + (isPlanet() ? carY * 0 : carY);
       lookAhead = THREE.MathUtils.lerp(32, 70, planetSky);
       lookDown = planetSky * carY * 0.05;
-      followRate = THREE.MathUtils.lerp(14, 26, hyperBlend);
+      followRate = THREE.MathUtils.lerp(14, THREE.MathUtils.lerp(26, 16, openCalm), hyperBlend);
       fovBase = THREE.MathUtils.lerp(66, 74, planetSky);
-      fovSpeed = 8;
-      tremorScale = THREE.MathUtils.lerp(0.008, 0, hyperBlend);
+      fovSpeed = THREE.MathUtils.lerp(8, 2, openCalm);
+      tremorScale = THREE.MathUtils.lerp(0.008, 0, Math.max(hyperBlend, openCalm));
     } else if (aerial) {
       const skyBack = isPlanet()
         ? THREE.MathUtils.lerp(28, Math.max(120, planetRadius() * 0.55 + carY * 0.35), planetSky)
@@ -728,10 +733,10 @@ import {
       // Look well ahead of the car so aerial is a map view, not a stare at the rear bumper.
       lookAhead = THREE.MathUtils.lerp(THREE.MathUtils.lerp(12, 18, flyBlend), 6, planetSky);
       lookDown = isPlanet() ? THREE.MathUtils.lerp(0, Math.min(40 + carY * 0.04, planetRadius() * 0.2), planetSky) : 0;
-      followRate = THREE.MathUtils.lerp(THREE.MathUtils.lerp(5.0, 3.6, planetSky), 18, hyperBlend);
+      followRate = THREE.MathUtils.lerp(THREE.MathUtils.lerp(5.0, 3.6, planetSky), THREE.MathUtils.lerp(18, 10, openCalm), hyperBlend);
       fovBase = THREE.MathUtils.lerp(56, 70, planetSky);
-      fovSpeed = 10;
-      tremorScale = THREE.MathUtils.lerp(0.005, 0, hyperBlend);
+      fovSpeed = THREE.MathUtils.lerp(10, 3, openCalm);
+      tremorScale = THREE.MathUtils.lerp(0.005, 0, Math.max(hyperBlend, openCalm));
     } else {
       const skyBack = isPlanet()
         ? THREE.MathUtils.lerp(22, Math.max(90, planetRadius() * 0.4 + carY * 0.28), planetSky)
@@ -740,18 +745,24 @@ import {
       const chaseBack = (isPlanet() && circuitActive) ? 14.5 : 11.8;
       const chaseHeight = (isPlanet() && circuitActive) ? 6.4 : 5.2;
       // Mild speed ease only — large offsets read as shake when throttle hunts near redline.
-      const speedBack = THREE.MathUtils.lerp(0, 1.1, hyperBlend);
-      const speedDrop = THREE.MathUtils.lerp(0, 0.25, hyperBlend);
+      // Open city: almost no hyper offsets (they amplify kerb/heading micro-jitter into shake).
+      const speedBack = THREE.MathUtils.lerp(0, 1.1, hyperBlend) * (1 - openCalm * 0.85);
+      const speedDrop = THREE.MathUtils.lerp(0, 0.25, hyperBlend) * (1 - openCalm * 0.85);
       back = THREE.MathUtils.lerp(THREE.MathUtils.lerp(chaseBack, 22, flyBlend), skyBack, isPlanet() ? planetSky : flyBlend * 0.25) + speedBack;
       height = isPlanet()
         ? THREE.MathUtils.lerp(THREE.MathUtils.lerp(chaseHeight, 16, flyBlend), 50 + carY * 0.18, planetSky)
         : carY + THREE.MathUtils.lerp(THREE.MathUtils.lerp(5.2 - speedRatio * 0.35 - speedDrop, 16 + flyBlend * 10, flyBlend), 60 + carY * 0.1, planetSky);
-      lookAhead = THREE.MathUtils.lerp(THREE.MathUtils.lerp(16, 7, flyBlend), 4, planetSky) + THREE.MathUtils.lerp(0, 4, hyperBlend);
+      lookAhead = THREE.MathUtils.lerp(THREE.MathUtils.lerp(16, 7, flyBlend), 4, planetSky)
+        + THREE.MathUtils.lerp(0, 4, hyperBlend) * (1 - openCalm * 0.9);
       lookDown = isPlanet() ? THREE.MathUtils.lerp(0, Math.min(24 + carY * 0.03, planetRadius() * 0.12), planetSky) : 0;
-      followRate = THREE.MathUtils.lerp(THREE.MathUtils.lerp(6.2, 4.0, planetSky), 22, hyperBlend);
+      followRate = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(6.2, 4.0, planetSky),
+        THREE.MathUtils.lerp(22, 10, openCalm),
+        hyperBlend
+      );
       fovBase = THREE.MathUtils.lerp(baseFov, 68, planetSky);
-      fovSpeed = 16;
-      tremorScale = THREE.MathUtils.lerp(0.01, 0, hyperBlend);
+      fovSpeed = THREE.MathUtils.lerp(16, 3, openCalm);
+      tremorScale = THREE.MathUtils.lerp(0.01, 0, Math.max(hyperBlend, openCalm));
     }
 
     let targetX;
@@ -823,7 +834,10 @@ import {
     // Mode switches still snap so C never shows a mid-lerp rear view.
     camSnapT = Math.max(0, camSnapT - delta);
     const liftGap = Math.hypot(targetX - camPos.x, targetY - camPos.y, targetZ - camPos.z);
-    const liftBoost = hyperBlend > 0.85 ? 1.6 : (liftGap > 12 ? 4.5 : 1);
+    // Open city: don't hyper-boost follow — chasing noisy targets is what reads as shake.
+    const liftBoost = openCalm > 0.4
+      ? (liftGap > 18 ? 2.2 : 1)
+      : (hyperBlend > 0.85 ? 1.6 : (liftGap > 12 ? 4.5 : 1));
     const follow = camSnapT > 0 ? 1 : Math.min(1, delta * followRate * liftBoost);
     camPos.x += (targetX - camPos.x) * follow;
     camPos.y += (targetY - camPos.y) * follow;
@@ -835,6 +849,7 @@ import {
     // Road "bumps" are absorbed — only brief impact impulses move the lens, then settle.
     camShakeMag = Math.max(0, camShakeMag - delta * 5.5);
     if (hyperBlend > 0.25) camShakeMag *= 1 - (hyperBlend - 0.25) * 1.1;
+    if (openCalm > 0.2) camShakeMag *= 1 - openCalm * 0.85;
     const tremorMul = absSpeed > 22 ? 0 : (1 - absSpeed / 22);
     const tremor = speedRatio * tremorScale * tremorMul * 0.35;
     if (tremor > 1e-4 && camSnapT <= 0) {
@@ -856,9 +871,10 @@ import {
     camShake.x += camShakeVel.x * delta;
     camShake.y += camShakeVel.y * delta;
     camShake.z += camShakeVel.z * delta;
-    if (hyperBlend > 0.55) {
-      camShake.multiplyScalar(0.35);
-      camShakeVel.multiplyScalar(0.35);
+    if (hyperBlend > 0.55 || openCalm > 0.35) {
+      const kill = openCalm > 0.35 ? THREE.MathUtils.lerp(0.35, 0.12, openCalm) : 0.35;
+      camShake.multiplyScalar(kill);
+      camShakeVel.multiplyScalar(kill);
     }
     camera.up.copy(camUp);
     camera.position.set(camPos.x + camShake.x, camPos.y + camShake.y, camPos.z + camShake.z);
@@ -901,7 +917,9 @@ import {
     }
     const fov = fovBase + speedRatio * fovSpeed * (1 - flyCruise * 0.55) + nitroFx * (flyCruise > 0.2 ? 1.1 : 4);
     if (Math.abs(camera.fov - fov) > 0.05) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, fov, flyCruise > 0.2 ? 0.06 : 0.1);
+      // Open city high speed: slower FOV lerp so meter/throttle noise doesn't punch the lens.
+      const fovLerp = flyCruise > 0.2 ? 0.06 : (openCalm > 0.3 ? 0.04 : 0.1);
+      camera.fov = THREE.MathUtils.lerp(camera.fov, fov, fovLerp);
       camera.updateProjectionMatrix();
     }
   }
@@ -1954,7 +1972,10 @@ import {
     {
       const flying = currentCar.fly && altitude > 1.5;
       const hb = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
-      const catchUp = THREE.MathUtils.lerp(4.5, flying ? 7.5 : 16, hb);
+      // Open city: don't overtighten on tiny heading noise — that was a big shake source at pace.
+      const steering = Math.abs(steerInput) > 0.12 || Math.abs(steer) > 0.08;
+      const openMax = flying ? 7.5 : (steering ? 12 : 8);
+      const catchUp = THREE.MathUtils.lerp(4.5, circuitActive ? (flying ? 7.5 : 16) : openMax, hb);
       camHeading += Math.atan2(Math.sin(heading - camHeading), Math.cos(heading - camHeading)) * Math.min(1, delta * catchUp);
     }
     // Fade smash micro-shakes as speed climbs so they don't stack into a fake bounce.
@@ -1966,6 +1987,12 @@ import {
         camShakeMag *= 0.25;
         camShake.multiplyScalar(0.5);
         camShakeVel.multiplyScalar(0.5);
+      } else if (!circuitActive && Math.abs(speed) > 40) {
+        // Open/real streets: kill impact pulses earlier than circuit (props/kerbs fire constantly).
+        impactShake = 0;
+        camShakeMag *= 0.3;
+        camShake.multiplyScalar(0.4);
+        camShakeVel.multiplyScalar(0.4);
       } else if (impactShake > 0.1 && hb < 0.85) {
         pulseImpact(impactShake * (1 - hb));
         impactShake *= 0.35;
@@ -2916,7 +2943,8 @@ import {
       const deck = circuitActive
         ? raceTrack.heightAt(groundX, groundZ)
         : (!isPlanet() && !realActive && usesOrganicLayout(currentCity()) ? groundHeight(groundX, groundZ) : 0);
-      const lift = deck + (onDrivePad ? 0 : 0.13);
+      // At pace, ignore sidewalk-height flicker — pad true/false every frame reads as camera bounce.
+      const lift = deck + ((onDrivePad || Math.abs(speed) > 40) ? 0 : 0.13);
       if (currentCar.fly) {
         const maxAlt = currentCar.maxAlt || 30;
         const thrusting = driving && isPressed('nitro') && nitro > 0;
