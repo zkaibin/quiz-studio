@@ -11,6 +11,18 @@ import { createFreeCity } from './city-free.js';
 import { createRealCity } from './city-real.js';
 import { createCityAudio } from './city-audio.js';
 import { createCityFx, createSpeedOverlay } from './city-fx.js';
+import {
+  advanceCameraSpeedSmoothing,
+  computeFreeCameraBlend,
+  computeCameraFollow,
+  applyCameraShake
+} from './city-driving-camera.js';
+import {
+  normalizeResultsPayload,
+  buildResultsBoardHTML,
+  describeClaimOutcome,
+  describeClaimFailure
+} from './city-driving-results.js';
 import { createCircuitTrack, createPlanetOrbitTrack, circuitById, circuitsFor } from './city-circuit.js';
 import {
   PITCH, GRID, SIZE, DRIVE_LIMIT, setCity, currentCity, cellInfo, infoAt, isDrivable, isFreeDrivable,
@@ -692,18 +704,25 @@ import {
     // Free roam: tighten follow smoothly with speed (no hard snap at ~200 km/h).
     // Use throttle `speed`, not the open-city ground-sync meter — that meter hunts near
     // kerbs/buildings and was pumping hyperBlend / FOV into a visible shake.
-    const absSpeed = Math.abs(speed);
-    const camSmoothRate = absSpeed > 40 ? 1.4 : 2.4;
-    camSpeedSmooth = THREE.MathUtils.lerp(camSpeedSmooth, absSpeed, Math.min(1, delta * camSmoothRate));
+    const speedSmoothing = advanceCameraSpeedSmoothing({
+      THREE, camSpeedSmooth, speed, delta
+    });
+    const absSpeed = speedSmoothing.absSpeed;
+    camSpeedSmooth = speedSmoothing.camSpeedSmooth;
     // Flying cars: keep the chase silky at high speed — hyper-tighten / FOV punch read as shake.
-    const flyCruise = free && currentCar.fly && carY > 1.5 ? THREE.MathUtils.smoothstep(carY, 1.5, 8) : 0;
-    const hyperBlend = free
-      ? THREE.MathUtils.smoothstep(camSpeedSmooth, 35, 70) * (1 - flyCruise * 0.88)
-      : 0;
-    // Open-city streets (not circuit rail): keep the hyper rig calmer — race/district stay put.
-    const openStreet = free && freeActive && !circuitActive && flyCruise < 0.15;
-    const openCalm = openStreet ? THREE.MathUtils.smoothstep(camSpeedSmooth, 32, 58) : 0;
-    const ultraHyper = openStreet && camSpeedSmooth > 74;
+    const blend = computeFreeCameraBlend({
+      THREE,
+      free,
+      fly: currentCar.fly,
+      carY,
+      camSpeedSmooth,
+      freeActive,
+      circuitActive
+    });
+    const flyCruise = blend.flyCruise;
+    const hyperBlend = blend.hyperBlend;
+    const openCalm = blend.openCalm;
+    const ultraHyper = blend.ultraHyper;
     let back;
     let height;
     let lookAhead;
@@ -833,16 +852,17 @@ import {
     // Catch up fast on big altitude jumps so flying never leaves the lens near the ground.
     // High-speed free: raise followRate via hyperBlend — never hard-snap follow to 1 (that was the ~200 km/h pop).
     // Mode switches still snap so C never shows a mid-lerp rear view.
-    camSnapT = Math.max(0, camSnapT - delta);
-    const liftGap = Math.hypot(targetX - camPos.x, targetY - camPos.y, targetZ - camPos.z);
-    // Open city: don't hyper-boost follow — chasing noisy targets is what reads as shake.
-    const liftBoost = ultraHyper
-      ? (liftGap > 26 ? 1.35 : 0.7)
-      : openCalm > 0.4
-        ? (liftGap > 18 ? 2.2 : 1)
-        : (hyperBlend > 0.85 ? 1.6 : (liftGap > 12 ? 4.5 : 1));
-    const followBase = camSnapT > 0 ? 1 : Math.min(1, delta * followRate * liftBoost);
-    const follow = ultraHyper && camSnapT <= 0 ? Math.min(followBase, 0.085) : followBase;
+    const followState = computeCameraFollow({
+      camSnapT,
+      delta,
+      followRate,
+      liftGap: Math.hypot(targetX - camPos.x, targetY - camPos.y, targetZ - camPos.z),
+      openCalm,
+      hyperBlend,
+      ultraHyper
+    });
+    camSnapT = followState.camSnapT;
+    const follow = followState.follow;
     camPos.x += (targetX - camPos.x) * follow;
     camPos.y += (targetY - camPos.y) * follow;
     camPos.z += (targetZ - camPos.z) * follow;
@@ -851,35 +871,20 @@ import {
     camLook.z += (lookZ - camLook.z) * follow;
     // Suspension-like shake: critically damped spring, not per-frame random noise.
     // Road "bumps" are absorbed — only brief impact impulses move the lens, then settle.
-    camShakeMag = Math.max(0, camShakeMag - delta * 5.5);
-    if (hyperBlend > 0.25) camShakeMag *= 1 - (hyperBlend - 0.25) * 1.1;
-    if (openCalm > 0.2) camShakeMag *= 1 - openCalm * 0.85;
-    const tremorMul = absSpeed > 22 ? 0 : (1 - absSpeed / 22);
-    const tremor = speedRatio * tremorScale * tremorMul * 0.35;
-    if (tremor > 1e-4 && camSnapT <= 0) {
-      camShakeVel.x += (Math.random() - 0.5) * tremor;
-      camShakeVel.y += (Math.random() - 0.5) * tremor * 0.45;
-      camShakeVel.z += (Math.random() - 0.5) * tremor;
-    }
-    if (camShakeMag > 0.01) {
-      camShakeVel.x += (Math.random() - 0.5) * camShakeMag * 0.8;
-      camShakeVel.y += (Math.random() - 0.5) * camShakeMag * 0.45;
-      camShakeVel.z += (Math.random() - 0.5) * camShakeMag * 0.8;
-    }
-    // Spring toward 0 with strong damping (reads as soft suspension).
-    const springK = 70;
-    const dampC = 18;
-    camShakeVel.x += (-springK * camShake.x - dampC * camShakeVel.x) * delta;
-    camShakeVel.y += (-springK * camShake.y - dampC * camShakeVel.y) * delta;
-    camShakeVel.z += (-springK * camShake.z - dampC * camShakeVel.z) * delta;
-    camShake.x += camShakeVel.x * delta;
-    camShake.y += camShakeVel.y * delta;
-    camShake.z += camShakeVel.z * delta;
-    if (hyperBlend > 0.55 || openCalm > 0.35) {
-      const kill = openCalm > 0.35 ? THREE.MathUtils.lerp(0.35, 0.12, openCalm) : 0.35;
-      camShake.multiplyScalar(kill);
-      camShakeVel.multiplyScalar(kill);
-    }
+    camShakeMag = applyCameraShake({
+      THREE,
+      camShake,
+      camShakeVel,
+      camShakeMag,
+      delta,
+      hyperBlend,
+      openCalm,
+      ultraHyper,
+      absSpeed,
+      speedRatio,
+      tremorScale,
+      camSnapT
+    }).camShakeMag;
     camera.up.copy(camUp);
     camera.position.set(camPos.x + camShake.x, camPos.y + camShake.y, camPos.z + camShake.z);
     camera.lookAt(camLook.x, camLook.y, camLook.z);
@@ -2126,7 +2131,7 @@ import {
       dailyBonus = 0,
       racing = false,
       rows = null
-    } = payload || {};
+    } = normalizeResultsPayload(payload);
 
     // One successful payout per completed drive — blocks double finish / re-entrant UI.
     if (rewardsSettled) {
@@ -2147,7 +2152,7 @@ import {
     tripSummary.textContent = summary;
     resultsBoard.hidden = !racing;
     if (racing && rows) {
-      resultsBoard.innerHTML = rows.map((r, i) => `<li class="${r.you ? 'you' : ''}"><span>${i + 1}. ${r.you ? 'You' : `${r.name} · ${r.car}`}</span><span>${r.finished ? formatTime(r.time) : 'DNF'}</span></li>`).join('');
+      resultsBoard.innerHTML = buildResultsBoardHTML(rows, formatTime);
     }
     if (unlockedThisSession.length) {
       tripMilestones.hidden = false;
@@ -2202,28 +2207,13 @@ import {
       }
       await persistProgressCloud();
       refreshDailyCard();
-      if (claim.reason === 'duplicate') {
-        tripPointsOut.textContent = 'Rewards already claimed for this drive.';
-      } else if (claim.reason === 'day-cap' || (claim.dayCapHit && claim.awarded === 0)) {
-        tripPointsOut.textContent = 'Daily City Drive point limit reached.';
-      } else if (claim.awarded <= 0) {
-        tripPointsOut.textContent = 'No points this run';
-      } else if (claim.reason === 'partial') {
-        tripPointsOut.textContent = `+${claim.awarded} points (daily cap) · total ${store.points}`;
-      } else {
-        tripPointsOut.textContent = `+${claim.awarded} points · total ${store.points}`;
-      }
+      tripPointsOut.textContent = describeClaimOutcome({ claim, points: store.points });
     } catch (error) {
       console.warn('Could not save trip points.', error);
       if (sessionAtClaim !== driveSessionId) return;
       // Keep unsettled so a later Drive again can retry the same claimId (idempotent).
       const code = error?.code || error?.message || '';
-      const hintText = /permission|insufficient/i.test(String(code))
-        ? 'Permission denied saving points — try Drive again, or re-sign in.'
-        : /timeout/i.test(String(code))
-          ? 'Saving points timed out. Tap Drive again to retry.'
-          : `+${displayTotal} points could not be saved. Tap Drive again to retry, or it will start a new drive.`;
-      tripPointsOut.textContent = hintText;
+      tripPointsOut.textContent = describeClaimFailure({ code, displayTotal });
     } finally {
       // Only the active session owns the lock; a newer Drive again already cleared it.
       if (sessionAtClaim === driveSessionId) payoutInFlight = false;
