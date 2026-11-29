@@ -2184,7 +2184,13 @@ import {
       console.warn('Could not save trip points.', error);
       if (sessionAtClaim !== driveSessionId) return;
       // Keep unsettled so a later Drive again can retry the same claimId (idempotent).
-      tripPointsOut.textContent = `+${displayTotal} points could not be saved. Tap Drive again to retry, or it will start a new drive.`;
+      const code = error?.code || error?.message || '';
+      const hintText = /permission|insufficient/i.test(String(code))
+        ? 'Permission denied saving points — try Drive again, or re-sign in.'
+        : /timeout/i.test(String(code))
+          ? 'Saving points timed out. Tap Drive again to retry.'
+          : `+${displayTotal} points could not be saved. Tap Drive again to retry, or it will start a new drive.`;
+      tripPointsOut.textContent = hintText;
     } finally {
       // Only the active session owns the lock; a newer Drive again already cleared it.
       if (sessionAtClaim === driveSessionId) payoutInFlight = false;

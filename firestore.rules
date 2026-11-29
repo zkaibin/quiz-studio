@@ -99,7 +99,8 @@ service cloud.firestore {
       allow read, create, update, delete: if isOwner(userId);
     }
 
-    // Idempotent City Drive payouts: create-once claim ledger (no updates/deletes).
+    // Optional separate claim ledger (not required — live payouts use city_driving_garage).
+    // Kept so a future deploy can migrate off the garage doc without rewriting clients twice.
     match /city_driving_claims/{claimId} {
       allow read: if signedIn()
         && (resource == null || resource.data.user_id == request.auth.uid);
@@ -120,7 +121,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Per-day City Drive earnings counter used with claimDriveReward.
+    // Optional per-day economy counter (live payouts store this on city_driving_garage.economy).
     match /city_driving_economy/{userId} {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId)

@@ -8,8 +8,128 @@ const AUTH = 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 export const MAX_DRIVE_CLAIM = 100;
 /** Soft daily ceiling for all City Drive payouts combined. */
 export const MAX_DRIVE_POINTS_PER_DAY = 400;
+/** Keep recent claim keys so the garage doc stays bounded. */
+const MAX_STORED_CLAIMS = 80;
 
-const freshGarage = () => ({ owned: ['civic'], selected: 'civic', colors: {}, upgrades: {}, meta: null });
+const freshGarage = () => ({
+  owned: ['civic'],
+  selected: 'civic',
+  colors: {},
+  upgrades: {},
+  meta: null,
+  claims: {},
+  economy: null
+});
+
+export function todayKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function clampClaimAmount(amount) {
+  const n = Math.floor(Number(amount) || 0);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(MAX_DRIVE_CLAIM, n);
+}
+
+export function safeClaimId(id) {
+  return String(id || '').replace(/[^a-zA-Z0-9:_-]/g, '').slice(0, 120);
+}
+
+/** Drop oldest claim entries when the map grows too large. */
+export function pruneClaims(claims, max = MAX_STORED_CLAIMS) {
+  const entries = Object.entries(claims || {});
+  if (entries.length <= max) return { ...(claims || {}) };
+  entries.sort((a, b) => (a[1]?.at | 0) - (b[1]?.at | 0));
+  const keep = entries.slice(entries.length - max);
+  return Object.fromEntries(keep);
+}
+
+/**
+ * Pure ledger apply used by claimDriveReward (and unit tests).
+ * Stores idempotent claim / daily keys on the garage doc so payouts work with
+ * the already-deployed city_driving_garage + users Firestore rules.
+ */
+export function applyDriveClaim(garageIn, {
+  claimId,
+  amount = 0,
+  dailyAmount = 0,
+  dailyId = null,
+  kind = 'drive',
+  day = todayKey(),
+  now = Date.now(),
+  currentPoints = 0
+} = {}) {
+  const garage = {
+    ...freshGarage(),
+    ...garageIn,
+    claims: { ...(garageIn?.claims || {}) },
+    economy: garageIn?.economy && typeof garageIn.economy === 'object'
+      ? { ...garageIn.economy }
+      : null
+  };
+  const safeClaim = safeClaimId(claimId);
+  if (!safeClaim) {
+    return { garage, awarded: 0, reason: 'bad-claim', points: currentPoints, dayCapHit: false };
+  }
+  if (garage.claims[safeClaim]) {
+    return { garage, awarded: 0, reason: 'duplicate', points: currentPoints, dayCapHit: false };
+  }
+
+  const base = clampClaimAmount(amount);
+  const dailyKey = dailyId ? `daily_${safeClaimId(dailyId)}` : null;
+  const dailyAlready = !!(dailyKey && garage.claims[dailyKey]);
+  const dailyCredit = dailyKey && !dailyAlready ? clampClaimAmount(dailyAmount) : 0;
+  const requested = clampClaimAmount(base + dailyCredit);
+
+  const economy = garage.economy && garage.economy.day === day
+    ? garage.economy
+    : { day, awarded: 0 };
+  const awardedToday = economy.awarded | 0;
+  const room = Math.max(0, MAX_DRIVE_POINTS_PER_DAY - awardedToday);
+
+  if (room <= 0 || requested <= 0) {
+    garage.claims[safeClaim] = {
+      amount: 0,
+      day,
+      kind,
+      reason: requested <= 0 ? (dailyAlready ? 'daily-duplicate' : 'zero') : 'day-cap',
+      at: now
+    };
+    garage.claims = pruneClaims(garage.claims);
+    garage.economy = { day, awarded: awardedToday };
+    return {
+      garage,
+      awarded: 0,
+      reason: requested <= 0 ? (dailyAlready ? 'daily-duplicate' : 'zero') : 'day-cap',
+      points: currentPoints,
+      dayCapHit: room <= 0
+    };
+  }
+
+  const awarded = Math.min(requested, room);
+  garage.claims[safeClaim] = { amount: awarded, day, kind, at: now };
+  if (dailyKey && dailyCredit > 0 && awarded > 0) {
+    garage.claims[dailyKey] = {
+      amount: Math.min(dailyCredit, awarded),
+      day,
+      kind: 'daily',
+      at: now
+    };
+  }
+  garage.claims = pruneClaims(garage.claims);
+  garage.economy = { day, awarded: awardedToday + awarded };
+
+  return {
+    garage,
+    awarded,
+    reason: awarded < requested ? 'partial' : 'ok',
+    points: currentPoints + awarded,
+    dayCapHit: awarded < requested && room < requested
+  };
+}
 
 function sanitize(data) {
   const garage = freshGarage();
@@ -24,20 +144,12 @@ function sanitize(data) {
     for (const u of UPGRADES) garage.upgrades[id][u.id] = Math.max(0, Math.min(MAX_UPGRADE_LEVEL, saved[u.id] | 0));
   }
   garage.meta = data.meta && typeof data.meta === 'object' ? data.meta : null;
+  // Preserve payout ledger fields used by claimDriveReward.
+  garage.claims = data.claims && typeof data.claims === 'object' ? { ...data.claims } : {};
+  garage.economy = data.economy && typeof data.economy === 'object'
+    ? { day: String(data.economy.day || ''), awarded: data.economy.awarded | 0 }
+    : null;
   return garage;
-}
-
-function todayKey(d = new Date()) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function clampClaimAmount(amount) {
-  const n = Math.floor(Number(amount) || 0);
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.min(MAX_DRIVE_CLAIM, n);
 }
 
 export function createGarageStore() {
@@ -103,9 +215,9 @@ export function createGarageStore() {
 
   /**
    * Idempotent City Drive payout.
-   * - Same claimId never credits twice (create-once claim doc).
-   * - Optional dailyId/dailyAmount is create-once (Daily Drive bonus).
-   * - Per-claim and per-day caps clamp the credit.
+   * Uses city_driving_garage + users (rules already live in production).
+   * Separate city_driving_claims / economy collections are optional and were
+   * failing with permission-denied before those rules were deployed.
    */
   store.claimDriveReward = async ({
     claimId,
@@ -115,7 +227,7 @@ export function createGarageStore() {
     kind = 'drive'
   } = {}) => {
     if (!store.user) return { ok: false, awarded: 0, reason: 'signed-out', points: store.points };
-    const safeClaim = String(claimId || '').replace(/[^a-zA-Z0-9:_-]/g, '').slice(0, 120);
+    const safeClaim = safeClaimId(claimId);
     if (!safeClaim) return { ok: false, awarded: 0, reason: 'bad-claim', points: store.points };
 
     const base = clampClaimAmount(amount);
@@ -124,97 +236,35 @@ export function createGarageStore() {
       return { ok: true, awarded: 0, reason: 'zero', points: store.points };
     }
 
-    const { doc, runTransaction, serverTimestamp } = store.fs;
+    const { doc, runTransaction } = store.fs;
     const uid = store.user.uid;
-    const claimRef = doc(store.db, 'city_driving_claims', `${uid}_${safeClaim}`);
-    const dailyRef = dailyId
-      ? doc(store.db, 'city_driving_claims', `${uid}_daily_${String(dailyId).replace(/[^a-zA-Z0-9:_-]/g, '').slice(0, 100)}`)
-      : null;
-    const economyRef = doc(store.db, 'city_driving_economy', uid);
+    const garageRef = doc(store.db, 'city_driving_garage', uid);
     const userRef = doc(store.db, 'users', uid);
     const day = todayKey();
 
     const result = await runTransaction(store.db, async (tx) => {
-      const claimSnap = await tx.get(claimRef);
-      if (claimSnap.exists()) {
-        const userSnap = await tx.get(userRef);
-        const points = userSnap.exists() ? (userSnap.data().total_points || 0) : 0;
-        return { awarded: 0, reason: 'duplicate', points, dayCapHit: false };
-      }
-
-      let dailyAlready = false;
-      if (dailyRef) {
-        const dailySnap = await tx.get(dailyRef);
-        dailyAlready = dailySnap.exists();
-      }
-      const dailyCredit = dailyAlready ? 0 : dailyWanted;
-      const requested = clampClaimAmount(base + dailyCredit);
-
-      const economySnap = await tx.get(economyRef);
-      const economy = economySnap.exists() ? economySnap.data() : { day, awarded: 0 };
-      const awardedToday = economy.day === day ? (economy.awarded | 0) : 0;
-      const room = Math.max(0, MAX_DRIVE_POINTS_PER_DAY - awardedToday);
-
-      const userSnap = await tx.get(userRef);
+      const [userSnap, garageSnap] = await Promise.all([tx.get(userRef), tx.get(garageRef)]);
       const currentPoints = userSnap.exists() ? (userSnap.data().total_points || 0) : 0;
-
-      if (room <= 0 || requested <= 0) {
-        // Consume the run claim so this session cannot be retried for points.
-        tx.set(claimRef, {
-          user_id: uid,
-          claim_id: safeClaim,
-          kind,
-          amount_requested: requested,
-          amount_awarded: 0,
-          reason: requested <= 0 ? (dailyAlready ? 'daily-duplicate' : 'zero') : 'day-cap',
-          day,
-          created_at: serverTimestamp()
-        });
-        return {
-          awarded: 0,
-          reason: requested <= 0 ? (dailyAlready ? 'daily-duplicate' : 'zero') : 'day-cap',
-          points: currentPoints,
-          dayCapHit: room <= 0
-        };
-      }
-
-      const awarded = Math.min(requested, room);
-      const points = currentPoints + awarded;
-
-      tx.set(claimRef, {
-        user_id: uid,
-        claim_id: safeClaim,
+      const garage = sanitize(garageSnap.exists() ? garageSnap.data() : null);
+      const applied = applyDriveClaim(garage, {
+        claimId: safeClaim,
+        amount: base,
+        dailyAmount: dailyWanted,
+        dailyId,
         kind,
-        amount_requested: requested,
-        amount_awarded: awarded,
-        daily_id: dailyId || null,
         day,
-        created_at: serverTimestamp()
+        currentPoints
       });
-      // Only burn the daily claim when some points actually land.
-      if (dailyRef && dailyId && !dailyAlready && dailyCredit > 0 && awarded > 0) {
-        tx.set(dailyRef, {
-          user_id: uid,
-          claim_id: `daily_${dailyId}`,
-          kind: 'daily',
-          amount_awarded: Math.min(dailyCredit, awarded),
-          day,
-          created_at: serverTimestamp()
-        });
+      tx.set(garageRef, applied.garage);
+      if (applied.awarded > 0) {
+        tx.set(userRef, { total_points: applied.points }, { merge: true });
       }
-      tx.set(economyRef, { day, awarded: awardedToday + awarded, updated_at: serverTimestamp() }, { merge: true });
-      if (awarded > 0) tx.set(userRef, { total_points: points }, { merge: true });
-
-      return {
-        awarded,
-        reason: awarded < requested ? 'partial' : 'ok',
-        points,
-        dayCapHit: awarded < requested && room < requested
-      };
+      return applied;
     });
 
     store.points = result.points;
-    return { ok: true, ...result };
+    store.garage = result.garage;
+    return { ok: true, awarded: result.awarded, reason: result.reason, points: result.points, dayCapHit: result.dayCapHit };
   };
 
   // Deprecated: always mint a unique claim id (not safe against farming). Prefer claimDriveReward.
