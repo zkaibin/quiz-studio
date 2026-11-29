@@ -1001,6 +1001,8 @@ import {
   let speed = 0;
   // Speedometer uses ground-truth motion (m/s), not the uncapped throttle intent.
   let displaySpeed = 0;
+  // Open-city deck height filter — stops long hills from pumping the chase cam.
+  let roadYSmooth = 0;
   let distance = 0;
   let heading = 0;
   let steer = 0;
@@ -2120,6 +2122,7 @@ import {
     clearGhost();
     speed = 0;
     displaySpeed = 0;
+    roadYSmooth = 0;
     speedOutput.textContent = '0';
     distanceOutput.textContent = '0.0';
     leaveFree();
@@ -2305,6 +2308,7 @@ import {
     if (!target) return;
     speed = 0;
     displaySpeed = 0;
+    roadYSmooth = 0;
     altitude = 0;
     climb = 0;
     mapX = target.x;
@@ -2373,6 +2377,7 @@ import {
     audio.resume();
     speed = 0;
     displaySpeed = 0;
+    roadYSmooth = 0;
     simClock.reset();
     driveTelemetry.clear();
     camSpeedSmooth = 0;
@@ -2833,7 +2838,13 @@ import {
               if (clamped.hit) { sx = clamped.x; sz = clamped.z; }
             } else if (usesOrganicLayout(currentCity())) {
               const clamped = softKerbClamp(nx, nz, currentCity());
-              sx = clamped.x; sz = clamped.z;
+              // Hyper: ease onto the carriageway — hard snaps felt like washboard shake.
+              if (hyper) {
+                sx = THREE.MathUtils.lerp(nx, clamped.x, 0.28);
+                sz = THREE.MathUtils.lerp(nz, clamped.z, 0.28);
+              } else {
+                sx = clamped.x; sz = clamped.z;
+              }
             } else {
               const lineX = Math.round(player.position.x / PITCH) * PITCH;
               const lineZ = Math.round(player.position.z / PITCH) * PITCH;
@@ -2987,7 +2998,20 @@ import {
         ? raceTrack.heightAt(groundX, groundZ)
         : (!isPlanet() && !realActive && usesOrganicLayout(currentCity()) ? groundHeight(groundX, groundZ) : 0);
       // At pace, ignore sidewalk-height flicker — pad true/false every frame reads as camera bounce.
-      const lift = deck + ((onDrivePad || Math.abs(speed) > 40) ? 0 : 0.13);
+      const targetLift = deck + ((onDrivePad || Math.abs(speed) > 40) ? 0 : 0.13);
+      {
+        const absSp = Math.abs(speed);
+        // Open city: heavily low-pass deck height so rides stay district-smooth at hyper speed.
+        const openRoad = freeActive && !circuitActive && !isPlanet();
+        let yRate = 14;
+        if (openRoad) {
+          yRate = absSp > 70 ? 0.55 : (absSp > 45 ? 1.4 : (absSp > 25 ? 4 : 10));
+        } else if (absSp > 55) {
+          yRate = 20; // non-open hyper: still prefer snap-stable deck
+        }
+        roadYSmooth = THREE.MathUtils.lerp(roadYSmooth, targetLift, Math.min(1, delta * yRate));
+      }
+      const lift = roadYSmooth;
       if (currentCar.fly && flyingAllowedInMode(mode)) {
         const maxAlt = currentCar.maxAlt || 30;
         const thrusting = driving && isPressed('nitro') && nitro > 0;
@@ -3009,12 +3033,10 @@ import {
         nitroBar.style.width = `${Math.round(nitro * 100)}%`;
         altOutput.textContent = String(Math.round(altitude));
       } else if (!isPlanet()) {
-        // Hyper: snap to ground height — Y lerp after soft-kerb pad flicker was a residual bob.
-        if (Math.abs(speed) > 55) player.position.y = lift;
-        else player.position.y = THREE.MathUtils.lerp(player.position.y, lift, Math.min(1, delta * 14));
+        // Follow filtered deck height — open-city already low-passed lift above.
+        player.position.y = THREE.MathUtils.lerp(player.position.y, lift, Math.min(1, delta * 16));
       } else {
-        if (Math.abs(speed) > 55) altitude = lift;
-        else altitude = THREE.MathUtils.lerp(altitude, lift, Math.min(1, delta * 14));
+        altitude = THREE.MathUtils.lerp(altitude, lift, Math.min(1, delta * 16));
       }
       if (isPlanet()) {
         placeObjectOnSphere(player, mapX, Math.max(altitude, lift), mapZ, heading);
