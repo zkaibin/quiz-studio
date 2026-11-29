@@ -1,0 +1,56 @@
+// Unit checks for Phase 2 fixed-timestep + spatial cache helpers.
+import assert from 'assert';
+import {
+  createFixedTimestep,
+  createSpatialQueryCache,
+  DEFAULT_SIM_DT
+} from '../js/city-driving-sim.js';
+
+const clock = createFixedTimestep({ dt: 1 / 60, maxSteps: 4 });
+let hits = 0;
+let { steps, alpha } = clock.consume(1 / 60, () => { hits += 1; });
+assert.equal(steps, 1, 'one full frame at 60Hz yields one step');
+assert.ok(alpha >= 0 && alpha < 1, 'alpha in [0,1)');
+assert.equal(hits, 1);
+
+hits = 0;
+({ steps } = clock.consume(1 / 120, () => { hits += 1; }));
+assert.equal(steps, 0, 'half frame accumulates without stepping');
+assert.equal(hits, 0);
+({ steps } = clock.consume(1 / 120, () => { hits += 1; }));
+assert.equal(steps, 1, 'second half frame completes the step');
+assert.equal(hits, 1);
+
+hits = 0;
+({ steps } = clock.consume(0.05, () => { hits += 1; }));
+assert.equal(steps, 3, '0.05s capped frame runs three 60Hz steps');
+assert.equal(hits, 3);
+
+hits = 0;
+({ steps } = clock.consume(1.0, () => { hits += 1; }));
+assert.equal(steps, 4, 'spiral-of-death capped at maxSteps');
+assert.equal(hits, 4);
+
+clock.reset();
+assert.equal(clock.accumulator, 0);
+assert.equal(DEFAULT_SIM_DT, 1 / 60);
+
+const cache = createSpatialQueryCache({ quantum: 0.25 });
+let calls = 0;
+const project = cache.wrap((x, z) => {
+  calls += 1;
+  return { x, z, dist: Math.hypot(x, z) };
+});
+const a = project(10.01, 20.02);
+const b = project(10.10, 20.10); // same 0.25m bucket
+assert.equal(a, b, 'nearby queries reuse cached hit');
+assert.equal(calls, 1, 'first bucket computed once');
+const c = project(11.0, 20.0);
+assert.notEqual(a, c);
+assert.equal(calls, 2, 'new bucket computes again');
+cache.beginFrame();
+assert.equal(cache.size, 0, 'beginFrame clears cache');
+project(10.01, 20.02);
+assert.equal(calls, 3, 'after clear, same point recomputes');
+
+console.log('city-driving-sim tests OK');

@@ -15,7 +15,10 @@ import {
   advanceCameraSpeedSmoothing,
   computeFreeCameraBlend,
   computeCameraFollow,
-  applyCameraShake
+  applyCameraShake,
+  advanceCamHeading,
+  dampHighSpeedImpactShake,
+  computeFovLerp
 } from './city-driving-camera.js';
 import {
   normalizeResultsPayload,
@@ -23,6 +26,7 @@ import {
   describeClaimOutcome,
   describeClaimFailure
 } from './city-driving-results.js';
+import { createFixedTimestep } from './city-driving-sim.js';
 import { createCircuitTrack, createPlanetOrbitTrack, circuitById, circuitsFor } from './city-circuit.js';
 import {
   PITCH, GRID, SIZE, DRIVE_LIMIT, setCity, currentCity, cellInfo, infoAt, isDrivable, isFreeDrivable,
@@ -927,7 +931,7 @@ import {
     const fov = fovBase + speedRatio * fovSpeed * (1 - flyCruise * 0.55) + nitroFx * (flyCruise > 0.2 ? 1.1 : 4);
     if (Math.abs(camera.fov - fov) > 0.05) {
       // Open city high speed: slower FOV lerp so meter/throttle noise doesn't punch the lens.
-      const fovLerp = flyCruise > 0.2 ? 0.06 : (ultraHyper ? 0.028 : (openCalm > 0.3 ? 0.04 : 0.1));
+      const fovLerp = computeFovLerp({ flyCruise, ultraHyper, openCalm });
       camera.fov = THREE.MathUtils.lerp(camera.fov, fov, fovLerp);
       camera.updateProjectionMatrix();
     }
@@ -980,6 +984,10 @@ import {
   let steerInput = 0;
   let wheelAngle = 0;
   let lastTime = 0;
+  const simClock = createFixedTimestep();
+  let lastForward = 0;
+  let lastGas = false;
+  let lastBraking = true;
   let collisionCooldown = 0;
   let crashes = 0;
   let tripDone = false;
@@ -1805,11 +1813,6 @@ import {
       if (dX > 0) distance += dX;
       orbitLastX = px;
       circuitT = ((wrapCoord(px) / SIZE) % 1 + 1) % 1;
-      freeCity.update(px, pz, Date.now() / 1000, 1, altitude);
-      freeCity.animate(delta, { x: px, z: pz, heading, speed });
-      world.followPlanetPlayer(player.position, {
-        altitude, cameraPosition: camPos, sunDirs: freeCity.sunDirs()
-      });
     } else {
       const hit = raceTrack.project(px, pz);
       let dT = hit.t - circuitT;
@@ -1819,13 +1822,8 @@ import {
       circuitT = hit.t;
       mapX = px;
       mapZ = pz;
-      world.followPlayer(px, pz);
     }
     impactShake = Math.max(0, impactShake - delta * 1.2);
-
-    const circuit = circuitById(selectedCircuitId || route.circuit);
-    if (locationName.textContent !== circuit.name) locationName.textContent = circuit.name;
-    if (roadName.textContent !== 'RACING LINE') roadName.textContent = onPlanet ? 'EQUATOR BELT' : 'RACING LINE';
 
     const length = tripLength();
     const laneHit = raceTrack.project(px, pz);
@@ -1847,13 +1845,42 @@ import {
       }
     }
 
+    if (phase === 'drive') {
+      ghostRecorder.push(delta, {
+        t: raceTime,
+        x: onPlanet ? mapX : player.position.x,
+        z: onPlanet ? mapZ : player.position.z,
+        y: onPlanet ? 0 : (player.position.y || 0),
+        heading
+      });
+    }
+    if (distance >= length && !tripDone) finishTrip();
+  }
+
+  function presentCircuitDrive(delta) {
+    const onPlanet = isPlanet() && raceTrack.planet;
+    const px = onPlanet ? mapX : player.position.x;
+    const pz = onPlanet ? mapZ : player.position.z;
+    if (onPlanet) {
+      freeCity.update(px, pz, Date.now() / 1000, 1, altitude);
+      freeCity.animate(delta, { x: px, z: pz, heading, speed });
+      world.followPlanetPlayer(player.position, {
+        altitude, cameraPosition: camPos, sunDirs: freeCity.sunDirs()
+      });
+    } else {
+      world.followPlayer(px, pz);
+    }
+
+    const circuit = circuitById(selectedCircuitId || route.circuit);
+    if (locationName.textContent !== circuit.name) locationName.textContent = circuit.name;
+    if (roadName.textContent !== 'RACING LINE') roadName.textContent = onPlanet ? 'EQUATOR BELT' : 'RACING LINE';
+
     const speedRatio = Math.min(1, Math.abs(speed) / 60);
     // Smooth catch-up: faster at high speed, never a hard lock (that snapped the chase rig).
-    {
-      const hb = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
-      const catchUp = THREE.MathUtils.lerp(4.5, 16, hb);
-      camHeading += Math.atan2(Math.sin(heading - camHeading), Math.cos(heading - camHeading)) * Math.min(1, delta * catchUp);
-    }
+    camHeading = advanceCamHeading({
+      THREE, camHeading, heading, speed, delta,
+      circuitActive: true, flying: false, steerInput, steer
+    }).camHeading;
     // Planet cameras must use altitude (not world Y) or the lens flies into orbit.
     updateCamera(delta, {
       px, py: onPlanet ? altitude : player.position.y, pz, heading, speedRatio, free: true
@@ -1872,17 +1899,7 @@ import {
       if (onPlanet) drawMinimap();
       else drawCircuitMinimap();
     }
-    if (phase === 'drive') {
-      ghostRecorder.push(delta, {
-        t: raceTime,
-        x: onPlanet ? mapX : player.position.x,
-        z: onPlanet ? mapZ : player.position.z,
-        y: onPlanet ? 0 : (player.position.y || 0),
-        heading
-      });
-      updateGhost(raceTime);
-    }
-    if (distance >= length && !tripDone) finishTrip();
+    if (phase === 'drive') updateGhost(raceTime);
   }
 
   function drawCircuitMinimap() {
@@ -1925,25 +1942,13 @@ import {
     const px = isPlanet() ? mapX : player.position.x;
     const pz = isPlanet() ? mapZ : player.position.z;
     distance += Math.abs(forward) * delta;
-    if (!isPlanet()) world.followPlayer(px, pz);
-    else world.followPlanetPlayer(player.position, {
-      altitude, cameraPosition: camPos, sunDirs: freeCity.sunDirs()
-    });
     impactShake = Math.max(0, impactShake - delta * 1.2);
-    if (realActive) {
-      if (locationName.textContent !== 'REAL MAP') locationName.textContent = 'REAL MAP';
-    } else {
+    if (!realActive) {
+      // Stream once per sim step so smash/mission see current props; animate stays on present.
       freeCity.update(px, pz, Date.now() / 1000, 1, altitude);
-      freeCity.animate(delta, { x: px, z: pz, heading, speed });
       const { props, peds, cars } = freeCity.stats;
       const smashHit = smashScorer.observe({ props, peds, cars }, delta);
-      const totalSmash = props + peds + cars;
-      smashOutput.textContent = String(totalSmash);
-      smashComboOut.textContent = `×${Math.max(1, smashHit.combo || 1)}`;
-      smashScoreOut.textContent = String(smashHit.score);
-      smashScoreFill.style.width = `${Math.min(100, (smashHit.score / 120) * 100)}%`;
       const info = infoAt(px, pz);
-      let nearLandmark = false;
       let landmarkId = null;
       if (info.landmark) {
         const lx = info.landmark.i * PITCH + PITCH * 0.5;
@@ -1951,66 +1956,75 @@ import {
         const wrapDelta = (a, b) => { let d = a - b; d -= SIZE * Math.round(d / SIZE); return d; };
         const dx = wraps() || isPlanet() ? wrapDelta(px, lx) : px - lx;
         const dz = wraps() || isPlanet() ? wrapDelta(pz, lz) : pz - lz;
-        nearLandmark = Math.hypot(dx, dz) < 90;
-        if (nearLandmark) landmarkId = info.landmark.id;
+        if (Math.hypot(dx, dz) < 90) landmarkId = info.landmark.id;
       }
-      const place = nearLandmark
-        ? `${info.district} · ${landmarkName(info.landmark.id).toUpperCase()}` : info.district.toUpperCase();
-      if (locationName.textContent !== place) locationName.textContent = place;
-      if (roadName.textContent !== info.street.toUpperCase()) roadName.textContent = info.street.toUpperCase();
       if (mode === 'open' && phase === 'drive') {
         const m = missionTracker.tick(delta, {
           smashHits: smashHit.totalHits,
           distance,
           landmarkId
         });
-        if (!missionBar.hidden) {
-          missionFill.style.width = `${(m.ratio * 100).toFixed(1)}%`;
-          missionStatus.textContent = m.label;
-        }
+        // Mission HUD is updated in presentFree; finish checks stay on the sim clock.
         if (m.complete && !tripDone) finishOpenSession({ reason: 'mission' });
         else if (m.failed && missionById(selectedMissionId).kind === 'smash' && !tripDone) {
-          // Timed smash missions end when the clock runs out.
           finishOpenSession({ reason: 'time up' });
         }
       }
     }
+  }
+
+  function presentFree(delta) {
+    const px = isPlanet() ? mapX : player.position.x;
+    const pz = isPlanet() ? mapZ : player.position.z;
+    if (!isPlanet()) world.followPlayer(px, pz);
+    else world.followPlanetPlayer(player.position, {
+      altitude, cameraPosition: camPos, sunDirs: freeCity.sunDirs()
+    });
+    if (realActive) {
+      if (locationName.textContent !== 'REAL MAP') locationName.textContent = 'REAL MAP';
+    } else {
+      freeCity.animate(delta, { x: px, z: pz, heading, speed });
+      const { props, peds, cars } = freeCity.stats;
+      const smashHit = smashScorer.snapshot();
+      const totalSmash = props + peds + cars;
+      smashOutput.textContent = String(totalSmash);
+      smashComboOut.textContent = `×${Math.max(1, smashHit.combo || 1)}`;
+      smashScoreOut.textContent = String(smashHit.score);
+      smashScoreFill.style.width = `${Math.min(100, (smashHit.score / 120) * 100)}%`;
+      const info = infoAt(px, pz);
+      let nearLandmark = false;
+      if (info.landmark) {
+        const lx = info.landmark.i * PITCH + PITCH * 0.5;
+        const lz = info.landmark.j * PITCH + PITCH * 0.5;
+        const wrapDelta = (a, b) => { let d = a - b; d -= SIZE * Math.round(d / SIZE); return d; };
+        const dx = wraps() || isPlanet() ? wrapDelta(px, lx) : px - lx;
+        const dz = wraps() || isPlanet() ? wrapDelta(pz, lz) : pz - lz;
+        nearLandmark = Math.hypot(dx, dz) < 90;
+      }
+      const place = nearLandmark
+        ? `${info.district} · ${landmarkName(info.landmark.id).toUpperCase()}` : info.district.toUpperCase();
+      if (locationName.textContent !== place) locationName.textContent = place;
+      if (roadName.textContent !== info.street.toUpperCase()) roadName.textContent = info.street.toUpperCase();
+      if (mode === 'open' && phase === 'drive' && !missionBar.hidden) {
+        const m = missionTracker.status();
+        missionFill.style.width = `${(m.ratio * 100).toFixed(1)}%`;
+        missionStatus.textContent = m.label;
+      }
+    }
 
     const speedRatio = Math.min(1, Math.abs(speed) / 60);
-    // Chase camera trails heading with lag that tightens smoothly as speed rises — no hard lock at ~200 km/h.
+    const flyingCam = currentCar.fly && altitude > 1.5;
+    camHeading = advanceCamHeading({
+      THREE, camHeading, heading, speed, delta,
+      circuitActive, flying: flyingCam, steerInput, steer
+    }).camHeading;
     {
-      const flying = currentCar.fly && altitude > 1.5;
-      const hb = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
-      // Open city: don't overtighten on tiny heading noise — that was a big shake source at pace.
-      const steering = Math.abs(steerInput) > 0.12 || Math.abs(steer) > 0.08;
-      const ultra = !circuitActive && !realActive && Math.abs(speed) > 74;
-      const openMax = ultra ? 5.2 : (flying ? 7.5 : (steering ? 12 : 8));
-      const catchUp = THREE.MathUtils.lerp(4.5, circuitActive ? (flying ? 7.5 : 16) : openMax, hb);
-      camHeading += Math.atan2(Math.sin(heading - camHeading), Math.cos(heading - camHeading)) * Math.min(1, delta * catchUp);
-    }
-    // Fade smash micro-shakes as speed climbs so they don't stack into a fake bounce.
-    {
-      const flying = currentCar.fly && altitude > 1.5;
-      const hb = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
-      if (flying && Math.abs(speed) > 28) {
-        impactShake = 0;
-        camShakeMag *= 0.25;
-        camShake.multiplyScalar(0.5);
-        camShakeVel.multiplyScalar(0.5);
-      } else if (!circuitActive && Math.abs(speed) > 40) {
-        // Open/real streets: kill impact pulses earlier than circuit (props/kerbs fire constantly).
-        impactShake = 0;
-        const ultra = Math.abs(speed) > 74;
-        camShakeMag *= ultra ? 0.05 : 0.3;
-        camShake.multiplyScalar(ultra ? 0.15 : 0.4);
-        camShakeVel.multiplyScalar(ultra ? 0.15 : 0.4);
-      } else if (impactShake > 0.1 && hb < 0.85) {
-        pulseImpact(impactShake * (1 - hb));
-        impactShake *= 0.35;
-      } else if (hb >= 0.85) {
-        impactShake = 0;
-        camShakeMag *= 0.5;
-      }
+      const damped = dampHighSpeedImpactShake({
+        THREE, speed, circuitActive, flying: flyingCam,
+        impactShake, camShakeMag, camShake, camShakeVel, pulseImpact
+      });
+      impactShake = damped.impactShake;
+      camShakeMag = damped.camShakeMag;
     }
     updateCamera(delta, {
       px,
@@ -2020,7 +2034,6 @@ import {
       speedRatio,
       free: true
     });
-    // Free-roam meter already synced from ground travel inside the physics step.
     if (!(freeActive && !circuitActive)) displaySpeed = Math.abs(speed);
     speedOutput.textContent = String(Math.round(Math.abs(displaySpeed) * 3.6));
     distanceOutput.textContent = (distance / 1000).toFixed(1);
@@ -2333,6 +2346,7 @@ import {
     audio.resume();
     speed = 0;
     displaySpeed = 0;
+    simClock.reset();
     camSpeedSmooth = 0;
     camShakeVel.set(0, 0, 0);
     prevSpeed = 0;
@@ -2526,12 +2540,17 @@ import {
 
   function animate(now) {
     requestAnimationFrame(animate);
-    const delta = THREE.MathUtils.clamp((now - lastTime) / 1000, 0, 0.05);
+    const frameDelta = THREE.MathUtils.clamp((now - lastTime) / 1000, 0, 0.05);
     lastTime = now;
     if (!globeOverlay.classList.contains('hidden')) return;
-    if (running) update(delta);
-    else {
-      idle(delta);
+    if (running) {
+      // Clear per-frame project caches before the sim burst.
+      if (typeof raceTrack?.beginFrame === 'function') raceTrack.beginFrame();
+      // Fixed 60Hz physics; camera/HUD present once on the render clock.
+      simClock.consume(frameDelta, (dt) => update(dt));
+      presentFrame(frameDelta);
+    } else {
+      idle(frameDelta);
       audio.update({ active: false });
       overlay.update({ speedRatio: 0, nitro: 0, flying: false });
       if (!hasStarted) setGear('P');
@@ -3067,8 +3086,9 @@ import {
 
     if (!circuitActive) distance += forward * delta;
     if (driving) raceTime += delta;
-    const speedRatio = Math.min(1, Math.abs(speed) / 60);
-    presentDrive(delta, { throttle: gas, braking, free: freeActive, speedRatio });
+    lastForward = forward;
+    lastGas = gas;
+    lastBraking = braking;
     if (freeActive) {
       if (circuitActive) updateCircuitDrive(delta);
       else updateFree(delta, forward);
@@ -3077,12 +3097,6 @@ import {
     wrapBlocks(forward * delta);
     world.scroll(forward * delta, delta);
     world.animatePedestrians(blocks, clock, delta);
-    let nearby = areaLabel;
-    blocks.forEach((block) => {
-      const near = Math.abs(block.position.z - 44 - player.position.z) < 34;
-      if (near && block.userData.landmarks.length) nearby = block.userData.landmarks[0];
-    });
-    if (locationName.textContent !== nearby) locationName.textContent = nearby;
 
     trafficSystem.update(delta, {
       playerForward: forward, playerX: player.position.x, playerSpeed: speed, distance, time: raceTime,
@@ -3105,7 +3119,17 @@ import {
 
     finishGate.position.set(0, 0, PLAYER_Z - (route.length - distance));
     finishGate.visible = finishGate.position.z > -420 && finishGate.position.z < 14;
+    if (distance >= route.length && !tripDone) finishTrip();
+  }
 
+  function presentDistrict(delta) {
+    const speedRatio = Math.min(1, Math.abs(speed) / 60);
+    let nearby = areaLabel;
+    blocks.forEach((block) => {
+      const near = Math.abs(block.position.z - 44 - player.position.z) < 34;
+      if (near && block.userData.landmarks.length) nearby = block.userData.landmarks[0];
+    });
+    if (locationName.textContent !== nearby) locationName.textContent = nearby;
     updateCamera(delta, {
       px: player.position.x,
       py: player.position.y,
@@ -3122,7 +3146,22 @@ import {
       boardTimer = 0.2;
       updateRaceBoard();
     }
-    if (distance >= route.length && !tripDone) finishTrip();
+  }
+
+  function presentFrame(delta) {
+    const speedRatio = Math.min(1, Math.abs(speed) / 60);
+    presentDrive(delta, {
+      throttle: lastGas,
+      braking: lastBraking,
+      free: freeActive,
+      speedRatio
+    });
+    if (freeActive) {
+      if (circuitActive) presentCircuitDrive(delta);
+      else presentFree(delta);
+      return;
+    }
+    presentDistrict(delta);
   }
 
   const CLEAN_BONUS = 15;

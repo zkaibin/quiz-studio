@@ -1,6 +1,6 @@
 // Camera dynamics helpers for City Driving.
 // Kept pure so city-driving.js can orchestrate mode state while this module
-// handles smoothing / blend math.
+// handles smoothing / blend math / filtered signal channels.
 
 export function advanceCameraSpeedSmoothing({ THREE, camSpeedSmooth, speed, delta }) {
   const absSpeed = Math.abs(speed);
@@ -83,4 +83,60 @@ export function applyCameraShake({
     camShakeVel.multiplyScalar(kill);
   }
   return { camShakeMag: nextMag };
+}
+
+/** Filtered heading channel: chase cam catches up to car yaw without hard locks. */
+export function advanceCamHeading({
+  THREE, camHeading, heading, speed, delta, circuitActive, flying, steerInput, steer
+}) {
+  const hb = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
+  let catchUp;
+  if (circuitActive) {
+    catchUp = THREE.MathUtils.lerp(4.5, flying ? 7.5 : 16, hb);
+  } else {
+    const steering = Math.abs(steerInput) > 0.12 || Math.abs(steer) > 0.08;
+    const ultra = Math.abs(speed) > 74;
+    const openMax = ultra ? 5.2 : (flying ? 7.5 : (steering ? 12 : 8));
+    catchUp = THREE.MathUtils.lerp(4.5, openMax, hb);
+  }
+  const next = camHeading
+    + Math.atan2(Math.sin(heading - camHeading), Math.cos(heading - camHeading))
+    * Math.min(1, delta * catchUp);
+  return { camHeading: next, hyperBlend: hb };
+}
+
+/** Soften / kill impact micro-shakes as speed climbs so they don't stack into bounce. */
+export function dampHighSpeedImpactShake({
+  THREE, speed, circuitActive, flying, impactShake, camShakeMag, camShake, camShakeVel, pulseImpact
+}) {
+  const abs = Math.abs(speed);
+  const hb = THREE.MathUtils.smoothstep(abs, 35, 70);
+  let nextImpact = impactShake;
+  let nextMag = camShakeMag;
+  if (flying && abs > 28) {
+    nextImpact = 0;
+    nextMag *= 0.25;
+    camShake.multiplyScalar(0.5);
+    camShakeVel.multiplyScalar(0.5);
+  } else if (!circuitActive && abs > 40) {
+    nextImpact = 0;
+    const ultra = abs > 74;
+    nextMag *= ultra ? 0.05 : 0.3;
+    camShake.multiplyScalar(ultra ? 0.15 : 0.4);
+    camShakeVel.multiplyScalar(ultra ? 0.15 : 0.4);
+  } else if (nextImpact > 0.1 && hb < 0.85) {
+    pulseImpact(nextImpact * (1 - hb));
+    nextImpact *= 0.35;
+  } else if (hb >= 0.85) {
+    nextImpact = 0;
+    nextMag *= 0.5;
+  }
+  return { impactShake: nextImpact, camShakeMag: nextMag, hyperBlend: hb };
+}
+
+export function computeFovLerp({ flyCruise, ultraHyper, openCalm }) {
+  if (flyCruise > 0.2) return 0.06;
+  if (ultraHyper) return 0.028;
+  if (openCalm > 0.3) return 0.04;
+  return 0.1;
 }
