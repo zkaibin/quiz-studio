@@ -703,6 +703,7 @@ import {
     // Open-city streets (not circuit rail): keep the hyper rig calmer — race/district stay put.
     const openStreet = free && freeActive && !circuitActive && flyCruise < 0.15;
     const openCalm = openStreet ? THREE.MathUtils.smoothstep(camSpeedSmooth, 32, 58) : 0;
+    const ultraHyper = openStreet && camSpeedSmooth > 74;
     let back;
     let height;
     let lookAhead;
@@ -835,10 +836,13 @@ import {
     camSnapT = Math.max(0, camSnapT - delta);
     const liftGap = Math.hypot(targetX - camPos.x, targetY - camPos.y, targetZ - camPos.z);
     // Open city: don't hyper-boost follow — chasing noisy targets is what reads as shake.
-    const liftBoost = openCalm > 0.4
-      ? (liftGap > 18 ? 2.2 : 1)
-      : (hyperBlend > 0.85 ? 1.6 : (liftGap > 12 ? 4.5 : 1));
-    const follow = camSnapT > 0 ? 1 : Math.min(1, delta * followRate * liftBoost);
+    const liftBoost = ultraHyper
+      ? (liftGap > 26 ? 1.35 : 0.7)
+      : openCalm > 0.4
+        ? (liftGap > 18 ? 2.2 : 1)
+        : (hyperBlend > 0.85 ? 1.6 : (liftGap > 12 ? 4.5 : 1));
+    const followBase = camSnapT > 0 ? 1 : Math.min(1, delta * followRate * liftBoost);
+    const follow = ultraHyper && camSnapT <= 0 ? Math.min(followBase, 0.085) : followBase;
     camPos.x += (targetX - camPos.x) * follow;
     camPos.y += (targetY - camPos.y) * follow;
     camPos.z += (targetZ - camPos.z) * follow;
@@ -918,7 +922,7 @@ import {
     const fov = fovBase + speedRatio * fovSpeed * (1 - flyCruise * 0.55) + nitroFx * (flyCruise > 0.2 ? 1.1 : 4);
     if (Math.abs(camera.fov - fov) > 0.05) {
       // Open city high speed: slower FOV lerp so meter/throttle noise doesn't punch the lens.
-      const fovLerp = flyCruise > 0.2 ? 0.06 : (openCalm > 0.3 ? 0.04 : 0.1);
+      const fovLerp = flyCruise > 0.2 ? 0.06 : (ultraHyper ? 0.028 : (openCalm > 0.3 ? 0.04 : 0.1));
       camera.fov = THREE.MathUtils.lerp(camera.fov, fov, fovLerp);
       camera.updateProjectionMatrix();
     }
@@ -1974,7 +1978,8 @@ import {
       const hb = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
       // Open city: don't overtighten on tiny heading noise — that was a big shake source at pace.
       const steering = Math.abs(steerInput) > 0.12 || Math.abs(steer) > 0.08;
-      const openMax = flying ? 7.5 : (steering ? 12 : 8);
+      const ultra = !circuitActive && !realActive && Math.abs(speed) > 74;
+      const openMax = ultra ? 5.2 : (flying ? 7.5 : (steering ? 12 : 8));
       const catchUp = THREE.MathUtils.lerp(4.5, circuitActive ? (flying ? 7.5 : 16) : openMax, hb);
       camHeading += Math.atan2(Math.sin(heading - camHeading), Math.cos(heading - camHeading)) * Math.min(1, delta * catchUp);
     }
@@ -1990,9 +1995,10 @@ import {
       } else if (!circuitActive && Math.abs(speed) > 40) {
         // Open/real streets: kill impact pulses earlier than circuit (props/kerbs fire constantly).
         impactShake = 0;
-        camShakeMag *= 0.3;
-        camShake.multiplyScalar(0.4);
-        camShakeVel.multiplyScalar(0.4);
+        const ultra = Math.abs(speed) > 74;
+        camShakeMag *= ultra ? 0.05 : 0.3;
+        camShake.multiplyScalar(ultra ? 0.15 : 0.4);
+        camShakeVel.multiplyScalar(ultra ? 0.15 : 0.4);
       } else if (impactShake > 0.1 && hb < 0.85) {
         pulseImpact(impactShake * (1 - hb));
         impactShake *= 0.35;
@@ -2640,7 +2646,7 @@ import {
     if (!free && Math.abs(input) < 0.05) steerTarget = THREE.MathUtils.clamp(-heading * 0.9, -maxSteer * 1.6, maxSteer * 1.6);
     // Grid auto-align is for the procedural city only — OSM roads are rarely axis-aligned,
     // and forcing N/S/E/W at speed steers the car into building pads (invisible walls).
-    if (free && !circuitActive && !realActive && Math.abs(speed) > 50 && Math.abs(input) < 0.1) {
+    if (free && !circuitActive && !realActive && Math.abs(speed) > 50 && Math.abs(speed) < 72 && Math.abs(input) < 0.1) {
       const axes = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
       let best = axes[0];
       let bestDiff = Infinity;
