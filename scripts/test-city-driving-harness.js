@@ -1,0 +1,268 @@
+// Phase 3 deterministic harness for City Driving.
+// Covers high-speed camera stability, reward idempotency, mode transitions,
+// and flying behavior across modes — no DOM / Firebase required.
+import assert from 'assert';
+import * as THREE from '../js/vendor/three/three.module.min.js';
+import {
+  advanceCameraSpeedSmoothing,
+  computeFreeCameraBlend,
+  computeCameraFollow,
+  applyCameraShake,
+  advanceCamHeading,
+  dampHighSpeedImpactShake,
+  computeFovLerp
+} from '../js/city-driving-camera.js';
+import { createFixedTimestep } from '../js/city-driving-sim.js';
+import {
+  normalizeDriveMode,
+  resolveDriveMode,
+  flyingAllowedInMode,
+  districtLateralLimit,
+  stepFlight,
+  createRewardSessionGuard,
+  DRIVE_MODES
+} from '../js/city-driving-rules.js';
+import {
+  createJitterTelemetry,
+  envelopeWithin
+} from '../js/city-driving-telemetry.js';
+import {
+  describeClaimOutcome,
+  describeClaimFailure,
+  normalizeResultsPayload
+} from '../js/city-driving-results.js';
+import {
+  applyDriveClaim,
+  todayKey
+} from '../js/city-garage.js';
+import { CARS, computeStats, maxSteerAngle, defaultUpgrades } from '../js/city-cars.js';
+
+const DT = 1 / 60;
+
+function vec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 1) Mode transitions
+// ---------------------------------------------------------------------------
+assert.equal(normalizeDriveMode('race'), 'race');
+assert.equal(normalizeDriveMode('free', { planet: false }), 'district');
+assert.equal(normalizeDriveMode('free', { planet: true }), 'open');
+assert.equal(normalizeDriveMode('bogus', { planet: true }), 'open');
+assert.equal(resolveDriveMode('district', { planet: true }), 'open');
+assert.equal(resolveDriveMode('district', { planet: false }), 'district');
+assert.equal(resolveDriveMode('open', { planet: true }), 'open');
+assert.equal(resolveDriveMode('race', { planet: true }), 'race');
+for (const mode of DRIVE_MODES) {
+  assert.equal(flyingAllowedInMode(mode), true, `flying allowed in ${mode}`);
+}
+assert.equal(flyingAllowedInMode('garage'), false);
+
+// ---------------------------------------------------------------------------
+// 2) Flying behavior across modes (same integrator)
+// ---------------------------------------------------------------------------
+{
+  const flyCar = CARS.find((c) => c.fly);
+  assert.ok(flyCar, 'at least one flying car');
+  let state = { altitude: 0, climb: 0, nitro: 1, nitroFx: 0 };
+  // Climb for 2 seconds under thrust.
+  for (let i = 0; i < 120; i++) {
+    state = {
+      ...state,
+      ...stepFlight({
+        THREE,
+        ...state,
+        delta: DT,
+        thrusting: true,
+        maxAlt: flyCar.maxAlt || 2000,
+        floor: 0
+      })
+    };
+  }
+  assert.ok(state.altitude > 8, `should be airborne after thrust, got ${state.altitude}`);
+  assert.ok(state.flying, 'flying flag after climb');
+  assert.ok(state.nitro < 1, 'nitro burns while thrusting');
+
+  // Glide down without thrust — still usable in every mode.
+  for (let i = 0; i < 240; i++) {
+    state = {
+      ...state,
+      ...stepFlight({
+        THREE,
+        ...state,
+        delta: DT,
+        thrusting: false,
+        maxAlt: flyCar.maxAlt || 2000,
+        floor: 0
+      })
+    };
+  }
+  assert.ok(state.altitude >= 0, 'altitude never below floor');
+  assert.equal(districtLateralLimit(true), 24);
+  assert.equal(districtLateralLimit(false), 10.4);
+
+  // Building-hover floor only applies when already airborne (open city).
+  const hover = stepFlight({
+    THREE, altitude: 2, climb: -1, nitro: 0.5, nitroFx: 0.2, delta: DT,
+    thrusting: false, maxAlt: 30, floor: 3
+  });
+  assert.ok(hover.altitude >= 3 - 1e-6, 'airborne off-pad floor is 3m');
+}
+
+// Same steer feel across modes (handling upgrades still help).
+{
+  const civic = CARS.find((c) => c.id === 'civic');
+  const base = computeStats(civic, defaultUpgrades());
+  const tires = computeStats(civic, { engine: 0, tires: 5, brakes: 0 });
+  const speed = 55;
+  assert.equal(maxSteerAngle(speed, base.handling), maxSteerAngle(speed, base.handling));
+  assert.ok(maxSteerAngle(speed, tires.handling) > maxSteerAngle(speed, base.handling));
+}
+
+// ---------------------------------------------------------------------------
+// 3) Reward claim idempotency + Drive again unlock
+// ---------------------------------------------------------------------------
+{
+  const guard = createRewardSessionGuard();
+  const sid = guard.newSession('run_harness_1');
+  const first = guard.begin({ earned: 20 });
+  assert.equal(first.ok, true);
+  assert.equal(guard.begin({ earned: 20 }).reason, 'in-flight');
+  guard.settle();
+  assert.equal(guard.begin({ earned: 5 }).reason, 'settled');
+  assert.equal(guard.canDriveAgain(), true);
+  guard.newSession('run_harness_2');
+  assert.equal(guard.begin({ earned: 10 }).ok, true);
+  guard.fail();
+  // Failed claim stays retryable on the same session.
+  assert.equal(guard.state.rewardsSettled, false);
+  assert.equal(guard.begin({ earned: 10 }).ok, true);
+  assert.equal(sid, 'run_harness_1');
+
+  const day = todayKey();
+  const garage = { owned: ['civic'], selected: 'civic', colors: {}, upgrades: {}, meta: null, claims: {}, economy: null };
+  const a = applyDriveClaim(garage, {
+    claimId: 'harness_claim', amount: 25, dailyAmount: 0, dailyId: null, kind: 'open', day, currentPoints: 50
+  });
+  assert.equal(a.awarded, 25);
+  const dup = applyDriveClaim(a.garage, {
+    claimId: 'harness_claim', amount: 25, dailyAmount: 0, dailyId: null, kind: 'open', day, currentPoints: a.points
+  });
+  assert.equal(dup.reason, 'duplicate');
+  assert.equal(dup.awarded, 0);
+  assert.match(describeClaimOutcome({ claim: dup, points: a.points }), /already claimed/i);
+  assert.match(describeClaimFailure({ code: 'permission-denied', displayTotal: 25 }), /Permission denied/);
+  assert.equal(normalizeResultsPayload({ title: 'X' }).earned, 0);
+}
+
+// ---------------------------------------------------------------------------
+// 4) High-speed camera stability + jitter envelopes
+// ---------------------------------------------------------------------------
+{
+  const telemetry = createJitterTelemetry({ maxSamples: 400 });
+  const clock = createFixedTimestep({ dt: DT, maxSteps: 4 });
+  const speed = 86; // ~310 km/h
+  let camSpeedSmooth = speed;
+  let camHeading = 0;
+  let heading = 0.02;
+  let camSnapT = 0;
+  let camShakeMag = 0.4;
+  let impactShake = 0.5;
+  const camShake = vec3(0.08, 0.04, 0.06);
+  const camShakeVel = vec3(0.2, 0.1, 0.15);
+
+  // Simulate 2s of open-city hyper driving on fixed timesteps.
+  for (let frame = 0; frame < 120; frame++) {
+    clock.consume(DT, (dt) => {
+      const smooth = advanceCameraSpeedSmoothing({ THREE, camSpeedSmooth, speed, delta: dt });
+      camSpeedSmooth = smooth.camSpeedSmooth;
+      heading += Math.sin(frame * 0.15) * 0.002; // tiny kerb noise
+      const blend = computeFreeCameraBlend({
+        THREE,
+        free: true,
+        fly: false,
+        carY: 0,
+        camSpeedSmooth,
+        freeActive: true,
+        circuitActive: false
+      });
+      assert.ok(blend.ultraHyper, 'open city at 86 m/s is ultraHyper');
+      assert.ok(blend.openCalm > 0.5, 'openCalm engaged');
+
+      const follow = computeCameraFollow({
+        camSnapT, delta: dt, followRate: 18, liftGap: 8,
+        openCalm: blend.openCalm, hyperBlend: blend.hyperBlend, ultraHyper: blend.ultraHyper
+      });
+      camSnapT = follow.camSnapT;
+      assert.ok(follow.follow <= 0.085 + 1e-9, 'ultraHyper caps follow');
+
+      camHeading = advanceCamHeading({
+        THREE, camHeading, heading, speed, delta: dt,
+        circuitActive: false, flying: false, steerInput: 0, steer: 0
+      }).camHeading;
+
+      const damped = dampHighSpeedImpactShake({
+        THREE, speed, circuitActive: false, flying: false,
+        impactShake, camShakeMag, camShake, camShakeVel, pulseImpact() {}
+      });
+      impactShake = damped.impactShake;
+      camShakeMag = damped.camShakeMag;
+      assert.equal(impactShake, 0, 'open hyper kills impact shake');
+
+      camShakeMag = applyCameraShake({
+        THREE, camShake, camShakeVel, camShakeMag, delta: dt,
+        hyperBlend: blend.hyperBlend, openCalm: blend.openCalm, ultraHyper: blend.ultraHyper,
+        absSpeed: smooth.absSpeed, speedRatio: 1, tremorScale: 0.01, camSnapT
+      }).camShakeMag;
+
+      const headingErr = Math.atan2(Math.sin(heading - camHeading), Math.cos(heading - camHeading));
+      telemetry.push({
+        t: frame * dt,
+        speed,
+        camShake: Math.hypot(camShake.x, camShake.y, camShake.z),
+        follow: follow.follow,
+        headingErr,
+        altitude: 0,
+        ultraHyper: blend.ultraHyper,
+        mode: 'open'
+      });
+    });
+  }
+
+  const snap = telemetry.snapshot({ minSpeed: 70, ultraOnly: true });
+  assert.ok(snap.count >= 60, `enough ultra samples, got ${snap.count}`);
+  const fail = envelopeWithin(snap, {
+    minCount: 60,
+    camShakeMax: 0.05,
+    camShakeRms: 0.02,
+    followMax: 0.085,
+    headingErrMax: 0.2
+  });
+  assert.equal(fail, null, fail || 'ultraHyper envelope ok');
+  assert.ok(computeFovLerp({ flyCruise: 0, ultraHyper: true, openCalm: 0.8 }) <= 0.028);
+
+  // Race/circuit at the same speed must NOT enter open-street ultraHyper.
+  const raceBlend = computeFreeCameraBlend({
+    THREE, free: true, fly: false, carY: 0, camSpeedSmooth: 86,
+    freeActive: true, circuitActive: true
+  });
+  assert.equal(raceBlend.ultraHyper, false);
+  assert.equal(raceBlend.openCalm, 0);
+}
+
+// Flying cruise softens hyper blend (silky chase).
+{
+  const blend = computeFreeCameraBlend({
+    THREE, free: true, fly: true, carY: 10, camSpeedSmooth: 60,
+    freeActive: true, circuitActive: false
+  });
+  assert.ok(blend.flyCruise > 0.8);
+  assert.ok(blend.hyperBlend < 0.25);
+  assert.equal(blend.ultraHyper, false);
+}
+
+console.log('city-driving-harness tests OK');

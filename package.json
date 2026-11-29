@@ -17,7 +17,8 @@
     "migrate:supabase:firebase": "node scripts/migrate-supabase-to-firebase.js",
     "firebase:deploy:rules": "firebase deploy --only firestore:rules,storage",
     "firebase:deploy:indexes": "firebase deploy --only firestore:indexes",
-    "firebase:deploy:security": "firebase deploy --only firestore:rules,firestore:indexes,storage"
+    "firebase:deploy:security": "firebase deploy --only firestore:rules,firestore:indexes,storage",
+    "test:city-driving": "node scripts/test-circuit-handling.js && node scripts/test-city-drive-claims.js && node scripts/test-city-driving-sim.js && node scripts/test-city-driving-harness.js && node scripts/test-city-progression.js"
   },
   "keywords": [
     "quiz",

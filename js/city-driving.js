@@ -27,6 +27,14 @@ import {
   describeClaimFailure
 } from './city-driving-results.js';
 import { createFixedTimestep } from './city-driving-sim.js';
+import {
+  normalizeDriveMode,
+  resolveDriveMode,
+  flyingAllowedInMode,
+  districtLateralLimit,
+  stepFlight
+} from './city-driving-rules.js';
+import { createJitterTelemetry } from './city-driving-telemetry.js';
 import { createCircuitTrack, createPlanetOrbitTrack, circuitById, circuitsFor } from './city-circuit.js';
 import {
   PITCH, GRID, SIZE, DRIVE_LIMIT, setCity, currentCity, cellInfo, infoAt, isDrivable, isFreeDrivable,
@@ -192,10 +200,7 @@ import {
   const isDistrict = () => mode === 'district';
 
   function normalizeMode(raw) {
-    if (raw === 'race' || raw === 'real' || raw === 'open' || raw === 'district') return raw;
-    // Legacy "free": planet → open city, Earth → district corridor.
-    if (raw === 'free') return isPlanet() ? 'open' : 'district';
-    return isPlanet() ? 'open' : 'district';
+    return normalizeDriveMode(raw, { planet: isPlanet() });
   }
 
   let selectedRealStartId = null;
@@ -243,8 +248,7 @@ import {
   }
 
   function setMode(next) {
-    mode = normalizeMode(next);
-    if (isPlanet() && mode === 'district') mode = 'open';
+    mode = resolveDriveMode(next, { planet: isPlanet() });
     modeList.querySelectorAll('button').forEach((button) => button.classList.toggle('on', button.dataset.mode === mode));
     if (mode !== 'real') menuRealPreview = false;
     renderRoutes();
@@ -935,6 +939,25 @@ import {
       camera.fov = THREE.MathUtils.lerp(camera.fov, fov, fovLerp);
       camera.updateProjectionMatrix();
     }
+    // Phase 3 telemetry: cheap envelope samples for high-speed / shake regressions.
+    driveTelemetry.push({
+      t: clock,
+      speed: absSpeed,
+      camShake: Math.hypot(camShake.x, camShake.y, camShake.z),
+      follow,
+      headingErr: free
+        ? Math.atan2(Math.sin(face - camHeading), Math.cos(face - camHeading))
+        : 0,
+      altitude: carY,
+      ultraHyper,
+      mode
+    });
+    if (driveDebug && !(clock * 60 % 60 | 0)) {
+      // Roughly once per second while ?driveDebug=1
+      try {
+        window.__cityDriveTelemetry = driveTelemetry.snapshot({ minSpeed: 40 });
+      } catch (error) { /* ignore */ }
+    }
   }
 
   function presentDrive(delta, {
@@ -985,6 +1008,10 @@ import {
   let wheelAngle = 0;
   let lastTime = 0;
   const simClock = createFixedTimestep();
+  const driveTelemetry = createJitterTelemetry();
+  const driveDebug = (() => {
+    try { return new URLSearchParams(location.search).has('driveDebug'); } catch (error) { return false; }
+  })();
   let lastForward = 0;
   let lastGas = false;
   let lastBraking = true;
@@ -2347,6 +2374,7 @@ import {
     speed = 0;
     displaySpeed = 0;
     simClock.reset();
+    driveTelemetry.clear();
     camSpeedSmooth = 0;
     camShakeVel.set(0, 0, 0);
     prevSpeed = 0;
@@ -2960,30 +2988,23 @@ import {
         : (!isPlanet() && !realActive && usesOrganicLayout(currentCity()) ? groundHeight(groundX, groundZ) : 0);
       // At pace, ignore sidewalk-height flicker — pad true/false every frame reads as camera bounce.
       const lift = deck + ((onDrivePad || Math.abs(speed) > 40) ? 0 : 0.13);
-      if (currentCar.fly) {
+      if (currentCar.fly && flyingAllowedInMode(mode)) {
         const maxAlt = currentCar.maxAlt || 30;
         const thrusting = driving && isPressed('nitro') && nitro > 0;
-        // Hold Shift / E (or NITRO) to burn nitrogen and climb; release to glide down and recharge on landing
-        climb += (thrusting ? 34 : -7.2) * delta;
-        climb = THREE.MathUtils.clamp(climb, -16, 22);
-        if (thrusting) nitro = Math.max(0, nitro - delta * 0.028);
-        else nitro = Math.min(1, nitro + delta * (altitude < 0.2 ? 0.3 : 0.045));
-        altitude += climb * delta;
         // Hover above buildings only while already airborne. A grounded car (alt≈0) that
         // briefly clips a non-road cell must NOT snap up to 3 m — that was the 300 km/h trampoline.
-        const onPad = onDrivePad;
-        const floor = onPad ? 0 : (altitude > 0.5 ? 3 : 0);
-        if (altitude >= maxAlt) { altitude = maxAlt; climb = Math.min(climb, 0); }
-        if (altitude <= floor) {
-          if (floor === 0 && altitude < -climb * delta - 0.01 && climb < -9) {
-            impactShake = Math.max(impactShake, 0.18);
-            pulseImpact(0.22);
-          }
-          altitude = floor;
-          climb = Math.max(climb, 0);
-          if (floor === 0 && !thrusting) climb = 0;
+        const floor = onDrivePad ? 0 : (altitude > 0.5 ? 3 : 0);
+        const flown = stepFlight({
+          THREE, altitude, climb, nitro, nitroFx, delta, thrusting, maxAlt, floor
+        });
+        if (flown.landedHard) {
+          impactShake = Math.max(impactShake, 0.18);
+          pulseImpact(0.22);
         }
-        nitroFx = THREE.MathUtils.lerp(nitroFx, thrusting ? 1 : (altitude > 0.3 ? 0.18 : 0), Math.min(1, delta * 10));
+        altitude = flown.altitude;
+        climb = flown.climb;
+        nitro = flown.nitro;
+        nitroFx = flown.nitroFx;
         carModel.userData.setThrust(nitroFx, clock);
         nitroBar.style.width = `${Math.round(nitro * 100)}%`;
         altOutput.textContent = String(Math.round(altitude));
@@ -3005,43 +3026,39 @@ import {
       // District corridor (and any other grounded highway rail): same car, same nitro flight.
       heading = THREE.MathUtils.clamp(heading + turnRate * delta, -headingLimit - 0.05, headingLimit + 0.05);
       let x = player.position.x + speed * Math.sin(heading) * delta;
-      const districtFlying = currentCar.fly && altitude > 1.5;
+      const districtFlying = currentCar.fly && flyingAllowedInMode(mode) && altitude > 1.5;
       if (!districtFlying) {
         // Kerb: scraping the side bleeds speed and turns the nose back onto the road.
         const edge = Math.abs(x) - 9.6;
         if (edge > 0) {
           speed *= 1 - Math.min(0.9, delta * (isRace() ? 0.55 : 1.2) * (1 + edge));
           heading -= Math.sign(x) * Math.min(Math.abs(heading) + 0.05, delta * 1.4) * (Math.sign(heading) === Math.sign(x) ? 1 : 0.2);
-          x = THREE.MathUtils.clamp(x, -10.4, 10.4);
+          x = THREE.MathUtils.clamp(x, -districtLateralLimit(false), districtLateralLimit(false));
         }
       } else {
         // Airborne over the corridor — wider lateral freedom, no sticky kerb.
-        x = THREE.MathUtils.clamp(x, -24, 24);
+        const lim = districtLateralLimit(true);
+        x = THREE.MathUtils.clamp(x, -lim, lim);
       }
       player.position.x = x;
       forward = speed * Math.cos(heading);
       // Highway scroll speed matches throttle — meter follows the same value.
       displaySpeed = Math.abs(speed);
 
-      if (currentCar.fly) {
+      if (currentCar.fly && flyingAllowedInMode(mode)) {
         const maxAlt = currentCar.maxAlt || 30;
         const thrusting = driving && isPressed('nitro') && nitro > 0;
-        climb += (thrusting ? 34 : -7.2) * delta;
-        climb = THREE.MathUtils.clamp(climb, -16, 22);
-        if (thrusting) nitro = Math.max(0, nitro - delta * 0.028);
-        else nitro = Math.min(1, nitro + delta * (altitude < 0.2 ? 0.3 : 0.045));
-        altitude += climb * delta;
-        if (altitude >= maxAlt) { altitude = maxAlt; climb = Math.min(climb, 0); }
-        if (altitude <= 0) {
-          if (altitude < -climb * delta - 0.01 && climb < -9) {
-            impactShake = Math.max(impactShake, 0.18);
-            pulseImpact(0.22);
-          }
-          altitude = 0;
-          climb = Math.max(climb, 0);
-          if (!thrusting) climb = 0;
+        const flown = stepFlight({
+          THREE, altitude, climb, nitro, nitroFx, delta, thrusting, maxAlt, floor: 0
+        });
+        if (flown.landedHard) {
+          impactShake = Math.max(impactShake, 0.18);
+          pulseImpact(0.22);
         }
-        nitroFx = THREE.MathUtils.lerp(nitroFx, thrusting ? 1 : (altitude > 0.3 ? 0.18 : 0), Math.min(1, delta * 10));
+        altitude = flown.altitude;
+        climb = flown.climb;
+        nitro = flown.nitro;
+        nitroFx = flown.nitroFx;
         if (carModel.userData.setThrust) carModel.userData.setThrust(nitroFx, clock);
         nitroBar.style.width = `${Math.round(nitro * 100)}%`;
         altOutput.textContent = String(Math.round(altitude));
