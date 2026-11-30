@@ -34,22 +34,21 @@ export function computeCameraFollow({
       ? (liftGap > 18 ? 2.2 : 1)
       : (hyperBlend > 0.85 ? 1.6 : (liftGap > 12 ? 4.5 : 1));
   const followBase = nextSnap > 0 ? 1 : Math.min(1, delta * followRate * liftBoost);
-  // Cap follow once openCalm engages — otherwise mid-speed (100–150 km/h) still tracks
-  // every kerb/prop micro-move with the low-speed followRate (~6.2).
+  // Mild mid-speed cap — heading is road-assisted now; don't under-follow into lag sway.
   let follow = followBase;
   if (nextSnap <= 0) {
     if (ultraHyper) follow = Math.min(follow, 0.085);
-    else if (openCalm > 0.25) follow = Math.min(follow, 0.16 - openCalm * 0.06);
+    else if (openCalm > 0.25) follow = Math.min(follow, 0.22 - openCalm * 0.04);
   }
   return { camSnapT: nextSnap, follow };
 }
 
-/** Open-city chase follow rate: calm damps mid-speed weave; hyper tightens later. */
+/** Open-city chase follow rate: once calm, lock like circuit (~6.2) onto the now-stable rail. */
 export function computeOpenChaseFollowRate({ THREE, planetSky = 0, openCalm = 0, hyperBlend = 0 }) {
   const base = THREE.MathUtils.lerp(6.2, 4.0, planetSky);
-  // When calm, slow the chase so it ignores micro-jitter (district-like stability).
-  const calmed = THREE.MathUtils.lerp(base, THREE.MathUtils.lerp(4.6, 3.2, planetSky), openCalm);
-  return THREE.MathUtils.lerp(calmed, THREE.MathUtils.lerp(14, 8, openCalm), hyperBlend);
+  // Mid calm: keep circuit-like follow so the lens tracks the assisted road line (not lag-sway).
+  const calmed = THREE.MathUtils.lerp(base, THREE.MathUtils.lerp(5.8, 3.8, planetSky), openCalm);
+  return THREE.MathUtils.lerp(calmed, THREE.MathUtils.lerp(12, 7, openCalm), hyperBlend);
 }
 
 export function applyCameraShake({
@@ -115,8 +114,8 @@ export function advanceCamHeading({
   } else {
     const steering = Math.abs(steerInput) > 0.12 || Math.abs(steer) > 0.08;
     const ultra = Math.abs(speed) > 74;
-    // When calm and not steering hard, keep catch-up modest so heading micro-jitter doesn't sway the lens.
-    const calmMax = steering ? 9 : 5.5;
+    // Calm + road-assisted heading: catch up like circuit so the lens locks to the ribbon.
+    const calmMax = steering ? 12 : 9;
     const openMax = ultra ? 5.2 : (flying ? 7.5 : (steering ? 12 : 8));
     const target = openCalm > 0.2 ? THREE.MathUtils.lerp(openMax, calmMax, openCalm) : openMax;
     catchUp = THREE.MathUtils.lerp(4.5, target, Math.max(hb, openCalm * 0.9));

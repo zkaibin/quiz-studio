@@ -442,13 +442,11 @@ export function createCars({ root, effects, stats, rand = Math.random }) {
         }
       }
       if (!best) continue;
-      // From ~80 km/h, zero/near-zero separation — any shove stacks with the chase cam into bounce.
-      // Racing never resolves street traffic against the player this way.
+      // From ~80 km/h match circuit: wreck the NPC, never shove/slow the player.
       const absSp = Math.abs(speed);
-      const mid = absSp > 22;
-      const fast = absSp > 40;
+      const mid = absSp > 18;
       const hyper = absSp > 55;
-      const sep = hyper ? 0 : (mid ? 0.08 : 0.6);
+      const sep = mid ? 0 : 0.6;
       dx += best.nx * best.pen * sep; dz += best.nz * best.pen * sep;
       if (isFreeDrivable(car.x - best.nx * best.pen * 0.4, car.z - best.nz * best.pen * 0.4)) { car.x -= best.nx * best.pen * 0.4; car.z -= best.nz * best.pen * 0.4; }
       const carSpeed = car.state === 'drive' ? car.speed : 0;
@@ -462,14 +460,11 @@ export function createCars({ root, effects, stats, rand = Math.random }) {
         car.state = 'knocked';
         car.cd = 0.35;
         car.damage += closing;
-        // Never reverse the player at high speed — knock the NPC away instead.
         const along = (best.nx * dirx + best.nz * dirz) * (j / mp);
-        if (hyper) { /* keep player speed; wreck the NPC */ }
-        else if (mid) speed *= fast ? 0.94 : 0.96;
-        else speed += along;
+        if (!mid) speed += along;
         if (!mid) shake = Math.max(shake, Math.min(0.5, closing * 0.03));
         effects.burst(best.cx, 0.7, best.cz, SPARK, 8, 6, -best.nx, -best.nz);
-        if (closing > WRECK_IMPACT || car.damage > WRECK_DAMAGE || mid) wreckCar(car, -best.nx, -best.nz);
+        if (closing > WRECK_IMPACT || car.damage > WRECK_DAMAGE || mid || hyper) wreckCar(car, -best.nx, -best.nz);
       }
     }
     return { dx, dz, speed, shake };
