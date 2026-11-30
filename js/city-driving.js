@@ -1986,6 +1986,7 @@ import {
         altitude, cameraPosition: camPos, sunDirs: freeCity.sunDirs()
       });
     } else {
+      // Continuous sun track — circuit must not use open-city shadow freeze.
       world.followPlayer(px, pz, false, speed);
     }
 
@@ -2142,8 +2143,10 @@ import {
   function presentFree(delta) {
     const px = isPlanet() ? mapX : player.position.x;
     const pz = isPlanet() ? mapZ : player.position.z;
-    if (!isPlanet()) world.followPlayer(px, pz, false, speed);
-    else world.followPlanetPlayer(player.position, {
+    if (!isPlanet()) {
+      // Open/real free-roam only — never stabilize on circuit (that regressed race shake in #157).
+      world.followPlayer(px, pz, false, { pace: speed, stabilizeShadows: true });
+    } else world.followPlanetPlayer(player.position, {
       altitude, cameraPosition: camPos, sunDirs: freeCity.sunDirs()
     });
     if (realActive) {

@@ -6,7 +6,7 @@ import {
   asphaltTexture, grassTexture, paverTexture, waterTexture, zebraTexture, checkerTexture, signTexture, cloudTexture,
   makeFacadeMaps, wallsGeometry, mergeStatics, lcg
 } from './city-gfx.js';
-import { freeRoamCastShadow, shouldReanchorShadow } from './city-shadow-pace.js';
+import { freeRoamCastShadow, shouldReanchorShadow, parseFollowShadowOpts } from './city-shadow-pace.js';
 
 export const BLOCK_COUNT = 8;
 export const BLOCK_LENGTH = 64;
@@ -756,23 +756,24 @@ export function createWorld({ scene, renderer }) {
     if (!on) followPlayer(0, -30, true);
   }
 
-  // Free-roam shadow focus. Tracking the car every frame crawls a 2048² map through dense
-  // building casters (~12 texels/frame at 35 m/s) and reads as mid-speed "shake". District
-  // keeps a fixed sun; circuit hides free-city casters. Hold the map still, re-anchor rarely.
+  // Open-city shadow focus (opt-in via stabilizeShadows). Tracking every frame crawls a 2048²
+  // map through dense building casters. Circuit/district keep continuous sun tracking — applying
+  // re-anchors / castShadow toggles there caused race-ribbon shake after #157.
   let shadowAnchorX = 0;
   let shadowAnchorZ = 0;
 
-  function followPlayer(x, z, reset = false, pace = 0) {
+  function followPlayer(x, z, reset = false, paceOrOpts = 0) {
+    const { pace, stabilizeShadows } = parseFollowShadowOpts(paceOrOpts);
     const sky = reset ? [0, 0] : [x, z];
     skyDome.position.set(sky[0], 0, sky[1]);
     stars.position.set(sky[0], 0, sky[1]);
     clouds.position.set(sky[0], 0, sky[1]);
-    if (reset || !freeMode) {
+    if (reset || !stabilizeShadows) {
       shadowAnchorX = x;
       shadowAnchorZ = z;
       sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
       sun.target.position.set(x, 0, z);
-      if (!freeMode) sun.castShadow = true;
+      sun.castShadow = true;
     } else {
       if (shouldReanchorShadow(x - shadowAnchorX, z - shadowAnchorZ)) {
         shadowAnchorX = x;
@@ -780,7 +781,7 @@ export function createWorld({ scene, renderer }) {
       }
       sun.position.set(shadowAnchorX + SUN_OFFSET.x, SUN_OFFSET.y, shadowAnchorZ + SUN_OFFSET.z);
       sun.target.position.set(shadowAnchorX, 0, shadowAnchorZ);
-      // Above ~80 km/h drop dynamic shadows — matches the calm of circuit/district.
+      // Above ~80 km/h drop dynamic shadows on open city only.
       sun.castShadow = freeRoamCastShadow(pace);
     }
     sun.target.updateMatrixWorld();

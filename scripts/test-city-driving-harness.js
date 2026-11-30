@@ -346,12 +346,25 @@ assert.equal(flyingAllowedInMode('garage'), false);
 // 7) Free-roam shadow pace — mid-speed must not crawl the shadow map
 // ---------------------------------------------------------------------------
 {
-  const { freeRoamCastShadow, shouldReanchorShadow } = await import('../js/city-shadow-pace.js');
+  const {
+    freeRoamCastShadow, shouldReanchorShadow, parseFollowShadowOpts
+  } = await import('../js/city-shadow-pace.js');
   assert.equal(freeRoamCastShadow(10), true, 'slow free-roam keeps shadows');
   assert.equal(freeRoamCastShadow(28), false, 'mid-speed free-roam drops crawling shadows');
   assert.equal(freeRoamCastShadow(42), false, '150 km/h free-roam drops crawling shadows');
   assert.equal(shouldReanchorShadow(5, 5), false, 'sub-threshold travel holds shadow anchor');
   assert.equal(shouldReanchorShadow(12, 12), true, 'long travel re-anchors shadow focus');
+  // Bare pace number must NOT enable stabilize — circuit calls followPlayer this way.
+  assert.deepEqual(
+    parseFollowShadowOpts(35),
+    { pace: 35, stabilizeShadows: false },
+    'circuit-style pace arg leaves stabilize off'
+  );
+  assert.deepEqual(
+    parseFollowShadowOpts({ pace: 35, stabilizeShadows: true }),
+    { pace: 35, stabilizeShadows: true },
+    'open city opts enable stabilize'
+  );
 }
 
 console.log('city-driving-harness tests OK');
