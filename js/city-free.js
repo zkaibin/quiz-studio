@@ -485,9 +485,15 @@ export function createFreeCity({ scene, kit }) {
       const pad = ROAD_HALF + 16;
       plane(g, parkMat, -pad, east ? P + pad : pad, -pad, south ? P + pad : pad, -0.18, 12);
       const toLocal = (pts) => pts.map((p) => ({ x: p.x - i * P, y: p.y, z: p.z - j * P }));
-      const cross = new THREE.Mesh(new THREE.CircleGeometry(ROAD_HALF + 1.4, 24), asphaltMat);
+      // Slightly under the ribbons + polygon offset so intersection disks don't z-fight
+      // (periodic shimmer ~every block at mid speed).
+      const crossMat = asphaltMat.clone();
+      crossMat.polygonOffset = true;
+      crossMat.polygonOffsetFactor = 1;
+      crossMat.polygonOffsetUnits = 1;
+      const cross = new THREE.Mesh(new THREE.CircleGeometry(ROAD_HALF + 1.4, 24), crossMat);
       cross.rotation.x = -Math.PI / 2;
-      cross.position.set(avenueX(i, j * P, city) - i * P, crossY + 0.02, streetZ(j, i * P, city) - j * P);
+      cross.position.set(avenueX(i, j * P, city) - i * P, crossY + 0.015, streetZ(j, i * P, city) - j * P);
       cross.receiveShadow = true;
       cross.userData.organicRoad = true;
       g.add(cross);

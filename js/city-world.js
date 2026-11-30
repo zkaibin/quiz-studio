@@ -6,6 +6,7 @@ import {
   asphaltTexture, grassTexture, paverTexture, waterTexture, zebraTexture, checkerTexture, signTexture, cloudTexture,
   makeFacadeMaps, wallsGeometry, mergeStatics, lcg
 } from './city-gfx.js';
+import { freeRoamCastShadow, shouldReanchorShadow } from './city-shadow-pace.js';
 
 export const BLOCK_COUNT = 8;
 export const BLOCK_LENGTH = 64;
@@ -755,13 +756,33 @@ export function createWorld({ scene, renderer }) {
     if (!on) followPlayer(0, -30, true);
   }
 
-  function followPlayer(x, z, reset = false) {
+  // Free-roam shadow focus. Tracking the car every frame crawls a 2048² map through dense
+  // building casters (~12 texels/frame at 35 m/s) and reads as mid-speed "shake". District
+  // keeps a fixed sun; circuit hides free-city casters. Hold the map still, re-anchor rarely.
+  let shadowAnchorX = 0;
+  let shadowAnchorZ = 0;
+
+  function followPlayer(x, z, reset = false, pace = 0) {
     const sky = reset ? [0, 0] : [x, z];
     skyDome.position.set(sky[0], 0, sky[1]);
     stars.position.set(sky[0], 0, sky[1]);
     clouds.position.set(sky[0], 0, sky[1]);
-    sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
-    sun.target.position.set(x, 0, z);
+    if (reset || !freeMode) {
+      shadowAnchorX = x;
+      shadowAnchorZ = z;
+      sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
+      sun.target.position.set(x, 0, z);
+      if (!freeMode) sun.castShadow = true;
+    } else {
+      if (shouldReanchorShadow(x - shadowAnchorX, z - shadowAnchorZ)) {
+        shadowAnchorX = x;
+        shadowAnchorZ = z;
+      }
+      sun.position.set(shadowAnchorX + SUN_OFFSET.x, SUN_OFFSET.y, shadowAnchorZ + SUN_OFFSET.z);
+      sun.target.position.set(shadowAnchorX, 0, shadowAnchorZ);
+      // Above ~80 km/h drop dynamic shadows — matches the calm of circuit/district.
+      sun.castShadow = freeRoamCastShadow(pace);
+    }
     sun.target.updateMatrixWorld();
   }
 
