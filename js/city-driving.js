@@ -104,8 +104,7 @@ import {
   const fx = createCityFx({ scene });
   const overlay = createSpeedOverlay(document.querySelector('.city-game'));
   let realActive = false;
-  const rulesStat = document.getElementById('rules-stat');
-  const rulesLabel = document.getElementById('rules-label');
+  const hudBrand = document.querySelector('.hud-brand');
   const violationToast = document.getElementById('violation-toast');
   let violationToastT = 0;
   const CAM_MODES = ['chase', 'hood', 'aerial'];
@@ -1496,13 +1495,18 @@ import {
   }
 
   function presentRulesHud() {
-    if (!rulesStat || !rulesLabel) return;
-    const show = freeActive && !circuitActive && !isPlanet() && (mode === 'open' || mode === 'real');
-    rulesStat.hidden = !show;
-    if (!show) return;
+    const show = running && freeActive && !circuitActive && !isPlanet() && (mode === 'open' || mode === 'real');
+    if (!show) {
+      hudBrand?.classList.remove('is-rules-hot');
+      return;
+    }
     const summary = rulesSummary(ruleTracker);
-    rulesLabel.textContent = summary || 'Clean';
-    rulesStat.classList.toggle('is-hot', ruleTracker.flash > 0 || !!summary);
+    const hot = ruleTracker.flash > 0 || !!summary;
+    hudBrand?.classList.toggle('is-rules-hot', hot);
+    // Keep rules in the brand line — the stats row is already overcrowded on phones.
+    if (phase === 'drive') {
+      stateOutput.textContent = summary ? `ON THE ROAD · ${summary.toUpperCase()}` : 'ON THE ROAD · CLEAN';
+    }
   }
 
   function setRunning(value) {
@@ -2261,7 +2265,7 @@ import {
     roadYSmooth = 0;
     resetTyreState(tyreState);
     tyreSlip = 0;
-    if (rulesStat) rulesStat.hidden = true;
+    hudBrand?.classList.remove('is-rules-hot');
     if (violationToast) {
       violationToast.classList.remove('show');
       violationToast.hidden = true;

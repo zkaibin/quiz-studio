@@ -204,28 +204,13 @@ html:-webkit-full-screen body {
   min-width: 0;
   overflow: hidden;
 }
-/* Soft road-rule readout takes priority over the static traffic-side label. */
-.hud:has(#rules-stat:not([hidden])) .road-stat {
-  display: none;
-}
-.hud:has(#rules-stat:not([hidden])) .rules-stat {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.hud:has(#rules-stat:not([hidden])) #rules-label {
-  max-width: 88px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .hud-stats > div { display: grid; gap: 3px; flex: 0 0 auto; }
 .hud-stats > div[hidden] { display: none; }
 .stat-label { color: #839397; font-size: 8px; font-weight: 800; letter-spacing: 1px; }
 .hud-stats strong { color: #19333b; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hud-stats small { color: #809094; font-size: 10px; font-weight: 600; }
 .hud-stats .road-name { font-size: 9px; letter-spacing: .2px; }
-.rules-stat strong { font-size: 11px; letter-spacing: .2px; }
-.rules-stat.is-hot strong { color: #a63a2a; }
+.hud-brand.is-rules-hot #drive-state { color: #a63a2a; }
 .violation-toast {
   position: absolute;
   top: max(64px, calc(env(safe-area-inset-top, 0px) + 54px));
