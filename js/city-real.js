@@ -427,6 +427,8 @@ export function createRealCity({ scene }) {
     available, isCached, load, unload, isDrivable, onRoad, clampToRoad,
     spawn, spawnAt, teleportTarget, mapLayer,
     getStarts: () => starts.slice(),
+    /** Raw OSM road polylines for traffic-graph construction. */
+    getRoads: () => (data?.roads ? data.roads.slice() : []),
     setVisible(on) { root.visible = on; },
     get ready() { return !!data; },
     get loadedId() { return loadedId; },

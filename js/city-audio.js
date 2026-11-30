@@ -194,7 +194,9 @@ export function createCityAudio() {
     steer = 0,
     nitro = 0,
     flying = false,
-    idle = false
+    idle = false,
+    tyreSlip = 0,
+    surfaceMu = 1
   } = {}) {
     if (!started) return;
     const now = ctx.currentTime;
@@ -210,11 +212,12 @@ export function createCityAudio() {
     const ratio = Math.min(1, absSpeed / Math.max(8, top));
     const gear = Math.max(1, Math.min(6, Math.floor(absSpeed / 9) + 1));
     const gearSpan = absSpeed - (gear - 1) * 9;
+    const load = Math.max(0.7, Math.min(1.15, Number(surfaceMu) || 1));
     const rpm = idle && absSpeed < 0.4
       ? 900 + Math.sin(now * 6) * 40
       : 900 + gear * 420 + gearSpan * 55 + (throttle ? 280 : 0);
     lastRpm = lastRpm * 0.85 + rpm * 0.15;
-    const freq = 42 + lastRpm * 0.028;
+    const freq = 42 + lastRpm * 0.028 * (0.96 + (1.05 - load) * 0.08);
     oscA.frequency.setTargetAtTime(freq, now, 0.05);
     oscB.frequency.setTargetAtTime(freq * 1.48, now, 0.05);
     engineFilter.frequency.setTargetAtTime(480 + ratio * 2200 + (throttle ? 500 : 0), now, 0.08);
@@ -226,9 +229,10 @@ export function createCityAudio() {
     windFilter.frequency.setTargetAtTime(280 + ratio * 900, now, 0.1);
     windGain.gain.setTargetAtTime(ratio * ratio * 0.07 + (flying ? 0.04 : 0), now, 0.1);
 
-    const slip = Math.min(1, Math.abs(steer) * (absSpeed / 18) + (braking && absSpeed > 8 ? 0.55 : 0));
-    tireFilter.frequency.setTargetAtTime(900 + slip * 1600, now, 0.05);
-    tireGain.gain.setTargetAtTime(slip > 0.12 ? slip * 0.09 : 0, now, 0.05);
+    const steerSlip = Math.min(1, Math.abs(steer) * (absSpeed / 18) + (braking && absSpeed > 8 ? 0.55 : 0));
+    const slip = Math.min(1, Math.max(steerSlip, Number(tyreSlip) || 0));
+    tireFilter.frequency.setTargetAtTime(900 + slip * 1600 + (1.05 - load) * 400, now, 0.05);
+    tireGain.gain.setTargetAtTime(slip > 0.1 ? slip * (0.09 + (1.05 - load) * 0.04) : 0, now, 0.05);
 
     nitroFilter.frequency.setTargetAtTime(700 + nitro * 2400, now, 0.05);
     nitroGain.gain.setTargetAtTime(nitro * 0.12, now, 0.05);

@@ -44,7 +44,12 @@
         </div>
         <div id="fly-stat" hidden><span class="stat-label">ALT · NITRO</span><strong><span id="altitude">0</span><small> m</small></strong><div class="nitro-meter"><i id="nitro-fill"></i></div></div>
         <div class="road-stat"><span class="stat-label">ROAD</span><strong class="road-name">LEFT-HAND TRAFFIC</strong></div>
+        <div id="rules-stat" class="rules-stat" hidden>
+          <span class="stat-label">RULES</span>
+          <strong id="rules-label">Clean</strong>
+        </div>
       </div>
+      <div id="violation-toast" class="violation-toast" hidden aria-live="assertive"></div>
       <div class="hud-actions">
         <button id="toggle-mute" class="hud-icon" type="button" aria-label="Toggle sound" title="Sound">♪</button>
         <button id="cycle-camera" class="hud-icon" type="button" aria-label="Cycle camera" title="Camera (C)">◎</button>
@@ -70,7 +75,7 @@
       <ol id="race-board" class="race-board"></ol>
     </aside>
     <div id="countdown" class="countdown" hidden aria-live="assertive">3</div>
-    <div id="hint" class="driving-hint">W / ↑ accelerate <b>·</b> A D / ← → steer <b>·</b> S / ↓ brake, then reverse <b>·</b> Space handbrake <b>·</b> Shift / E nitro <b>·</b> C chase/driver/aerial <b>·</b> M mute <b>·</b> P pause</div>
+    <div id="hint" class="driving-hint">W / ↑ accelerate <b>·</b> A D / ← → steer <b>·</b> S / ↓ brake, then reverse <b>·</b> Space handbrake <b>·</b> Shift / E nitro <b>·</b> Gamepad supported <b>·</b> C chase/driver/aerial <b>·</b> M mute <b>·</b> P pause</div>
 
     <div class="touch-controls" aria-label="Touch driving controls">
       <div class="touch-steer">
