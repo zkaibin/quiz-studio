@@ -90,14 +90,20 @@ export function groundSlopeMagnitude(x, z, city, eps = 1.5) {
   return Math.hypot(hx, hz);
 }
 
-// Nearest road centre: which axis, centre-line coord, lateral offset, and road heading.
-export function nearestRoad(x, z, city) {
+function roadAlignError(travelHeading, roadHeading) {
+  const a = Math.abs(Math.atan2(
+    Math.sin(travelHeading - roadHeading),
+    Math.cos(travelHeading - roadHeading)
+  ));
+  // Parallel either direction (N/S or E/W) counts as aligned.
+  return Math.min(a, Math.PI - a);
+}
+
+function bestAvenueAt(x, z, city) {
   const grid = city.grid;
   const pitch = TERRAIN_PITCH;
   const i0 = Math.round(x / pitch);
-  const j0 = Math.round(z / pitch);
   let best = { dist: Infinity, axis: 'ns', line: 0, centerX: x, centerZ: z, heading: 0 };
-
   for (let i = i0 - 1; i <= i0 + 1; i++) {
     if (!city.wrap && (i < 0 || i > grid)) continue;
     const cx = avenueX(i, z, city);
@@ -107,6 +113,14 @@ export function nearestRoad(x, z, city) {
       best = { dist, axis: 'ns', line: i, centerX: cx, centerZ: z, heading: Math.atan2(-dx / 3, 1) };
     }
   }
+  return best;
+}
+
+function bestStreetAt(x, z, city) {
+  const grid = city.grid;
+  const pitch = TERRAIN_PITCH;
+  const j0 = Math.round(z / pitch);
+  let best = { dist: Infinity, axis: 'ew', line: 0, centerX: x, centerZ: z, heading: Math.PI / 2 };
   for (let j = j0 - 1; j <= j0 + 1; j++) {
     if (!city.wrap && (j < 0 || j > grid)) continue;
     const cz = streetZ(j, x, city);
@@ -122,8 +136,43 @@ export function nearestRoad(x, z, city) {
   return best;
 }
 
-export function softKerbClamp(x, z, city) {
-  const road = nearestRoad(x, z, city);
+// Nearest road centre: which axis, centre-line coord, lateral offset, and road heading.
+// Pure metric — correct for isDrivable (plus-shaped asphalt). Do NOT use for chase/steer
+// assist: at lane offset, every cross-street wins for ~8 m and heading jumps by π/2.
+export function nearestRoad(x, z, city) {
+  const ns = bestAvenueAt(x, z, city);
+  const ew = bestStreetAt(x, z, city);
+  return ns.dist <= ew.dist ? ns : ew;
+}
+
+/**
+ * Racing-line road pick: prefer the ribbon parallel to travel heading.
+ * Stops NS lane driving from flipping onto EW at every intersection (the mid-speed
+ * assist fight / chase sway source). Falls back to metric nearest when turning.
+ */
+export function nearestRoadAlongHeading(x, z, heading, city, alignLimit = 0.65) {
+  const ns = bestAvenueAt(x, z, city);
+  const ew = bestStreetAt(x, z, city);
+  const nsAlign = roadAlignError(heading, ns.heading);
+  const ewAlign = roadAlignError(heading, ew.heading);
+  const nsOk = Number.isFinite(ns.dist) && nsAlign <= alignLimit;
+  const ewOk = Number.isFinite(ew.dist) && ewAlign <= alignLimit;
+  if (nsOk && !ewOk) return ns;
+  if (ewOk && !nsOk) return ew;
+  if (nsOk && ewOk) {
+    // Prefer the ribbon that matches travel — not the metric-nearest cross-street.
+    // A 0.08 rad margin stops lane-offset crosses from winning on dist alone.
+    if (nsAlign < ewAlign - 0.08) return ns;
+    if (ewAlign < nsAlign - 0.08) return ew;
+    return ns.dist <= ew.dist ? ns : ew;
+  }
+  return ns.dist <= ew.dist ? ns : ew;
+}
+
+export function softKerbClamp(x, z, city, heading = null) {
+  const road = heading == null
+    ? nearestRoad(x, z, city)
+    : nearestRoadAlongHeading(x, z, heading, city);
   const lim = TERRAIN_DRIVE_LIMIT - 0.4;
   if (road.dist <= lim) return { x, z, road };
   if (road.axis === 'ns') {

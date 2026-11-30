@@ -4,7 +4,8 @@ import {
   setCity, FACE, FACE_ORGANIC, PITCH, GRID, isFreeDrivable, isDrivable, cellInfo, currentCity
 } from '../js/city-map.js';
 import {
-  groundHeight, groundSlopeMagnitude, usesOrganicLayout, softKerbClamp, nearestRoad
+  groundHeight, groundSlopeMagnitude, usesOrganicLayout, softKerbClamp, nearestRoad,
+  nearestRoadAlongHeading, avenueX
 } from '../js/city-terrain.js';
 
 setCity('singapore');
@@ -73,6 +74,39 @@ const at = (ox, oz = PITCH * 0.5) => ({
   assert.ok(road.dist <= 14.5 + 1e-6, `soft kerb should land within drive limit, dist=${road.dist}`);
   const jump = Math.hypot(clamped.x - deep.x, clamped.z - deep.z);
   assert.ok(jump > 0.5, 'soft kerb should pull out of the pad');
+}
+
+// Metric nearestRoad flips NS→EW at every cross when in a lane — that was the assist fight.
+// Heading-sticky pick must stay on the travel ribbon through intersections.
+{
+  const city = currentCity();
+  const line = 8;
+  const lane = city.drive === 'left' ? -4.9 : 4.9;
+  let metricFlips = 0;
+  let stickyFlips = 0;
+  let prevMetric = null;
+  let prevSticky = null;
+  const travelHeading = 0; // north along avenue
+  for (let z = 40; z <= 40 + PITCH * 6; z += 1) {
+    const x = avenueX(line, z, city) + lane;
+    const metric = nearestRoad(x, z, city);
+    const sticky = nearestRoadAlongHeading(x, z, travelHeading, city);
+    if (prevMetric && (metric.axis !== prevMetric.axis || metric.line !== prevMetric.line)) metricFlips++;
+    if (prevSticky && (sticky.axis !== prevSticky.axis || sticky.line !== prevSticky.line)) stickyFlips++;
+    prevMetric = metric;
+    prevSticky = sticky;
+    assert.equal(sticky.axis, 'ns', `sticky must stay NS at z=${z}, got ${sticky.axis}:${sticky.line}`);
+  }
+  assert.ok(metricFlips >= 6, `expected metric cross-street flips, got ${metricFlips}`);
+  assert.equal(stickyFlips, 0, `heading-sticky road must not flip on a straight NS run, got ${stickyFlips}`);
+
+  // Soft kerb with heading must clamp X (NS), not Z, while traveling north near a cross.
+  const zCross = PITCH; // ~street 1
+  const xLane = avenueX(line, zCross, city) + lane;
+  const over = softKerbClamp(xLane + 20, zCross, city, travelHeading);
+  assert.equal(over.road.axis, 'ns', 'heading-sticky kerb stays on NS ribbon');
+  assert.ok(Math.abs(over.x - avenueX(line, zCross, city)) <= 14.1 + 1e-6, 'clamps laterally on avenue');
+  assert.equal(over.z, zCross, 'must not yank Z onto the cross-street');
 }
 
 console.log('test-open-city-stability: ok');
