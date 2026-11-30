@@ -3,7 +3,9 @@ import assert from 'assert';
 import {
   setCity, FACE, FACE_ORGANIC, PITCH, GRID, isFreeDrivable, isDrivable, cellInfo, currentCity
 } from '../js/city-map.js';
-import { groundHeight, groundSlopeMagnitude, usesOrganicLayout } from '../js/city-terrain.js';
+import {
+  groundHeight, groundSlopeMagnitude, usesOrganicLayout, softKerbClamp, nearestRoad
+} from '../js/city-terrain.js';
 
 setCity('singapore');
 assert.ok(usesOrganicLayout(currentCity()), 'singapore uses organic layout');
@@ -60,6 +62,17 @@ const at = (ox, oz = PITCH * 0.5) => ({
   }
   assert.equal(maxSlope, 0, `open-city slope must be flat, got ${maxSlope}`);
   assert.equal(maxH, 0, `open-city ground height must be 0, got ${maxH}`);
+}
+
+// Soft-kerb clamp returns a point on/near the carriageway (used by mid-speed capped pull).
+{
+  const deep = at(FACE_ORGANIC + 8);
+  assert.equal(isFreeDrivable(deep.x, deep.z), false, 'deep pad sample blocked');
+  const clamped = softKerbClamp(deep.x, deep.z, currentCity());
+  const road = nearestRoad(clamped.x, clamped.z, currentCity());
+  assert.ok(road.dist <= 14.5 + 1e-6, `soft kerb should land within drive limit, dist=${road.dist}`);
+  const jump = Math.hypot(clamped.x - deep.x, clamped.z - deep.z);
+  assert.ok(jump > 0.5, 'soft kerb should pull out of the pad');
 }
 
 console.log('test-open-city-stability: ok');

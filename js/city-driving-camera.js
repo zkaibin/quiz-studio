@@ -4,7 +4,8 @@
 
 export function advanceCameraSpeedSmoothing({ THREE, camSpeedSmooth, speed, delta }) {
   const absSpeed = Math.abs(speed);
-  const camSmoothRate = absSpeed > 40 ? 1.4 : 2.4;
+  // Smooth earlier (~80 km/h) so openCalm/FOV don't hunt with throttle micro-jitter at 100–150.
+  const camSmoothRate = absSpeed > 22 ? 1.15 : 2.4;
   const next = THREE.MathUtils.lerp(camSpeedSmooth, absSpeed, Math.min(1, delta * camSmoothRate));
   return { absSpeed, camSpeedSmooth: next };
 }
@@ -33,8 +34,22 @@ export function computeCameraFollow({
       ? (liftGap > 18 ? 2.2 : 1)
       : (hyperBlend > 0.85 ? 1.6 : (liftGap > 12 ? 4.5 : 1));
   const followBase = nextSnap > 0 ? 1 : Math.min(1, delta * followRate * liftBoost);
-  const follow = ultraHyper && nextSnap <= 0 ? Math.min(followBase, 0.085) : followBase;
+  // Cap follow once openCalm engages — otherwise mid-speed (100–150 km/h) still tracks
+  // every kerb/prop micro-move with the low-speed followRate (~6.2).
+  let follow = followBase;
+  if (nextSnap <= 0) {
+    if (ultraHyper) follow = Math.min(follow, 0.085);
+    else if (openCalm > 0.25) follow = Math.min(follow, 0.16 - openCalm * 0.06);
+  }
   return { camSnapT: nextSnap, follow };
+}
+
+/** Open-city chase follow rate: calm damps mid-speed weave; hyper tightens later. */
+export function computeOpenChaseFollowRate({ THREE, planetSky = 0, openCalm = 0, hyperBlend = 0 }) {
+  const base = THREE.MathUtils.lerp(6.2, 4.0, planetSky);
+  // When calm, slow the chase so it ignores micro-jitter (district-like stability).
+  const calmed = THREE.MathUtils.lerp(base, THREE.MathUtils.lerp(4.6, 3.2, planetSky), openCalm);
+  return THREE.MathUtils.lerp(calmed, THREE.MathUtils.lerp(14, 8, openCalm), hyperBlend);
 }
 
 export function applyCameraShake({
@@ -88,17 +103,23 @@ export function applyCameraShake({
 
 /** Filtered heading channel: chase cam catches up to car yaw without hard locks. */
 export function advanceCamHeading({
-  THREE, camHeading, heading, speed, delta, circuitActive, flying, steerInput, steer
+  THREE, camHeading, heading, speed, delta, circuitActive, flying, steerInput, steer,
+  openCalm = 0
 }) {
-  const hb = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
+  // Include openCalm so ~100–150 km/h isn't stuck on the low-speed catch-up floor (4.5).
+  const speedBlend = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
+  const hb = Math.max(speedBlend, Math.min(1, openCalm));
   let catchUp;
   if (circuitActive) {
     catchUp = THREE.MathUtils.lerp(4.5, flying ? 7.5 : 16, hb);
   } else {
     const steering = Math.abs(steerInput) > 0.12 || Math.abs(steer) > 0.08;
     const ultra = Math.abs(speed) > 74;
+    // When calm and not steering hard, keep catch-up modest so heading micro-jitter doesn't sway the lens.
+    const calmMax = steering ? 9 : 5.5;
     const openMax = ultra ? 5.2 : (flying ? 7.5 : (steering ? 12 : 8));
-    catchUp = THREE.MathUtils.lerp(4.5, openMax, hb);
+    const target = openCalm > 0.2 ? THREE.MathUtils.lerp(openMax, calmMax, openCalm) : openMax;
+    catchUp = THREE.MathUtils.lerp(4.5, target, Math.max(hb, openCalm * 0.9));
   }
   const next = camHeading
     + Math.atan2(Math.sin(heading - camHeading), Math.cos(heading - camHeading))

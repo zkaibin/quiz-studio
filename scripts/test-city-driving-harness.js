@@ -7,6 +7,7 @@ import {
   advanceCameraSpeedSmoothing,
   computeFreeCameraBlend,
   computeCameraFollow,
+  computeOpenChaseFollowRate,
   applyCameraShake,
   advanceCamHeading,
   dampHighSpeedImpactShake,
@@ -289,6 +290,44 @@ assert.equal(flyingAllowedInMode('garage'), false);
   assert.ok(maxDy < 0.04, `2.5m step height jump too large: ${maxDy}`);
   // ~86 m/s * maxSlope ≈ vertical rate; keep under ~1 m/s for a calm ride.
   assert.ok(86 * maxSlope < 1.0, `vertical rate at hyper speed too high: ${86 * maxSlope}`);
+}
+
+// ---------------------------------------------------------------------------
+// 6) Mid-speed open city (100–150 km/h) must use calm follow — not low-speed chase
+// ---------------------------------------------------------------------------
+{
+  for (const speed of [28, 35, 42]) {
+    const blend = computeFreeCameraBlend({
+      THREE, free: true, fly: false, carY: 0, camSpeedSmooth: speed,
+      freeActive: true, circuitActive: false
+    });
+    assert.ok(blend.openCalm > 0.15, `openCalm at ${speed} m/s`);
+    const rate = computeOpenChaseFollowRate({
+      THREE, planetSky: 0, openCalm: blend.openCalm, hyperBlend: blend.hyperBlend
+    });
+    assert.ok(rate < 6.0, `calm followRate should drop below base 6.2 at ${speed}, got ${rate}`);
+    const follow = computeCameraFollow({
+      camSnapT: 0, delta: DT, followRate: rate, liftGap: 4,
+      openCalm: blend.openCalm, hyperBlend: blend.hyperBlend, ultraHyper: false
+    });
+    assert.ok(follow.follow <= 0.145 + 1e-9, `mid-speed follow capped at ${speed}, got ${follow.follow}`);
+    const headed = advanceCamHeading({
+      THREE, camHeading: 0, heading: 0.05, speed, delta: DT,
+      circuitActive: false, flying: false, steerInput: 0, steer: 0,
+      openCalm: blend.openCalm
+    });
+    assert.ok(headed.hyperBlend >= blend.openCalm * 0.99 - 1e-6, 'heading blend includes openCalm');
+  }
+  // Speed channel itself must settle slowly so openCalm doesn't flicker with throttle.
+  {
+    let camSpeedSmooth = 35;
+    for (let i = 0; i < 4; i++) {
+      camSpeedSmooth = advanceCameraSpeedSmoothing({
+        THREE, camSpeedSmooth, speed: 38, delta: DT
+      }).camSpeedSmooth;
+    }
+    assert.ok(Math.abs(camSpeedSmooth - 35) < 1.2, `mid-speed cam smooth should lag, got ${camSpeedSmooth}`);
+  }
 }
 
 console.log('city-driving-harness tests OK');
