@@ -810,8 +810,18 @@ import {
       fovSpeed = THREE.MathUtils.lerp(16, 3, Math.max(openCalm, hyperBlend));
       tremorScale = THREE.MathUtils.lerp(0.01, 0, Math.max(hyperBlend, openCalm));
       // Kill chase-height bob from throttle ratio once calm — it amplified mid-speed shake.
+      // Airborne: keep fly framing (flyBlend lift) but strip speedRatio / hyper drop bob —
+      // openCalm now also engages in flyCruise, and the ground 5.05 freeze would collapse sky chase.
       if (openCalm > 0.2 && !isPlanet()) {
-        height = carY + THREE.MathUtils.lerp(5.2, 5.05, openCalm);
+        if (flyCruise >= 0.15) {
+          height = carY + THREE.MathUtils.lerp(
+            THREE.MathUtils.lerp(5.2, 16 + flyBlend * 10, flyBlend),
+            60 + carY * 0.1,
+            planetSky
+          );
+        } else {
+          height = carY + THREE.MathUtils.lerp(5.2, 5.05, openCalm);
+        }
       }
     }
 
@@ -2183,7 +2193,9 @@ import {
 
     const speedRatio = Math.min(1, Math.abs(speed) / 60);
     const flyingCam = currentCar.fly && altitude > 1.5;
-    const presentOpenCalm = (!circuitActive && !flyingCam)
+    // Include air calm — old !flyingCam zeroed openCalm so heading catch-up ramped to 7.5
+    // via speedBlend 35–70 and amplified yaw into chase sway above ~200 km/h.
+    const presentOpenCalm = !circuitActive
       ? THREE.MathUtils.smoothstep(Math.abs(speed), 14, 32)
       : 0;
     camHeading = advanceCamHeading({

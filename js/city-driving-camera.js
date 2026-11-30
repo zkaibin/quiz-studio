@@ -14,13 +14,22 @@ export function computeFreeCameraBlend({
   THREE, free, fly, carY, camSpeedSmooth, freeActive, circuitActive
 }) {
   const flyCruise = free && fly && carY > 1.5 ? THREE.MathUtils.smoothstep(carY, 1.5, 8) : 0;
-  const hyperBlend = free
-    ? THREE.MathUtils.smoothstep(camSpeedSmooth, 35, 70) * (1 - flyCruise * 0.88)
-    : 0;
+  // Once airborne cruise engages, kill hyperBlend entirely — residual 12% still punched
+  // FOV / lookAhead / followRate while openCalm+ultraHyper were gated off by flyCruise.
+  const rawHyper = free ? THREE.MathUtils.smoothstep(camSpeedSmooth, 35, 70) : 0;
+  const hyperBlend = flyCruise >= 0.15 ? 0 : rawHyper * (1 - flyCruise * 0.88);
   const openStreet = free && freeActive && !circuitActive && flyCruise < 0.15;
   // Full calm by ~115 km/h (32 m/s). Old 22→42 left LOW/MID mid-blend until exactly 150 km/h.
-  const openCalm = openStreet ? THREE.MathUtils.smoothstep(camSpeedSmooth, 14, 32) : 0;
-  const ultraHyper = openStreet && camSpeedSmooth > 74;
+  const speedCalm = THREE.MathUtils.smoothstep(camSpeedSmooth, 14, 32);
+  // Airborne: openStreet is false, so mirror openCalm/ultraHyper via flyCruise so air hyper
+  // gets the same damp envelope as grounded ultraHyper / circuit (follow cap, shake kill, FOV).
+  const openCalm = openStreet
+    ? speedCalm
+    : (free && freeActive && !circuitActive && flyCruise >= 0.15
+      ? Math.max(speedCalm, flyCruise)
+      : 0);
+  const ultraHyper = (openStreet || flyCruise >= 0.15) && free && freeActive
+    && !circuitActive && camSpeedSmooth > 74;
   return { flyCruise, hyperBlend, openStreet, openCalm, ultraHyper };
 }
 
@@ -158,8 +167,10 @@ export function dampHighSpeedImpactShake({
 }
 
 export function computeFovLerp({ flyCruise, ultraHyper, openCalm }) {
-  if (flyCruise > 0.2) return 0.06;
+  // Prefer ultra/calm over flyCruise — air hyper used to keep the snappier 0.06 lerp
+  // and read as FOV punch once openCalm was gated off in the sky.
   if (ultraHyper) return 0.028;
   if (openCalm > 0.3) return 0.04;
+  if (flyCruise > 0.2) return 0.06;
   return 0.1;
 }
