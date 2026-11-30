@@ -14,22 +14,25 @@ export function computeFreeCameraBlend({
   THREE, free, fly, carY, camSpeedSmooth, freeActive, circuitActive
 }) {
   const flyCruise = free && fly && carY > 1.5 ? THREE.MathUtils.smoothstep(carY, 1.5, 8) : 0;
-  // Once airborne cruise engages, kill hyperBlend entirely — residual 12% still punched
+  // Once airborne cruise engages, kill hyperBlend entirely — residual hyper still punched
   // FOV / lookAhead / followRate while openCalm+ultraHyper were gated off by flyCruise.
+  // District never has hyperBlend chase offsets (free:false); open air must match that calm.
   const rawHyper = free ? THREE.MathUtils.smoothstep(camSpeedSmooth, 35, 70) : 0;
   const hyperBlend = flyCruise >= 0.15 ? 0 : rawHyper * (1 - flyCruise * 0.88);
   const openStreet = free && freeActive && !circuitActive && flyCruise < 0.15;
-  // Full calm by ~115 km/h (32 m/s). Old 22→42 left LOW/MID mid-blend until exactly 150 km/h.
+  // Full calm by ~115 km/h (32 m/s) on the ground.
   const speedCalm = THREE.MathUtils.smoothstep(camSpeedSmooth, 14, 32);
-  // Airborne: openStreet is false, so mirror openCalm/ultraHyper via flyCruise so air hyper
-  // gets the same damp envelope as grounded ultraHyper / circuit (follow cap, shake kill, FOV).
+  // Airborne: openStreet is false — mirror openCalm via flyCruise so air gets the damp envelope.
   const openCalm = openStreet
     ? speedCalm
     : (free && freeActive && !circuitActive && flyCruise >= 0.15
       ? Math.max(speedCalm, flyCruise)
       : 0);
-  const ultraHyper = (openStreet || flyCruise >= 0.15) && free && freeActive
-    && !circuitActive && camSpeedSmooth > 74;
+  // Ground ultra at ~266 km/h; air engages earlier (~200 km/h) — shake was worst 200→300+.
+  const ultraHyper = free && freeActive && !circuitActive && (
+    (openStreet && camSpeedSmooth > 74)
+    || (flyCruise >= 0.15 && camSpeedSmooth > 55)
+  );
   return { flyCruise, hyperBlend, openStreet, openCalm, ultraHyper };
 }
 
@@ -53,11 +56,16 @@ export function computeCameraFollow({
 }
 
 /** Open-city chase follow rate: once calm, lock like circuit (~6.2) onto the now-stable rail. */
-export function computeOpenChaseFollowRate({ THREE, planetSky = 0, openCalm = 0, hyperBlend = 0 }) {
+export function computeOpenChaseFollowRate({
+  THREE, planetSky = 0, openCalm = 0, hyperBlend = 0, flyCruise = 0
+}) {
   const base = THREE.MathUtils.lerp(6.2, 4.0, planetSky);
-  // Mid calm: keep circuit-like follow so the lens tracks the assisted road line (not lag-sway).
+  // Mid calm: keep circuit/district-like follow (~6) so the lens doesn't hunt micro-moves.
   const calmed = THREE.MathUtils.lerp(base, THREE.MathUtils.lerp(5.8, 3.8, planetSky), openCalm);
-  return THREE.MathUtils.lerp(calmed, THREE.MathUtils.lerp(12, 7, openCalm), hyperBlend);
+  let rate = THREE.MathUtils.lerp(calmed, THREE.MathUtils.lerp(12, 7, openCalm), hyperBlend);
+  // Air hyper: district has a fixed rail — further slow the chase so climb/yaw noise doesn't sway.
+  if (flyCruise >= 0.15) rate = THREE.MathUtils.lerp(rate, THREE.MathUtils.lerp(4.2, 3.2, planetSky), flyCruise);
+  return rate;
 }
 
 export function applyCameraShake({

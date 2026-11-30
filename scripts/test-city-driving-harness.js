@@ -265,7 +265,7 @@ assert.equal(flyingAllowedInMode('garage'), false);
   assert.ok(blend.flyCruise > 0.8);
   assert.equal(blend.hyperBlend, 0, 'flyCruise kills hyperBlend');
   assert.ok(blend.openCalm > 0.99, 'air calm mirrors ground openCalm');
-  assert.equal(blend.ultraHyper, false);
+  assert.equal(blend.ultraHyper, true, 'air ultra from ~200 km/h');
 }
 
 // Airborne hyper (>200→300 km/h) must stay as calm as grounded ultraHyper.
@@ -282,14 +282,18 @@ assert.equal(flyingAllowedInMode('garage'), false);
     assert.ok(air.flyCruise > 0.9, `flyCruise at ${speed}`);
     assert.equal(air.hyperBlend, 0, `no hyperBlend in air at ${speed}`);
     assert.ok(air.openCalm > 0.99, `air openCalm at ${speed}`);
-    if (speed > 74) {
+    // Air ultra engages from ~200 km/h (55 m/s); ground still at 74+.
+    if (speed > 55) {
       assert.equal(air.ultraHyper, true, `air ultraHyper at ${speed}`);
+    }
+    if (speed > 74) {
       assert.equal(ground.ultraHyper, true);
     }
     const rate = computeOpenChaseFollowRate({
-      THREE, planetSky: 0, openCalm: air.openCalm, hyperBlend: air.hyperBlend
+      THREE, planetSky: 0, openCalm: air.openCalm, hyperBlend: air.hyperBlend,
+      flyCruise: air.flyCruise
     });
-    assert.ok(rate <= 6.2 + 1e-6, `air followRate calm at ${speed}, got ${rate}`);
+    assert.ok(rate <= 5.0 + 1e-6, `air followRate district-calm at ${speed}, got ${rate}`);
     const follow = computeCameraFollow({
       camSnapT: 0, delta: DT, followRate: rate, liftGap: 16,
       openCalm: air.openCalm, hyperBlend: air.hyperBlend, ultraHyper: air.ultraHyper

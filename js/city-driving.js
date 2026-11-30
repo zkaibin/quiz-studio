@@ -805,7 +805,9 @@ import {
       lookAhead = THREE.MathUtils.lerp(THREE.MathUtils.lerp(16, 7, flyBlend), 4, planetSky)
         + THREE.MathUtils.lerp(0, 4, hyperBlend) * (1 - openCalm * 0.9);
       lookDown = isPlanet() ? THREE.MathUtils.lerp(0, Math.min(24 + carY * 0.03, planetRadius() * 0.12), planetSky) : 0;
-      followRate = computeOpenChaseFollowRate({ THREE, planetSky, openCalm, hyperBlend });
+      followRate = computeOpenChaseFollowRate({
+        THREE, planetSky, openCalm, hyperBlend, flyCruise
+      });
       fovBase = THREE.MathUtils.lerp(baseFov, 68, planetSky);
       fovSpeed = THREE.MathUtils.lerp(16, 3, Math.max(openCalm, hyperBlend));
       tremorScale = THREE.MathUtils.lerp(0.01, 0, Math.max(hyperBlend, openCalm));
@@ -822,6 +824,11 @@ import {
         } else {
           height = carY + THREE.MathUtils.lerp(5.2, 5.05, openCalm);
         }
+      }
+      // District never speed-bobs FOV; kill air FOV punch entirely once calm/flying.
+      if (flyCruise >= 0.15) {
+        fovSpeed = 0;
+        tremorScale = 0;
       }
     }
 
@@ -964,7 +971,11 @@ import {
         scene.fog.far = fogFar;
       }
     }
-    const fov = fovBase + speedRatio * fovSpeed * (1 - flyCruise * 0.55) + nitroFx * (flyCruise > 0.2 ? 1.1 : 4);
+    // District has no nitro FOV punch. Air/open calm: tiny nitro bloom only.
+    const nitroFov = flyCruise > 0.2
+      ? nitroFx * 0.35
+      : (openCalm > 0.5 ? nitroFx * 1.2 : nitroFx * 4);
+    const fov = fovBase + speedRatio * fovSpeed * (1 - flyCruise * 0.55) * (1 - openCalm * 0.85) + nitroFov;
     if (Math.abs(camera.fov - fov) > 0.05) {
       // Open city high speed: slower FOV lerp so meter/throttle noise doesn't punch the lens.
       const fovLerp = computeFovLerp({ flyCruise, ultraHyper, openCalm });
