@@ -501,7 +501,7 @@ export function createWorld({ scene, renderer }) {
     box(parent, M.concrete, x - w / 2 + edge / 2, topY + 0.3, 0, edge, 0.6, d);
   }
 
-  function addShophouse(parent, side, zc, rand) {
+  function addShophouse(parent, side, zc, rand, { face = FACE } = {}) {
     const w = 9 + rand() * 3;
     const d = 3.6 * Math.round((15 + rand() * 4) / 3.6);
     const floors = 2 + (rand() > 0.5 ? 1 : 0);
@@ -509,30 +509,30 @@ export function createWorld({ scene, renderer }) {
     const upperH = floors * 3.4;
     const H = groundH + upperH;
     const tint = SHOP_TINTS[Math.floor(rand() * SHOP_TINTS.length)];
-    const cx = side * (FACE + w / 2);
+    const cx = side * (face + w / 2);
     const g = new THREE.Group();
     g.position.set(0, 0, zc);
     parent.add(g);
     walls(g, 'shophouse', tint, cx, groundH + upperH / 2, 0, w, upperH, d);
     box(g, M.roof, cx, H + 0.02, 0, w, 0.06, d);
-    const shopX = side * (FACE + 1.7 + (w - 1.7) / 2);
+    const shopX = side * (face + 1.7 + (w - 1.7) / 2);
     box(g, stdMat(tint, { rough: 0.8 }), shopX, groundH / 2, 0, w - 1.7, groundH, d);
-    box(g, M.shopGlow, side * (FACE + 1.72), 1.85, 0, 0.06, 3.0, d * 0.94);
+    box(g, M.shopGlow, side * (face + 1.72), 1.85, 0, 0.06, 3.0, d * 0.94);
     const bays = Math.round(d / 3.6);
     for (let k = 0; k <= bays; k++) {
       const dz = -d / 2 + k * (d / bays);
-      cyl(g, M.white, side * (FACE + 0.45), 0.13, dz, 0.24, groundH - 0.13);
-      box(g, M.white, side * (FACE + 0.45), 0.2, dz, 0.55, 0.14, 0.55);
+      cyl(g, M.white, side * (face + 0.45), 0.13, dz, 0.24, groundH - 0.13);
+      box(g, M.white, side * (face + 0.45), 0.2, dz, 0.55, 0.14, 0.55);
     }
-    box(g, M.white, side * (FACE + 0.1), groundH - 0.15, 0, 0.5, 0.3, d);
-    box(g, M.concrete, side * (FACE + 0.8), 0.1, 0, 1.8, 0.04, d);
+    box(g, M.white, side * (face + 0.1), groundH - 0.15, 0, 0.5, 0.3, d);
+    box(g, M.concrete, side * (face + 0.8), 0.1, 0, 1.8, 0.04, d);
     for (let k = 0; k < bays; k++) {
       const dz = -d / 2 + (k + 0.5) * (d / bays);
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.78), signMats[Math.floor(rand() * signMats.length)]);
-      sign.position.set(side * (FACE - 0.02), 3.45, dz);
+      sign.position.set(side * (face - 0.02), 3.45, dz);
       sign.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
       g.add(sign);
-      const awning = box(g, rand() > 0.5 ? M.red : M.busBlue, side * (FACE + 0.55), 2.8, dz, 1.0, 0.06, 2.8);
+      const awning = box(g, rand() > 0.5 ? M.red : M.busBlue, side * (face + 0.55), 2.8, dz, 1.0, 0.06, 2.8);
       awning.rotation.z = side * 0.35;
     }
     const roofShape = new THREE.Shape([new THREE.Vector2(-w / 2 - 0.4, 0), new THREE.Vector2(w / 2 + 0.4, 0), new THREE.Vector2(0, 2.3)]);
@@ -546,7 +546,7 @@ export function createWorld({ scene, renderer }) {
     return g;
   }
 
-  function addTower(parent, side, zc, rand, plaza, { kind: forced = null, boost = 0 } = {}) {
+  function addTower(parent, side, zc, rand, plaza, { kind: forced = null, boost = 0, face = FACE } = {}) {
     const kinds = ['glass', 'hdb', 'concrete'];
     const picked = kinds[Math.floor(rand() * kinds.length)];
     const kind = forced || picked;
@@ -554,7 +554,7 @@ export function createWorld({ scene, renderer }) {
     const d = 20 + rand() * 7;
     const H = 20 + rand() * 46 + boost;
     const offset = plaza ? 6 : 0;
-    const cx = side * (FACE + offset + w / 2);
+    const cx = side * (face + offset + w / 2);
     const tints = { glass: [0xffffff, 0xd9f0ee, 0xe3e9f7], hdb: [0xf3e6c8, 0xdfeaf2, 0xf2d8d0, 0xe6efd6], concrete: [0xffffff, 0xece6da, 0xdfe6e8] };
     const tint = tints[kind][Math.floor(rand() * tints[kind].length)];
     const g = new THREE.Group();
@@ -577,12 +577,12 @@ export function createWorld({ scene, renderer }) {
       roofDetails(g, cx, H, w, d, rand);
     }
     if (plaza) {
-      box(g, new THREE.MeshStandardMaterial({ map: pavers, color: 0xd9d3c3, roughness: 0.9 }), side * (FACE + 3.1), 0.09, 0, 6.2, 0.1, d);
-      addRainTree(g, side * (FACE + 3.3), -d * 0.3, rand);
-      addRainTree(g, side * (FACE + 3.3), d * 0.3, rand);
-      for (const dz of [-4, 0, 4]) box(g, M.planter, side * (FACE + 1.2), 0.35, dz, 0.6, 0.5, 1.4);
-      box(g, M.wood, side * (FACE + 4.5), 0.45, 0, 0.5, 0.08, 2.2);
-      box(g, M.pole, side * (FACE + 4.5), 0.22, 0, 0.45, 0.4, 2.0);
+      box(g, new THREE.MeshStandardMaterial({ map: pavers, color: 0xd9d3c3, roughness: 0.9 }), side * (face + 3.1), 0.09, 0, 6.2, 0.1, d);
+      addRainTree(g, side * (face + 3.3), -d * 0.3, rand);
+      addRainTree(g, side * (face + 3.3), d * 0.3, rand);
+      for (const dz of [-4, 0, 4]) box(g, M.planter, side * (face + 1.2), 0.35, dz, 0.6, 0.5, 1.4);
+      box(g, M.wood, side * (face + 4.5), 0.45, 0, 0.5, 0.08, 2.2);
+      box(g, M.pole, side * (face + 4.5), 0.22, 0, 0.45, 0.4, 2.0);
     }
     g.userData.d = d;
     return g;

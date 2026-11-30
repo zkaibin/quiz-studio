@@ -68,8 +68,10 @@ export function createFreeCity({ scene, kit }) {
   const chunks = new Map();
   const stats = { props: 0, peds: 0, cars: 0 };
   const broken = new Set();
-  const styles = createStyles(kit, FACE);
+  // Rebuild when the city layout face changes (organic vs grid).
+  let styles = createStyles(kit, FACE);
   let style = { lowrise: 'shophouse', residential: 'tower', downtownBoost: 24 };
+  let stylesFace = FACE;
   let planetReady = false;
   let planetMode = false;
   let lastLoad = BASE_LOAD;
@@ -94,6 +96,13 @@ export function createFreeCity({ scene, kit }) {
   walkMat.side = THREE.DoubleSide;
   parkMat.side = THREE.DoubleSide;
   pondMat.side = THREE.DoubleSide;
+  // Separate coplanar grass/walk layers when hills bake vertices onto the same plane.
+  parkMat.polygonOffset = true;
+  parkMat.polygonOffsetFactor = 1;
+  parkMat.polygonOffsetUnits = 1;
+  walkMat.polygonOffset = true;
+  walkMat.polygonOffsetFactor = -1;
+  walkMat.polygonOffsetUnits = -1;
   const seaTex = freeTexture(kit.waterTex);
   const seaMat = new THREE.MeshStandardMaterial({ map: seaTex, color: 0x4c93b5, roughness: 0.18, metalness: 0.25, envMapIntensity: 1.4 });
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1500), seaMat);
@@ -139,7 +148,8 @@ export function createFreeCity({ scene, kit }) {
         const ly = pos.getY(k);
         const wx = chunkOrigin.x + ox + lx;
         const wz = chunkOrigin.z + oz - ly;
-        pos.setZ(k, groundHeight(wx, wz) - y);
+        // Keep mesh.y as a layer bias so underlay / walk / park stay separated (avoids z-fight).
+        pos.setZ(k, groundHeight(wx, wz));
       }
       pos.needsUpdate = true;
       geo.computeVertexNormals();
@@ -280,10 +290,28 @@ export function createFreeCity({ scene, kit }) {
     }
   }
 
-  function towerBuilder(kind, boost, plaza) {
-    return (f, side, rand) => kit.addTower(f, side, 0, rand, plaza ? rand() > 0.4 : false, { kind: typeof kind === 'function' ? kind(rand) : kind, boost });
+  function ensureStylesFace() {
+    const face = blockFace();
+    if (face !== stylesFace) {
+      styles = createStyles(kit, face);
+      stylesFace = face;
+    }
+    return face;
   }
-  const shopBuilder = (f, side, rand) => (style.lowrise === 'shophouse' ? kit.addShophouse(f, side, 0, rand) : styles.build(style.lowrise, f, side, 0, rand));
+
+  function towerBuilder(kind, boost, plaza) {
+    return (f, side, rand) => kit.addTower(f, side, 0, rand, plaza ? rand() > 0.4 : false, {
+      kind: typeof kind === 'function' ? kind(rand) : kind,
+      boost,
+      face: blockFace()
+    });
+  }
+  const shopBuilder = (f, side, rand) => {
+    ensureStylesFace();
+    return style.lowrise === 'shophouse'
+      ? kit.addShophouse(f, side, 0, rand, { face: blockFace() })
+      : styles.build(style.lowrise, f, side, 0, rand);
+  };
   const residentialBuilder = (f, side, rand) => {
     if (style.residential === 'aurelia' || style.lowrise === 'aurelia') return shopBuilder(f, side, rand);
     if (style.residential === 'tower') return towerBuilder('hdb', -4, false)(f, side, rand);
@@ -344,7 +372,8 @@ export function createFreeCity({ scene, kit }) {
   }
 
   function parkInterior(chunk, g, rand) {
-    plane(g, parkMat, FACE, P - FACE, FACE, P - FACE, SIDEWALK_Y + 0.01, 6);
+    const face = blockFace();
+    plane(g, parkMat, face, P - face, face, P - face, SIDEWALK_Y + 0.02, 6);
     const pw = 26 + rand() * 12; const pd = 20 + rand() * 10;
     const px = P / 2 + (rand() - 0.5) * 20; const pz = P / 2 + (rand() - 0.5) * 20;
     box(g, M.planter, px, 0.2, pz, pw + 1.6, 0.3, pd + 1.6);
@@ -357,17 +386,18 @@ export function createFreeCity({ scene, kit }) {
   }
 
   function hedgeRing(chunk, g, rand) {
+    const face = blockFace();
     for (const e of Object.values(EDGES)) {
       const f = frame(g, e.x, e.z, e.yaw);
-      for (let z = 14; z < P - 20; z += 6) hedge(chunk, f, e.side * (FACE - 0.9), z, 5.6, rand);
-      if (rand() > 0.3) { const z = 14 + rand() * 6; addProp(chunk, f, 'tree', e.side * (FACE + 2.5), z, rand, (parent, r) => kit.addRainTree(parent, e.side * (FACE + 2.5), z, r)); }
-      if (rand() > 0.3) { const z = P - 20 - rand() * 6; addProp(chunk, f, 'palm', e.side * (FACE + 2.5), z, rand, (parent, r) => kit.addPalm(parent, e.side * (FACE + 2.5), z, r)); }
+      for (let z = 14; z < P - 20; z += 6) hedge(chunk, f, e.side * (face - 0.9), z, 5.6, rand);
+      if (rand() > 0.3) { const z = 14 + rand() * 6; addProp(chunk, f, 'tree', e.side * (face + 2.5), z, rand, (parent, r) => kit.addRainTree(parent, e.side * (face + 2.5), z, r)); }
+      if (rand() > 0.3) { const z = P - 20 - rand() * 6; addProp(chunk, f, 'palm', e.side * (face + 2.5), z, rand, (parent, r) => kit.addPalm(parent, e.side * (face + 2.5), z, r)); }
     }
   }
 
   function buildBlock(chunk, g, cell, rand) {
     const { kind } = cell;
-    const face = blockFace();
+    const face = ensureStylesFace();
     plane(g, walkMat, face * 0.75, P - face * 0.75, face * 0.75, P - face * 0.75, SIDEWALK_Y, 2);
     // Keep kerbs near the road; on organic layouts the asphalt ribbon already reads the bend.
     if (!usesOrganicLayout(currentCity())) {
@@ -748,6 +778,7 @@ export function createFreeCity({ scene, kit }) {
 
   function setStyle(next) {
     style = { lowrise: 'shophouse', residential: 'tower', downtownBoost: 24, ...next };
+    ensureStylesFace();
     seaMat.color.setHex(style.sea ?? 0x4c93b5);
     pondMat.color.setHex(style.pond ?? 0x4c93b5);
     parkMat.color.setHex(style.park ?? 0x86a97d);
