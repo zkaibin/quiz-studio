@@ -46,15 +46,20 @@ const at = (ox, oz = PITCH * 0.5) => ({
   assert.equal(isFreeDrivable(p.x, p.z), false, 'block centre is solid');
 }
 
-// Near-flat hills after stability pass.
+// Flat open-city drive surface (district-matched).
 {
   let maxSlope = 0;
+  let maxH = 0;
   for (let i = 0; i < 300; i++) {
-    const slope = groundSlopeMagnitude(i * 3, i * 1.4, currentCity());
+    const x = i * 3;
+    const z = i * 1.4;
+    const slope = groundSlopeMagnitude(x, z, currentCity());
+    const h = groundHeight(x, z, currentCity());
     if (slope > maxSlope) maxSlope = slope;
+    if (h > maxH) maxH = h;
   }
-  assert.ok(maxSlope < 0.004, `open-city slope should be near district-flat, got ${maxSlope}`);
-  assert.ok(groundHeight(100, 80, currentCity()) < 0.6, 'peak height stays tiny');
+  assert.equal(maxSlope, 0, `open-city slope must be flat, got ${maxSlope}`);
+  assert.equal(maxH, 0, `open-city ground height must be 0, got ${maxH}`);
 }
 
 console.log('test-open-city-stability: ok');

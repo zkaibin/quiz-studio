@@ -50,7 +50,7 @@ import {
   createProgressStore, cityName
 } from './city-progression.js';
 import { createTyreState, resetTyreState, stepTyreVehicle, lateralWorldDelta } from './city-tyres.js';
-import { sampleSurface, sampleGroundPose } from './city-surfaces.js';
+import { sampleSurface } from './city-surfaces.js';
 import { createGamepad } from './city-gamepad.js';
 import { buildGridRoadGraph, buildPolylineRoadGraph, nearestGraphNode } from './city-road-graph.js';
 import { createCityFlow } from './city-flow.js';
@@ -3105,12 +3105,19 @@ import {
         mapZ = player.position.z;
       }
       // Pacejka lateral drift — body-frame side slip projected into world XZ.
+      // Open-city mid/high speed: bleed lateral travel so slip feel stays without weaving the chase cam.
       if (!airborne && Math.abs(tyreState.latVel) > 0.15) {
+        const absSp = Math.abs(speed);
+        const openStreet = freeActive && !circuitActive && !realActive;
+        const latScale = openStreet && absSp > 22
+          ? THREE.MathUtils.clamp(1 - (absSp - 22) / 28, 0.08, 1)
+          : 1;
+        if (openStreet && absSp > 22) tyreState.latVel *= 0.9;
         if (isPlanet() && !realActive) {
-          const side = moveOnSphere(mapX, mapZ, heading + Math.PI / 2, tyreState.latVel * delta);
+          const side = moveOnSphere(mapX, mapZ, heading + Math.PI / 2, tyreState.latVel * delta * latScale);
           if (canDrive(side.x, side.z)) { mapX = side.x; mapZ = side.z; }
         } else {
-          const lat = lateralWorldDelta(heading, tyreState.latVel, delta);
+          const lat = lateralWorldDelta(heading, tyreState.latVel * latScale, delta);
           const nx = player.position.x + lat.dx;
           const nz = player.position.z + lat.dz;
           if (canDrive(nx, nz)) {
@@ -3119,7 +3126,7 @@ import {
             mapX = nx;
             mapZ = nz;
           } else {
-            tyreState.latVel *= 0.4;
+            tyreState.latVel *= 0.35;
           }
         }
       }
@@ -3208,34 +3215,35 @@ import {
         }
         displaySpeed = Math.min(displaySpeed, maxSp);
       }
-      // Pavement and park lawn sit slightly above the asphalt; hills / circuits set the deck height.
-      // Use the same pad test as driving so sidewalk edges don't bob Y every frame at speed.
+      // Pavement and park lawn sit slightly above the asphalt; circuits set deck height.
+      // Open-city earth roads stay district-flat (Y=0) — height fields read as shake by ~150 km/h.
       const groundX = isPlanet() ? mapX : player.position.x;
       const groundZ = isPlanet() ? mapZ : player.position.z;
+      const openEarth = freeActive && !circuitActive && !isPlanet() && !realActive;
       const onDrivePad = circuitActive
         ? raceTrack.isOnTrack(groundX, groundZ)
         : realActive
           ? canDrive(groundX, groundZ)
           : (isDrivable(groundX, groundZ) || isFreeDrivable(groundX, groundZ));
-      const deck = circuitActive
-        ? raceTrack.heightAt(groundX, groundZ)
-        : (!isPlanet() && !realActive && usesOrganicLayout(currentCity()) ? groundHeight(groundX, groundZ) : 0);
+      const deck = circuitActive ? raceTrack.heightAt(groundX, groundZ) : 0;
       // At pace, ignore sidewalk-height flicker — pad true/false every frame reads as camera bounce.
-      const targetLift = deck + ((onDrivePad || Math.abs(speed) > 40) ? 0 : 0.13);
+      const targetLift = deck + ((onDrivePad || Math.abs(speed) > 18 || openEarth) ? 0 : 0.13);
       {
         const absSp = Math.abs(speed);
-        // Open city: heavily low-pass deck height so rides stay district-smooth at hyper speed.
         const openRoad = freeActive && !circuitActive && !isPlanet();
         let yRate = 14;
-        if (openRoad) {
-          // Match district smoothness: almost freeze deck height once rolling.
+        if (openEarth) {
+          // Lock the deck — no residual height tracking on open-city asphalt.
+          yRate = absSp > 8 ? 0.2 : 6;
+        } else if (openRoad) {
           yRate = absSp > 55 ? 0.35 : (absSp > 35 ? 0.9 : (absSp > 18 ? 2.5 : 8));
         } else if (absSp > 55) {
           yRate = 20; // non-open hyper: still prefer snap-stable deck
         }
         roadYSmooth = THREE.MathUtils.lerp(roadYSmooth, targetLift, Math.min(1, delta * yRate));
       }
-      const lift = roadYSmooth;
+      const lift = openEarth ? 0 : roadYSmooth;
+      if (openEarth) roadYSmooth = THREE.MathUtils.lerp(roadYSmooth, 0, Math.min(1, delta * 12));
       if (currentCar.fly && flyingAllowedInMode(mode)) {
         const maxAlt = currentCar.maxAlt || 30;
         const thrusting = driving && isPressed('nitro') && nitro > 0;
@@ -3257,8 +3265,9 @@ import {
         nitroBar.style.width = `${Math.round(nitro * 100)}%`;
         altOutput.textContent = String(Math.round(altitude));
       } else if (!isPlanet()) {
-        // Follow filtered deck height — open-city already low-passed lift above.
-        player.position.y = THREE.MathUtils.lerp(player.position.y, lift, Math.min(1, delta * 16));
+        // Open city: snap to flat deck like district. Elsewhere follow filtered lift.
+        const yFollow = openEarth ? 22 : 16;
+        player.position.y = THREE.MathUtils.lerp(player.position.y, openEarth ? altitude : lift, Math.min(1, delta * yFollow));
       } else {
         altitude = THREE.MathUtils.lerp(altitude, lift, Math.min(1, delta * 16));
       }
@@ -3323,27 +3332,22 @@ import {
     const accel = (speed - prevSpeed) / Math.max(delta, 1e-3);
     prevSpeed = speed;
     // Free-roam near top speed: accel hunts ± as drag/power fight — zero chassis bob (racing hides this).
-    const hyperFree = freeActive && Math.abs(speed) > 28;
+    // Flat chassis earlier on open city (~80 km/h+) so mid-speed rides stay district-smooth.
+    const openStreetRide = freeActive && !circuitActive && !realActive && !isPlanet();
+    const hyperFree = freeActive && Math.abs(speed) > (openStreetRide ? 18 : 28);
     const accelCap = hyperFree ? 4 : 25;
     accelSmooth = THREE.MathUtils.lerp(accelSmooth, THREE.MathUtils.clamp(accel, -accelCap, 12), Math.min(1, delta * (hyperFree ? 10 : 5)));
     if (hyperFree) accelSmooth *= 0.85;
-    const slipRoll = THREE.MathUtils.clamp(tyreState.latVel * 0.012, -0.06, 0.06);
+    const slipRoll = openStreetRide && Math.abs(speed) > 18
+      ? 0
+      : THREE.MathUtils.clamp(tyreState.latVel * 0.012, -0.06, 0.06);
     rollSmooth = THREE.MathUtils.lerp(
       rollSmooth,
       THREE.MathUtils.clamp(turnRate * speed * 0.0016 + slipRoll, -0.07, 0.07),
       Math.min(1, delta * 6)
     );
-    // Subtle chassis pitch from slope only — never rewrite roadYSmooth here (that fought the
-    // open-city deck low-pass and made hills feel like washboard vs district).
-    let groundPitch = 0;
-    if (freeActive && !isPlanet() && !realActive && !circuitActive && altitude < 1 && !hyperFree) {
-      const pose = sampleGroundPose(player.position.x, player.position.z);
-      groundPitch = THREE.MathUtils.clamp(
-        pose.slopeX * Math.sin(heading) + pose.slopeZ * (-Math.cos(heading)),
-        -0.035,
-        0.035
-      );
-    }
+    // Open-city asphalt is flat — skip slope pitch (was a residual bob source).
+    const groundPitch = 0;
     if (freeActive && isPlanet()) {
       // No chassis pitch/roll on the globe — leaning around the origin lifts two wheels off the road.
       if (carModel) { carModel.rotation.z = 0; carModel.rotation.x = 0; }

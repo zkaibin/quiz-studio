@@ -8,9 +8,9 @@ export const TERRAIN_ROAD_HALF = 14;
 export const TERRAIN_DRIVE_LIMIT = 14.5;
 
 const BEND_AMP = 10;
-// Near-flat open city — district corridor is perfectly flat; keep only a whisper of roll
-// so long avenues don't feel dead, without camera/chassis bob at pace.
-const HILL_PEAK = 0.35;
+// Open-city drive surface matches district: flat asphalt. Any residual height field
+// was still reading as chassis/camera shake around 150 km/h even after low-pass.
+const HILL_PEAK = 0;
 // Roughly 30% of avenues/streets bend; the rest stay arrow-straight.
 const BEND_CHANCE = 3; // out of 10
 
