@@ -8,9 +8,9 @@ export const TERRAIN_ROAD_HALF = 14;
 export const TERRAIN_DRIVE_LIMIT = 14.5;
 
 const BEND_AMP = 10;
-// Keep open-city hills subtle — steep rolls made the chassis/camera bob at 200+ km/h
-// while district mode (flat corridor) stayed silky.
-const HILL_PEAK = 1.25;
+// Near-flat open city — district corridor is perfectly flat; keep only a whisper of roll
+// so long avenues don't feel dead, without camera/chassis bob at pace.
+const HILL_PEAK = 0.35;
 // Roughly 30% of avenues/streets bend; the rest stay arrow-straight.
 const BEND_CHANCE = 3; // out of 10
 

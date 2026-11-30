@@ -3033,10 +3033,11 @@ import {
               if (clamped.hit) { sx = clamped.x; sz = clamped.z; }
             } else if (usesOrganicLayout(currentCity())) {
               const clamped = softKerbClamp(nx, nz, currentCity());
-              // Hyper: ease onto the carriageway — hard snaps felt like washboard shake.
+              // Hyper: ease lightly while scraping the kerb lip. Full snap when blocked so the
+              // car cannot linger inside building pads / ghost through fronts.
               if (hyper) {
-                sx = THREE.MathUtils.lerp(nx, clamped.x, 0.28);
-                sz = THREE.MathUtils.lerp(nz, clamped.z, 0.28);
+                sx = THREE.MathUtils.lerp(nx, clamped.x, 0.72);
+                sz = THREE.MathUtils.lerp(nz, clamped.z, 0.72);
               } else {
                 sx = clamped.x; sz = clamped.z;
               }
@@ -3219,7 +3220,8 @@ import {
         const openRoad = freeActive && !circuitActive && !isPlanet();
         let yRate = 14;
         if (openRoad) {
-          yRate = absSp > 70 ? 0.55 : (absSp > 45 ? 1.4 : (absSp > 25 ? 4 : 10));
+          // Match district smoothness: almost freeze deck height once rolling.
+          yRate = absSp > 55 ? 0.35 : (absSp > 35 ? 0.9 : (absSp > 18 ? 2.5 : 8));
         } else if (absSp > 55) {
           yRate = 20; // non-open hyper: still prefer snap-stable deck
         }
@@ -3323,19 +3325,16 @@ import {
       THREE.MathUtils.clamp(turnRate * speed * 0.0016 + slipRoll, -0.07, 0.07),
       Math.min(1, delta * 6)
     );
+    // Subtle chassis pitch from slope only — never rewrite roadYSmooth here (that fought the
+    // open-city deck low-pass and made hills feel like washboard vs district).
     let groundPitch = 0;
-    if (freeActive && !isPlanet() && !realActive && altitude < 1) {
+    if (freeActive && !isPlanet() && !realActive && !circuitActive && altitude < 1 && !hyperFree) {
       const pose = sampleGroundPose(player.position.x, player.position.z);
       groundPitch = THREE.MathUtils.clamp(
         pose.slopeX * Math.sin(heading) + pose.slopeZ * (-Math.cos(heading)),
-        -0.06,
-        0.06
+        -0.035,
+        0.035
       );
-      if (!circuitActive) {
-        const targetY = (pose.y || 0);
-        roadYSmooth = THREE.MathUtils.lerp(roadYSmooth, targetY, Math.min(1, delta * 6));
-        player.position.y = roadYSmooth + altitude;
-      }
     }
     if (freeActive && isPlanet()) {
       // No chassis pitch/roll on the globe — leaning around the origin lifts two wheels off the road.
