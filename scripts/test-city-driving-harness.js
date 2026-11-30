@@ -293,10 +293,25 @@ assert.equal(flyingAllowedInMode('garage'), false);
 }
 
 // ---------------------------------------------------------------------------
-// 6) Mid-speed open city (100–150 km/h) must use calm follow — not low-speed chase
+// 6) Mid-speed open city (~50–115 km/h) must use calm follow — not low-speed chase
 // ---------------------------------------------------------------------------
 {
-  for (const speed of [28, 35, 42]) {
+  // openCalm is smoothstep(14, 32): full calm by ~115 km/h (was 22→42 / 150 km/h).
+  assert.ok(
+    computeFreeCameraBlend({
+      THREE, free: true, fly: false, carY: 0, camSpeedSmooth: 14,
+      freeActive: true, circuitActive: false
+    }).openCalm < 1e-6,
+    'openCalm still off at onset'
+  );
+  assert.ok(
+    computeFreeCameraBlend({
+      THREE, free: true, fly: false, carY: 0, camSpeedSmooth: 32,
+      freeActive: true, circuitActive: false
+    }).openCalm > 0.99,
+    'openCalm full by 32 m/s'
+  );
+  for (const speed of [20, 28, 35, 42]) {
     const blend = computeFreeCameraBlend({
       THREE, free: true, fly: false, carY: 0, camSpeedSmooth: speed,
       freeActive: true, circuitActive: false
@@ -349,7 +364,8 @@ assert.equal(flyingAllowedInMode('garage'), false);
   const {
     freeRoamCastShadow, shouldReanchorShadow, parseFollowShadowOpts
   } = await import('../js/city-shadow-pace.js');
-  assert.equal(freeRoamCastShadow(10), true, 'slow free-roam keeps shadows');
+  // Stabilize never casts at any pace — 10–18 m/s + 16 m re-anchor was low-speed shake.
+  assert.equal(freeRoamCastShadow(10), false, 'slow free-roam stabilize keeps shadows off');
   assert.equal(freeRoamCastShadow(28), false, 'mid-speed free-roam drops crawling shadows');
   assert.equal(freeRoamCastShadow(42), false, '150 km/h free-roam drops crawling shadows');
   assert.equal(shouldReanchorShadow(5, 5), false, 'sub-threshold travel holds shadow anchor');
