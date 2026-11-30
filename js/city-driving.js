@@ -2184,7 +2184,7 @@ import {
     const speedRatio = Math.min(1, Math.abs(speed) / 60);
     const flyingCam = currentCar.fly && altitude > 1.5;
     const presentOpenCalm = (!circuitActive && !flyingCam)
-      ? THREE.MathUtils.smoothstep(Math.abs(speed), 22, 42)
+      ? THREE.MathUtils.smoothstep(Math.abs(speed), 14, 32)
       : 0;
     camHeading = advanceCamHeading({
       THREE, camHeading, heading, speed, delta,
