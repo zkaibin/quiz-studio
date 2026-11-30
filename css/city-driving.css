@@ -204,6 +204,20 @@ html:-webkit-full-screen body {
   min-width: 0;
   overflow: hidden;
 }
+/* Soft road-rule readout takes priority over the static traffic-side label. */
+.hud:has(#rules-stat:not([hidden])) .road-stat {
+  display: none;
+}
+.hud:has(#rules-stat:not([hidden])) .rules-stat {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.hud:has(#rules-stat:not([hidden])) #rules-label {
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hud-stats > div { display: grid; gap: 3px; flex: 0 0 auto; }
 .hud-stats > div[hidden] { display: none; }
 .stat-label { color: #839397; font-size: 8px; font-weight: 800; letter-spacing: 1px; }
