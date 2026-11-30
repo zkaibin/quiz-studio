@@ -14,7 +14,8 @@ import {
   computeFovLerp,
   computeAirChaseFrame,
   shouldSnapAirCameraY,
-  isAirDistrictParity
+  isAirDistrictParity,
+  isOpenDistrictParity
 } from '../js/city-driving-camera.js';
 import { createFixedTimestep } from '../js/city-driving-sim.js';
 import {
@@ -408,7 +409,7 @@ assert.equal(flyingAllowedInMode('garage'), false);
 }
 
 // ---------------------------------------------------------------------------
-// 6) Mid-speed open city (~50–115 km/h) must use calm follow — not low-speed chase
+// 6) Mid-speed open city (~40–150 km/h) must district-lock — not soft lag chase
 // ---------------------------------------------------------------------------
 {
   // openCalm is smoothstep(14, 32): full calm by ~115 km/h (was 22→42 / 150 km/h).
@@ -426,27 +427,48 @@ assert.equal(flyingAllowedInMode('garage'), false);
     }).openCalm > 0.99,
     'openCalm full by 32 m/s'
   );
-  for (const speed of [20, 28, 35, 42]) {
+  // Below ground lock threshold: soft path still applies.
+  assert.equal(
+    isOpenDistrictParity({ openStreet: true, flyCruise: 0, absSpeed: 10 }),
+    false,
+    'ground lock off below ~40 km/h'
+  );
+  for (const speed of [12, 20, 28, 35, 42]) {
     const blend = computeFreeCameraBlend({
       THREE, free: true, fly: false, carY: 0, camSpeedSmooth: speed,
       freeActive: true, circuitActive: false
     });
-    assert.ok(blend.openCalm > 0.15, `openCalm at ${speed} m/s`);
-    const rate = computeOpenChaseFollowRate({
-      THREE, planetSky: 0, openCalm: blend.openCalm, hyperBlend: blend.hyperBlend
+    assert.equal(blend.openStreet, true, `openStreet at ${speed}`);
+    assert.equal(blend.ultraHyper, false, `ground not ultra at ${speed}`);
+    const parity = isOpenDistrictParity({
+      flyCruise: blend.flyCruise, absSpeed: speed, openStreet: blend.openStreet
     });
-    assert.ok(rate <= 6.2 + 1e-6, `calm followRate stays circuit-like at ${speed}, got ${rate}`);
+    assert.equal(parity, true, `ground district parity at ${speed}`);
+    assert.equal(
+      isAirDistrictParity({ flyCruise: 0, absSpeed: speed, openStreet: true }),
+      true,
+      'alias covers ground mid'
+    );
+    const rate = computeOpenChaseFollowRate({
+      THREE, planetSky: 0, openCalm: blend.openCalm, hyperBlend: blend.hyperBlend,
+      flyCruise: blend.flyCruise, districtLock: parity
+    });
+    assert.ok(rate >= 16, `ground mid followRate sticks at ${speed}, got ${rate}`);
     const follow = computeCameraFollow({
       camSnapT: 0, delta: DT, followRate: rate, liftGap: 4,
-      openCalm: blend.openCalm, hyperBlend: blend.hyperBlend, ultraHyper: false
+      openCalm: blend.openCalm, hyperBlend: blend.hyperBlend, ultraHyper: false,
+      districtLock: parity
     });
-    assert.ok(follow.follow <= 0.22 + 1e-9, `mid-speed follow mild-capped at ${speed}, got ${follow.follow}`);
+    assert.ok(follow.follow >= 0.92 - 1e-9, `ground mid follow sticky at ${speed}, got ${follow.follow}`);
     const headed = advanceCamHeading({
       THREE, camHeading: 0, heading: 0.05, speed, delta: DT,
       circuitActive: false, flying: false, steerInput: 0, steer: 0,
-      openCalm: blend.openCalm
+      openCalm: blend.openCalm, districtLock: parity
     });
-    assert.ok(headed.hyperBlend >= blend.openCalm * 0.99 - 1e-6, 'heading blend includes openCalm');
+    assert.ok(
+      Math.abs(headed.camHeading - 0.05) < 1e-9,
+      `ground mid hard-locks camHeading at ${speed}: ${headed.camHeading}`
+    );
   }
   // Speed channel itself must settle slowly so openCalm doesn't flicker with throttle.
   {
@@ -458,12 +480,12 @@ assert.equal(flyingAllowedInMode('garage'), false);
     }
     assert.ok(Math.abs(camSpeedSmooth - 35) < 1.2, `mid-speed cam smooth should lag, got ${camSpeedSmooth}`);
   }
-  // Quiet openCalm catch-up must not exceed circuit's ~4.5 floor (was overshooting ~7–9).
+  // Quiet openCalm catch-up (unlocked path) must not exceed circuit's ~4.5 floor.
   {
     const headed = advanceCamHeading({
       THREE, camHeading: 0, heading: 0.02, speed: 35, delta: DT,
       circuitActive: false, flying: false, steerInput: 0, steer: 0,
-      openCalm: 1
+      openCalm: 1, districtLock: false
     });
     // One frame of catch-up at delta 1/60 with rate 4.5 → ~0.0015 rad toward 0.02.
     const step = Math.abs(headed.camHeading);
