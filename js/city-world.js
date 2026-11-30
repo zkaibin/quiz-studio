@@ -781,7 +781,8 @@ export function createWorld({ scene, renderer }) {
       }
       sun.position.set(shadowAnchorX + SUN_OFFSET.x, SUN_OFFSET.y, shadowAnchorZ + SUN_OFFSET.z);
       sun.target.position.set(shadowAnchorX, 0, shadowAnchorZ);
-      // Above ~80 km/h drop dynamic shadows on open city only.
+      // Stabilize path: never cast. Pace≤18 + 16 m re-anchors popped as low-speed shake;
+      // pace>18 crawl was the mid-speed shimmer. Anchor stays frozen for a cheap resume.
       sun.castShadow = freeRoamCastShadow(pace);
     }
     sun.target.updateMatrixWorld();

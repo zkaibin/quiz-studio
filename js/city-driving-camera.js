@@ -4,8 +4,8 @@
 
 export function advanceCameraSpeedSmoothing({ THREE, camSpeedSmooth, speed, delta }) {
   const absSpeed = Math.abs(speed);
-  // Smooth earlier (~80 km/h) so openCalm/FOV don't hunt with throttle micro-jitter at 100–150.
-  const camSmoothRate = absSpeed > 22 ? 1.15 : 2.4;
+  // Match openCalm onset (~50 km/h) so FOV/calm don't hunt with throttle micro-jitter.
+  const camSmoothRate = absSpeed > 14 ? 1.15 : 2.4;
   const next = THREE.MathUtils.lerp(camSpeedSmooth, absSpeed, Math.min(1, delta * camSmoothRate));
   return { absSpeed, camSpeedSmooth: next };
 }
@@ -18,8 +18,8 @@ export function computeFreeCameraBlend({
     ? THREE.MathUtils.smoothstep(camSpeedSmooth, 35, 70) * (1 - flyCruise * 0.88)
     : 0;
   const openStreet = free && freeActive && !circuitActive && flyCruise < 0.15;
-  // Calm earlier so ~150 km/h (≈42 m/s) is already fully smoothed — not mid-blend.
-  const openCalm = openStreet ? THREE.MathUtils.smoothstep(camSpeedSmooth, 22, 42) : 0;
+  // Full calm by ~115 km/h (32 m/s). Old 22→42 left LOW/MID mid-blend until exactly 150 km/h.
+  const openCalm = openStreet ? THREE.MathUtils.smoothstep(camSpeedSmooth, 14, 32) : 0;
   const ultraHyper = openStreet && camSpeedSmooth > 74;
   return { flyCruise, hyperBlend, openStreet, openCalm, ultraHyper };
 }
@@ -69,7 +69,7 @@ export function applyCameraShake({
   if (hyperBlend > 0.25) nextMag *= 1 - (hyperBlend - 0.25) * 1.1;
   if (openCalm > 0.2) nextMag *= 1 - openCalm * 0.85;
   if (ultraHyper) nextMag *= 0.08;
-  const tremorMul = absSpeed > 22 ? 0 : (1 - absSpeed / 22);
+  const tremorMul = absSpeed > 14 ? 0 : (1 - absSpeed / 14);
   const tremor = speedRatio * tremorScale * tremorMul * 0.35;
   if (tremor > 1e-4 && camSnapT <= 0) {
     camShakeVel.x += (Math.random() - 0.5) * tremor;
@@ -135,13 +135,13 @@ export function dampHighSpeedImpactShake({
   const hb = THREE.MathUtils.smoothstep(abs, 35, 70);
   let nextImpact = impactShake;
   let nextMag = camShakeMag;
-  if (flying && abs > 28) {
+  if (flying && abs > 14) {
     nextImpact = 0;
     nextMag *= 0.25;
     camShake.multiplyScalar(0.5);
     camShakeVel.multiplyScalar(0.5);
-  } else if (!circuitActive && abs > 28) {
-    // Kill impact micro-shake from ~100 km/h so 150 km/h open-city stays calm.
+  } else if (!circuitActive && abs > 14) {
+    // Kill impact micro-shake with openCalm onset — old >28 left 50–100 km/h shaky.
     nextImpact = 0;
     const ultra = abs > 74;
     nextMag *= ultra ? 0.05 : 0.22;
