@@ -328,6 +328,30 @@ assert.equal(flyingAllowedInMode('garage'), false);
     }
     assert.ok(Math.abs(camSpeedSmooth - 35) < 1.2, `mid-speed cam smooth should lag, got ${camSpeedSmooth}`);
   }
+  // Quiet openCalm catch-up must not exceed circuit's ~4.5 floor (was overshooting ~7–9).
+  {
+    const headed = advanceCamHeading({
+      THREE, camHeading: 0, heading: 0.02, speed: 35, delta: DT,
+      circuitActive: false, flying: false, steerInput: 0, steer: 0,
+      openCalm: 1
+    });
+    // One frame of catch-up at delta 1/60 with rate 4.5 → ~0.0015 rad toward 0.02.
+    const step = Math.abs(headed.camHeading);
+    const maxStep = Math.abs(0.02) * Math.min(1, DT * 4.6);
+    assert.ok(step <= maxStep + 1e-6, `quiet calm catch-up too snappy: ${step} > ${maxStep}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 7) Free-roam shadow pace — mid-speed must not crawl the shadow map
+// ---------------------------------------------------------------------------
+{
+  const { freeRoamCastShadow, shouldReanchorShadow } = await import('../js/city-shadow-pace.js');
+  assert.equal(freeRoamCastShadow(10), true, 'slow free-roam keeps shadows');
+  assert.equal(freeRoamCastShadow(28), false, 'mid-speed free-roam drops crawling shadows');
+  assert.equal(freeRoamCastShadow(42), false, '150 km/h free-roam drops crawling shadows');
+  assert.equal(shouldReanchorShadow(5, 5), false, 'sub-threshold travel holds shadow anchor');
+  assert.equal(shouldReanchorShadow(12, 12), true, 'long travel re-anchors shadow focus');
 }
 
 console.log('city-driving-harness tests OK');

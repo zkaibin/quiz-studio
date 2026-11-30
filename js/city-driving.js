@@ -1986,7 +1986,7 @@ import {
         altitude, cameraPosition: camPos, sunDirs: freeCity.sunDirs()
       });
     } else {
-      world.followPlayer(px, pz);
+      world.followPlayer(px, pz, false, speed);
     }
 
     const circuit = circuitById(selectedCircuitId || route.circuit);
@@ -2142,7 +2142,7 @@ import {
   function presentFree(delta) {
     const px = isPlanet() ? mapX : player.position.x;
     const pz = isPlanet() ? mapZ : player.position.z;
-    if (!isPlanet()) world.followPlayer(px, pz);
+    if (!isPlanet()) world.followPlayer(px, pz, false, speed);
     else world.followPlanetPlayer(player.position, {
       altitude, cameraPosition: camPos, sunDirs: freeCity.sunDirs()
     });
@@ -2863,7 +2863,8 @@ import {
           Math.cos(road.heading + Math.PI - heading)
         );
         const align = Math.abs(alignA) <= Math.abs(alignB) ? alignA : alignB;
-        if (Math.abs(align) < 0.7) {
+        // Deadzone tiny align errors — underdamped assist was ringing the chase aim.
+        if (Math.abs(align) > 0.035 && Math.abs(align) < 0.7) {
           // Match circuit racing-line strength (0.7) so mid-speed stays on the ribbon.
           steerTarget = THREE.MathUtils.clamp(align * 0.7, -maxSteer * 1.5, maxSteer * 1.5);
         }

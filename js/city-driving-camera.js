@@ -114,8 +114,9 @@ export function advanceCamHeading({
   } else {
     const steering = Math.abs(steerInput) > 0.12 || Math.abs(steer) > 0.08;
     const ultra = Math.abs(speed) > 74;
-    // Calm + road-assisted heading: catch up like circuit so the lens locks to the ribbon.
-    const calmMax = steering ? 12 : 9;
+    // Quiet mid-speed: match circuit catch-up (~4.5) — openCalm used to overshoot (~7–9) and
+    // amplify residual yaw into chase sway. Steering still gets a snappier response.
+    const calmMax = steering ? 10 : 4.5;
     const openMax = ultra ? 5.2 : (flying ? 7.5 : (steering ? 12 : 8));
     const target = openCalm > 0.2 ? THREE.MathUtils.lerp(openMax, calmMax, openCalm) : openMax;
     catchUp = THREE.MathUtils.lerp(4.5, target, Math.max(hb, openCalm * 0.9));
