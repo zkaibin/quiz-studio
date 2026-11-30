@@ -831,13 +831,10 @@ export function createFreeCity({ scene, kit }) {
           if (d >= radius) continue;
           if (Math.abs(speed) >= spec.min) {
             breakProp(prop, dirx * sign, dirz * sign, Math.abs(speed));
-            // Hypercar speeds smash a prop every few metres. Stacked drag + shake reads as a
-            // mid-road "bounce" (racing has no street furniture, so it stays smooth).
-            if (Math.abs(speed) > 55) {
+            // From ~80 km/h, smashes are cosmetic — stacked drag/shake was the mid-speed "bounce"
+            // that district mode never has (no street furniture on the rail).
+            if (Math.abs(speed) > 22) {
               // Purely cosmetic — break the prop, keep speed/camera steady.
-            } else if (Math.abs(speed) > 40) {
-              speed *= Math.max(spec.drag, 0.985);
-              shake = Math.max(shake, Math.min(0.12, Math.abs(speed) * 0.004));
             } else {
               speed *= spec.drag;
               shake = Math.max(shake, Math.min(0.45, Math.abs(speed) * 0.02));
@@ -863,7 +860,7 @@ export function createFreeCity({ scene, kit }) {
           const power = Math.abs(speed);
           effects.knockPed(ped, dirx * sign * power * 0.8 + (Math.random() - 0.5) * 3, dirz * sign * power * 0.8 + (Math.random() - 0.5) * 3, 3 + power * 0.18);
           effects.burst(pedPos.x, 1, pedPos.z, PED_COLORS, 6, 4, dirx * sign, dirz * sign);
-          if (Math.abs(speed) <= 55) {
+          if (Math.abs(speed) <= 22) {
             speed *= 0.97;
             shake = Math.max(shake, 0.15);
           }
