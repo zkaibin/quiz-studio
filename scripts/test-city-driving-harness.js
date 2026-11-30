@@ -13,7 +13,8 @@ import {
   dampHighSpeedImpactShake,
   computeFovLerp,
   computeAirChaseFrame,
-  shouldSnapAirCameraY
+  shouldSnapAirCameraY,
+  isAirDistrictParity
 } from '../js/city-driving-camera.js';
 import { createFixedTimestep } from '../js/city-driving-sim.js';
 import {
@@ -270,7 +271,7 @@ assert.equal(flyingAllowedInMode('garage'), false);
   assert.equal(blend.ultraHyper, true, 'air ultra from ~200 km/h');
 }
 
-// Airborne hyper (>200→300 km/h) must stay as calm as grounded ultraHyper.
+// Airborne hyper (>200→300 km/h): district-parity lock (not ground ultra's soft lag).
 {
   for (const speed of [55, 70, 83, 90]) {
     const air = computeFreeCameraBlend({
@@ -291,20 +292,19 @@ assert.equal(flyingAllowedInMode('garage'), false);
     if (speed > 74) {
       assert.equal(ground.ultraHyper, true);
     }
+    const parity = isAirDistrictParity({ flyCruise: air.flyCruise, absSpeed: speed });
+    assert.equal(parity, true, `air district parity at ${speed}`);
     const rate = computeOpenChaseFollowRate({
       THREE, planetSky: 0, openCalm: air.openCalm, hyperBlend: air.hyperBlend,
-      flyCruise: air.flyCruise
+      flyCruise: air.flyCruise, airHyperLock: parity
     });
-    assert.ok(rate <= 5.0 + 1e-6, `air followRate district-calm at ${speed}, got ${rate}`);
+    assert.ok(rate >= 16, `air hyper followRate sticks to car at ${speed}, got ${rate}`);
     const follow = computeCameraFollow({
       camSnapT: 0, delta: DT, followRate: rate, liftGap: 16,
-      openCalm: air.openCalm, hyperBlend: air.hyperBlend, ultraHyper: air.ultraHyper
+      openCalm: air.openCalm, hyperBlend: air.hyperBlend, ultraHyper: air.ultraHyper,
+      airHyperLock: parity
     });
-    if (air.ultraHyper) {
-      assert.ok(follow.follow <= 0.085 + 1e-9, `air ultra follow cap at ${speed}`);
-    } else {
-      assert.ok(follow.follow <= 0.22 + 1e-9, `air calm follow cap at ${speed}`);
-    }
+    assert.ok(follow.follow >= 0.92 - 1e-9, `air hyper follow≈1 at ${speed}, got ${follow.follow}`);
     assert.ok(
       computeFovLerp({ flyCruise: air.flyCruise, ultraHyper: air.ultraHyper, openCalm: air.openCalm })
         <= (air.ultraHyper ? 0.028 : 0.04) + 1e-9,
@@ -313,12 +313,38 @@ assert.equal(flyingAllowedInMode('garage'), false);
     const headed = advanceCamHeading({
       THREE, camHeading: 0, heading: 0.02, speed, delta: DT,
       circuitActive: false, flying: true, steerInput: 0, steer: 0,
-      openCalm: air.openCalm
+      openCalm: air.openCalm, airLock: parity
+    });
+    assert.ok(
+      Math.abs(headed.camHeading - 0.02) < 1e-9,
+      `air hyper hard-locks camHeading to face at ${speed}: ${headed.camHeading}`
+    );
+    const frame = computeAirChaseFrame({
+      THREE, flyCruise: air.flyCruise, flyBlend: 1, absSpeed: speed
+    });
+    assert.equal(frame.lookAhead, 4, `air hyper lookAhead fixed small at ${speed}`);
+  }
+  // Slow air cruise (<40 m/s): keep quiet catch-up / soft follow (hover path).
+  {
+    const slow = computeFreeCameraBlend({
+      THREE, free: true, fly: true, carY: 12, camSpeedSmooth: 20,
+      freeActive: true, circuitActive: false
+    });
+    assert.equal(isAirDistrictParity({ flyCruise: slow.flyCruise, absSpeed: 20 }), false);
+    const rate = computeOpenChaseFollowRate({
+      THREE, planetSky: 0, openCalm: slow.openCalm, hyperBlend: 0,
+      flyCruise: slow.flyCruise, airHyperLock: false
+    });
+    assert.ok(rate <= 5.0 + 1e-6, `slow air followRate stays quiet, got ${rate}`);
+    const headed = advanceCamHeading({
+      THREE, camHeading: 0, heading: 0.02, speed: 20, delta: DT,
+      circuitActive: false, flying: true, steerInput: 0, steer: 0,
+      openCalm: slow.openCalm, airLock: false
     });
     const maxStep = Math.abs(0.02) * Math.min(1, DT * 4.6);
     assert.ok(
       Math.abs(headed.camHeading) <= maxStep + 1e-6,
-      `air quiet catch-up calm at ${speed}: ${headed.camHeading} > ${maxStep}`
+      `slow air quiet catch-up: ${headed.camHeading} > ${maxStep}`
     );
   }
   // Mid-altitude cruise (flyCruise~0.77) must not leave residual hyper chase.
@@ -335,10 +361,10 @@ assert.equal(flyingAllowedInMode('garage'), false);
 // Hover lift at 0 km/h: air framing must freeze (not morph with altitude).
 {
   const low = computeAirChaseFrame({
-    THREE, flyCruise: 0.2, flyBlend: 0.2, chaseBack: 11.8, chaseHeight: 5.2
+    THREE, flyCruise: 0.2, flyBlend: 0.2, chaseBack: 11.8, chaseHeight: 5.2, absSpeed: 0
   });
   const high = computeAirChaseFrame({
-    THREE, flyCruise: 1, flyBlend: 1, chaseBack: 11.8, chaseHeight: 5.2
+    THREE, flyCruise: 1, flyBlend: 1, chaseBack: 11.8, chaseHeight: 5.2, absSpeed: 0
   });
   assert.equal(low.cruise, true);
   assert.equal(high.cruise, true);
@@ -346,8 +372,14 @@ assert.equal(flyingAllowedInMode('garage'), false);
   assert.ok(Math.abs(low.lookAhead - high.lookAhead) < 1e-9, 'air lookAhead frozen vs altitude');
   assert.ok(Math.abs(low.heightExtra - high.heightExtra) < 1e-9, 'air heightExtra frozen vs altitude');
   assert.equal(shouldSnapAirCameraY({ flyCruise: 1, absSpeed: 0 }), true, 'hover snaps cam Y');
-  assert.equal(shouldSnapAirCameraY({ flyCruise: 1, absSpeed: 40 }), false, 'fast air keeps soft Y');
+  assert.equal(shouldSnapAirCameraY({ flyCruise: 1, absSpeed: 40 }), false, 'exactly 40 keeps soft Y');
+  assert.equal(shouldSnapAirCameraY({ flyCruise: 1, absSpeed: 41 }), true, 'fast air snaps cam Y');
   assert.equal(shouldSnapAirCameraY({ flyCruise: 0, absSpeed: 0 }), false, 'grounded no snap');
+  assert.equal(
+    computeAirChaseFrame({ THREE, flyCruise: 1, flyBlend: 1, absSpeed: 80 }).lookAhead,
+    4,
+    'fast air lookAhead district-small'
+  );
 }
 
 
