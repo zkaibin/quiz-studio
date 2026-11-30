@@ -305,12 +305,12 @@ assert.equal(flyingAllowedInMode('garage'), false);
     const rate = computeOpenChaseFollowRate({
       THREE, planetSky: 0, openCalm: blend.openCalm, hyperBlend: blend.hyperBlend
     });
-    assert.ok(rate < 6.0, `calm followRate should drop below base 6.2 at ${speed}, got ${rate}`);
+    assert.ok(rate <= 6.2 + 1e-6, `calm followRate stays circuit-like at ${speed}, got ${rate}`);
     const follow = computeCameraFollow({
       camSnapT: 0, delta: DT, followRate: rate, liftGap: 4,
       openCalm: blend.openCalm, hyperBlend: blend.hyperBlend, ultraHyper: false
     });
-    assert.ok(follow.follow <= 0.145 + 1e-9, `mid-speed follow capped at ${speed}, got ${follow.follow}`);
+    assert.ok(follow.follow <= 0.22 + 1e-9, `mid-speed follow mild-capped at ${speed}, got ${follow.follow}`);
     const headed = advanceCamHeading({
       THREE, camHeading: 0, heading: 0.05, speed, delta: DT,
       circuitActive: false, flying: false, steerInput: 0, steer: 0,

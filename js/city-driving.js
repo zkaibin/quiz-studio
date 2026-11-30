@@ -2070,13 +2070,15 @@ import {
         if (hit) {
           collisionCooldown = 1.1;
           crashes++;
-          // Softer at mid/open speed so NPC bumps don't throw the chase cam.
+          // Circuit never hits living traffic — at mid+ speed keep this cosmetic only.
           const soft = Math.abs(speed) > 18;
-          speed *= soft ? 0.82 : 0.55;
-          if (!soft) heading += Math.sign(px - hit.x || 1) * -0.04;
+          if (!soft) {
+            speed *= 0.55;
+            heading += Math.sign(px - hit.x || 1) * -0.04;
+            pulseImpact(0.4, { force: true });
+            try { lastPad.rumble?.(0.55, 90); } catch (error) { /* no pad */ }
+          }
           cityFlow.resolveCollision(hit, px);
-          pulseImpact(soft ? 0.18 : 0.4, { force: true });
-          try { lastPad.rumble?.(soft ? 0.25 : 0.55, 90); } catch (error) { /* no pad */ }
         }
       }
     }
@@ -2837,8 +2839,8 @@ import {
 
     // Kinematic bicycle model: the front wheels steer, the body only turns while the wheels roll.
     let input = driving ? steerAxis() : 0;
-    // Free-roam high speed: ignore stick noise so tiny steer doesn't weave into building pads.
-    if (freeActive && Math.abs(speed) > 50 && Math.abs(input) < 0.1) input = 0;
+    // Match circuit: ignore stick noise from mid-speed so Pacejka doesn't weave the chase aim.
+    if (freeActive && Math.abs(speed) > 18 && Math.abs(input) < 0.1) input = 0;
     steerInput = THREE.MathUtils.lerp(steerInput, input, Math.min(1, delta * 10));
     const free = freeActive;
     // One steer curve for every mode — same car + tire upgrades → same driving feel.
@@ -2848,35 +2850,22 @@ import {
     // Racing auto-centres the nose with no input. Free roam at hyper speed does the same toward
     // the nearest road axis so the car doesn't drift into pads and soft-kerb bounce.
     if (!free && Math.abs(input) < 0.05) steerTarget = THREE.MathUtils.clamp(-heading * 0.9, -maxSteer * 1.6, maxSteer * 1.6);
-    // Open city: gently follow the nearest road heading when the stick is quiet so bent
-    // ribbons don't scrape props / soft-kerb every few metres (a big mid-speed shake source).
-    if (free && !circuitActive && !realActive && Math.abs(speed) > 16 && Math.abs(input) < 0.08) {
+    // Open city: same racing-line style assist as circuit — quiet stick → follow nearest road.
+    if (free && !circuitActive && !realActive && Math.abs(speed) > 8 && Math.abs(input) < 0.08) {
       const hx = isPlanet() ? mapX : player.position.x;
       const hz = isPlanet() ? mapZ : player.position.z;
       const road = nearestRoad(hx, hz, currentCity());
-      if (road.dist < DRIVE_LIMIT + 4) {
+      if (road.dist < DRIVE_LIMIT + 6) {
         const alignA = Math.atan2(Math.sin(road.heading - heading), Math.cos(road.heading - heading));
         const alignB = Math.atan2(
           Math.sin(road.heading + Math.PI - heading),
           Math.cos(road.heading + Math.PI - heading)
         );
         const align = Math.abs(alignA) <= Math.abs(alignB) ? alignA : alignB;
-        if (Math.abs(align) < 0.55) {
-          steerTarget = THREE.MathUtils.clamp(align * 0.65, -maxSteer * 1.35, maxSteer * 1.35);
+        if (Math.abs(align) < 0.7) {
+          // Match circuit racing-line strength (0.7) so mid-speed stays on the ribbon.
+          steerTarget = THREE.MathUtils.clamp(align * 0.7, -maxSteer * 1.5, maxSteer * 1.5);
         }
-      }
-    } else if (free && !circuitActive && !realActive && Math.abs(speed) > 50 && Math.abs(speed) < 72 && Math.abs(input) < 0.1) {
-      // Fallback cardinal snap for non-organic / planet grids at hyper speed.
-      const axes = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
-      let best = axes[0];
-      let bestDiff = Infinity;
-      for (const a of axes) {
-        const d = Math.abs(Math.atan2(Math.sin(heading - a), Math.cos(heading - a)));
-        if (d < bestDiff) { bestDiff = d; best = a; }
-      }
-      if (bestDiff < 0.4) {
-        const align = Math.atan2(Math.sin(best - heading), Math.cos(best - heading));
-        steerTarget = THREE.MathUtils.clamp(align * 0.85, -maxSteer * 1.4, maxSteer * 1.4);
       }
     }
     // Circuits: gently help the nose follow the racing line when the stick is neutral.
@@ -2930,11 +2919,13 @@ import {
     });
     speed = tyre.speed;
     tyreSlip = tyre.slip;
-    // Open mid-speed: damp Pacejka yaw so heading doesn't weave vs district's kinematic rail.
+    // Open mid-speed: lean toward kinematic turn (circuit feel) instead of Pacejka yaw weave.
     let turnRate = tyre.turnRate;
     if (freeActive && !circuitActive && !realActive && Math.abs(speed) > 18) {
-      turnRate *= 0.82;
+      const kinTurn = (speed / Math.max(2.2, wheelbase)) * Math.tan(steer);
+      turnRate = THREE.MathUtils.lerp(turnRate, kinTurn, 0.72);
       tyreState.yawRate = turnRate;
+      tyreState.latVel *= 0.4;
     }
     let forward;
     if (free) {
@@ -3010,22 +3001,19 @@ import {
         }
         mapX = wrapCoord(mapX);
         mapZ = wrapCoord(mapZ);
-        // Orbit race (and hyper flight) skip street-furniture smash — keep the equatorial line clean.
+        // Orbit race / mid+ pace skip player shove — circuit never resolves street furniture this way.
+        const midPacePlanet = Math.abs(speed) > 18;
         const crash = (airborne || circuitActive)
           ? { dx: 0, dz: 0, speed, shake: 0 }
           : freeCity.interact({ x: mapX, z: mapZ, heading, speed });
-        if (!airborne && (crash.dx || crash.dz) && Math.hypot(crash.dx, crash.dz) > 1e-4) {
-          const pushLen = Math.min(Math.hypot(crash.dx, crash.dz), Math.abs(speed) > 40 ? 0.45 : 1.25);
+        if (!midPacePlanet && !airborne && (crash.dx || crash.dz) && Math.hypot(crash.dx, crash.dz) > 1e-4) {
+          const pushLen = Math.min(Math.hypot(crash.dx, crash.dz), 1.25);
           // Planet forward is +Z for heading 0 — push heading uses atan2(dx, dz).
           const pushed = moveOnSphere(mapX, mapZ, Math.atan2(crash.dx, crash.dz), pushLen);
           if (canDrive(pushed.x, pushed.z)) { mapX = pushed.x; mapZ = pushed.z; }
         }
-        if (Number.isFinite(crash.speed) && crash.speed !== speed) {
-          if (Math.abs(speed) > 40 && crash.speed * Math.sign(speed || 1) < Math.abs(speed) * 0.55) {
-            speed *= 0.85;
-          } else {
-            speed = crash.speed;
-          }
+        if (!midPacePlanet && Number.isFinite(crash.speed) && crash.speed !== speed) {
+          speed = crash.speed;
           impactShake = Math.max(impactShake, crash.shake || 0);
         }
       } else {
@@ -3061,22 +3049,17 @@ import {
               if (clamped.hit) { sx = clamped.x; sz = clamped.z; }
             } else if (usesOrganicLayout(currentCity())) {
               const clamped = softKerbClamp(nx, nz, currentCity());
-              // Pull toward the carriageway, but cap per-substep travel so a deep pad hit
-              // slides out instead of teleporting ~15 m onto the centreline in one frame.
-              // Mid-speed (100–150 km/h) must use the capped path too — full snaps were a
-              // big shake source vs district (which has no soft-kerb teleports).
-              const jx = clamped.x - nx;
-              const jz = clamped.z - nz;
-              const jump = Math.hypot(jx, jz);
+              const road = clamped.road || nearestRoad(nx, nz, currentCity());
+              const lim = DRIVE_LIMIT - 0.4;
+              const over = (road?.dist ?? 0) - lim;
               const mid = Math.abs(speed) > 18;
-              const maxPull = hyper ? 2.2 : (mid ? 2.6 : 3.5);
-              if (jump > maxPull) {
-                const t = maxPull / jump;
-                sx = nx + jx * t;
-                sz = nz + jz * t;
-              } else if (hyper || mid) {
-                sx = THREE.MathUtils.lerp(nx, clamped.x, hyper ? 0.72 : 0.55);
-                sz = THREE.MathUtils.lerp(nz, clamped.z, hyper ? 0.72 : 0.55);
+              // Mid+ speed: circuit curb-lip pull — never teleport onto the centreline.
+              if (mid || hyper) {
+                const kerbLip = THREE.MathUtils.smoothstep(over, 0.05, 0.9)
+                  * (1 - THREE.MathUtils.smoothstep(over, 1.5, 3.5));
+                const pull = Math.min(1, (delta / subCount) * (2.4 + kerbLip * 3.5)) * Math.max(kerbLip, 0.2);
+                sx = THREE.MathUtils.lerp(nx, clamped.x, pull);
+                sz = THREE.MathUtils.lerp(nz, clamped.z, pull);
               } else {
                 sx = clamped.x; sz = clamped.z;
               }
@@ -3090,54 +3073,42 @@ import {
             if (canDrive(sx, sz)) {
               player.position.x = sx;
               player.position.z = sz;
-              // Circuits: light scrape only — never dump race pace into a sticky curb stop.
-              // Mid-speed open: softer scrape bleed so FOV/chase don't pulse every kerb kiss.
+              // Circuits + open mid: light scrape only — never dump pace into FOV/chase pulses.
               const midOpen = !circuitActive && Math.abs(speed) > 18;
               speed *= 1 - Math.min(
-                circuitActive ? 0.08 : (hyper ? 0.1 : (midOpen ? 0.08 : 0.22)),
-                delta * (circuitActive ? 0.9 : (hyper ? 1.2 : (midOpen ? 0.7 : 1.4))) / subCount
+                circuitActive || midOpen ? 0.08 : (hyper ? 0.1 : 0.22),
+                delta * (circuitActive || midOpen ? 0.9 : (hyper ? 1.2 : 1.4)) / subCount
               );
             } else if (canDrive(nx, player.position.z)) {
               player.position.x = nx;
-              speed *= 1 - Math.min(hyper ? 0.12 : (Math.abs(speed) > 18 ? 0.1 : 0.25), delta * 1.4 / subCount);
+              speed *= 1 - Math.min(hyper || Math.abs(speed) > 18 ? 0.08 : 0.25, delta * 0.9 / subCount);
             } else if (canDrive(player.position.x, nz)) {
               player.position.z = nz;
-              speed *= 1 - Math.min(hyper ? 0.12 : (Math.abs(speed) > 18 ? 0.1 : 0.25), delta * 1.4 / subCount);
+              speed *= 1 - Math.min(hyper || Math.abs(speed) > 18 ? 0.08 : 0.25, delta * 0.9 / subCount);
             } else {
               speed *= 1 - Math.min(
-                circuitActive ? 0.18 : (hyper ? 0.55 : (Math.abs(speed) > 18 ? 0.28 : 0.45)),
-                delta * (circuitActive ? 1.6 : (hyper ? 8 : 4)) / subCount
+                circuitActive || Math.abs(speed) > 18 ? 0.18 : (hyper ? 0.55 : 0.45),
+                delta * (circuitActive || Math.abs(speed) > 18 ? 1.6 : (hyper ? 8 : 4)) / subCount
               );
               if (!circuitActive) break;
             }
           }
         }
+        // Props/traffic: smash for FX, but at mid+ pace never shove the player (circuit has none).
+        const midPace = Math.abs(speed) > 18;
         const crash = airborne || realActive || circuitActive
           ? { dx: 0, dz: 0, speed, shake: 0 }
           : freeCity.interact({ x: player.position.x, z: player.position.z, heading, speed });
-        // Cap separation so a deep overlap can't yeet the car backward at high speed.
-        const pushCap = Math.abs(speed) > 40 ? 0.45 : 1.25;
-        const pushX = THREE.MathUtils.clamp(crash.dx || 0, -pushCap, pushCap);
-        const pushZ = THREE.MathUtils.clamp(crash.dz || 0, -pushCap, pushCap);
-        if ((pushX || pushZ) && canDrive(player.position.x + pushX, player.position.z + pushZ)) {
-          player.position.x += pushX;
-          player.position.z += pushZ;
-        }
-        {
-          const preSp = Math.abs(speed);
-          if (Number.isFinite(crash.speed) && crash.speed !== speed) {
-            // Building / prop hits: at mid+ speed keep most throttle (district has no street furniture).
-            if (preSp > 22 && crash.speed * Math.sign(speed || 1) < preSp * 0.55) {
-              speed *= preSp > 40 ? 0.9 : 0.94;
-            } else if (preSp > 22) {
-              speed = THREE.MathUtils.lerp(speed, crash.speed, 0.35);
-            } else {
-              speed = crash.speed;
-            }
-            if (preSp <= 22) impactShake = Math.max(impactShake, crash.shake || 0);
-          } else if (preSp <= 22) {
-            impactShake = Math.max(impactShake, crash.shake || 0);
+        if (!midPace) {
+          const pushCap = 1.25;
+          const pushX = THREE.MathUtils.clamp(crash.dx || 0, -pushCap, pushCap);
+          const pushZ = THREE.MathUtils.clamp(crash.dz || 0, -pushCap, pushCap);
+          if ((pushX || pushZ) && canDrive(player.position.x + pushX, player.position.z + pushZ)) {
+            player.position.x += pushX;
+            player.position.z += pushZ;
           }
+          if (Number.isFinite(crash.speed) && crash.speed !== speed) speed = crash.speed;
+          impactShake = Math.max(impactShake, crash.shake || 0);
         }
         mapX = player.position.x;
         mapZ = player.position.z;
@@ -3147,9 +3118,8 @@ import {
         const absSp = Math.abs(speed);
         const openStreet = freeActive && !circuitActive && !realActive;
         if (openStreet && absSp > 18) {
-          tyreState.latVel *= 0.72;
-          // Kill residual yaw weave — district corridor has no Pacejka side-slip channel.
-          tyreState.yawRate *= 0.78;
+          tyreState.latVel = 0;
+          tyreState.yawRate *= 0.55;
         } else if (isPlanet() && !realActive) {
           const side = moveOnSphere(mapX, mapZ, heading + Math.PI / 2, tyreState.latVel * delta);
           if (canDrive(side.x, side.z)) { mapX = side.x; mapZ = side.z; }
@@ -3164,6 +3134,55 @@ import {
             mapZ = nz;
           } else {
             tyreState.latVel *= 0.35;
+          }
+        }
+      }
+      // Open mid-speed: circuit-style road-line heading + lip pull so the chase aim stays stable.
+      if (!circuitActive && !realActive && !airborne && freeActive && Math.abs(speed) > 18) {
+        const cx = isPlanet() ? mapX : player.position.x;
+        const cz = isPlanet() ? mapZ : player.position.z;
+        const road = nearestRoad(cx, cz, currentCity());
+        const lim = DRIVE_LIMIT - 0.4;
+        const over = road.dist - lim;
+        if (road.dist < DRIVE_LIMIT + 8) {
+          const alignA = Math.atan2(Math.sin(road.heading - heading), Math.cos(road.heading - heading));
+          const alignB = Math.atan2(
+            Math.sin(road.heading + Math.PI - heading),
+            Math.cos(road.heading + Math.PI - heading)
+          );
+          const err = Math.abs(alignA) <= Math.abs(alignB) ? alignA : alignB;
+          // Point nose along the ribbon + gently inward when near the lip (mirrors circuit curb assist).
+          const sideSign = road.axis === 'ns'
+            ? Math.sign(cx - road.centerX) || 1
+            : Math.sign(cz - road.centerZ) || 1;
+          const lip = THREE.MathUtils.smoothstep(over, -0.2, 0.85);
+          const assistScale = 1 - 0.85 * Math.min(1, Math.abs(steerInput));
+          const inward = -sideSign * THREE.MathUtils.clamp(over + 0.35, 0, 2.2) * 0.28 * lip;
+          const targetHeading = (Math.abs(alignA) <= Math.abs(alignB) ? road.heading : road.heading + Math.PI) + inward;
+          const faceErr = Math.atan2(Math.sin(targetHeading - heading), Math.cos(targetHeading - heading));
+          if (Math.abs(faceErr) < 0.85) {
+            heading += faceErr * Math.min(1, delta * (1.8 + lip * 4.5)) * assistScale;
+            if (!Number.isFinite(heading)) heading = targetHeading;
+            heading = ((heading % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+          }
+          if (over > 0.05 && assistScale > 0.15) {
+            const clamped = softKerbClamp(cx, cz, currentCity());
+            const kerbLip = THREE.MathUtils.smoothstep(over, 0.05, 0.9)
+              * (1 - THREE.MathUtils.smoothstep(over, 1.5, 3.5));
+            const pull = Math.min(1, delta * (2.4 + kerbLip * 3.5)) * kerbLip;
+            if (pull > 1e-4) {
+              const nx = THREE.MathUtils.lerp(cx, clamped.x, pull);
+              const nz = THREE.MathUtils.lerp(cz, clamped.z, pull);
+              if (isPlanet()) {
+                mapX = wrapCoord(nx);
+                mapZ = wrapCoord(nz);
+              } else if (canDrive(nx, nz)) {
+                player.position.x = nx;
+                player.position.z = nz;
+                mapX = nx;
+                mapZ = nz;
+              }
+            }
           }
         }
       }
@@ -3235,12 +3254,9 @@ import {
           : Math.sign(speed || 1) * (moved / Math.max(delta, 1e-4));
         // Reject teleport-sized samples (wrap/snap) — keep last throttle speed for that frame.
         if (Math.abs(ground) > maxSp * 1.25) ground = speed;
-        // Soft-kerb redirects: never slam throttle to ground-truth at mid/open speed — that pumped
-        // FOV/chase blends into visible shake. District has no equivalent rewrite.
+        // Mid+ open: never rewrite throttle from ground truth (circuit/district don't) — meter only.
         if (!circuitActive && intended > 0.02 && moved < intended * 0.5 && Math.abs(ground) <= maxSp * 1.25) {
-          if (Math.abs(speed) > 18) {
-            speed = THREE.MathUtils.lerp(speed, ground, Math.min(1, delta * 3));
-          } else {
+          if (Math.abs(speed) <= 18) {
             speed = ground;
             if (moved < 0.015) speed = 0;
           }
