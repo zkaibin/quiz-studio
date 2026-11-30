@@ -256,15 +256,78 @@ assert.equal(flyingAllowedInMode('garage'), false);
   assert.equal(raceBlend.openCalm, 0);
 }
 
-// Flying cruise softens hyper blend (silky chase).
+// Flying cruise kills hyper blend and mirrors openCalm / ultraHyper damp.
 {
   const blend = computeFreeCameraBlend({
     THREE, free: true, fly: true, carY: 10, camSpeedSmooth: 60,
     freeActive: true, circuitActive: false
   });
   assert.ok(blend.flyCruise > 0.8);
-  assert.ok(blend.hyperBlend < 0.25);
-  assert.equal(blend.ultraHyper, false);
+  assert.equal(blend.hyperBlend, 0, 'flyCruise kills hyperBlend');
+  assert.ok(blend.openCalm > 0.99, 'air calm mirrors ground openCalm');
+  assert.equal(blend.ultraHyper, true, 'air ultra from ~200 km/h');
+}
+
+// Airborne hyper (>200→300 km/h) must stay as calm as grounded ultraHyper.
+{
+  for (const speed of [55, 70, 83, 90]) {
+    const air = computeFreeCameraBlend({
+      THREE, free: true, fly: true, carY: 12, camSpeedSmooth: speed,
+      freeActive: true, circuitActive: false
+    });
+    const ground = computeFreeCameraBlend({
+      THREE, free: true, fly: false, carY: 0, camSpeedSmooth: speed,
+      freeActive: true, circuitActive: false
+    });
+    assert.ok(air.flyCruise > 0.9, `flyCruise at ${speed}`);
+    assert.equal(air.hyperBlend, 0, `no hyperBlend in air at ${speed}`);
+    assert.ok(air.openCalm > 0.99, `air openCalm at ${speed}`);
+    // Air ultra engages from ~200 km/h (55 m/s); ground still at 74+.
+    if (speed > 55) {
+      assert.equal(air.ultraHyper, true, `air ultraHyper at ${speed}`);
+    }
+    if (speed > 74) {
+      assert.equal(ground.ultraHyper, true);
+    }
+    const rate = computeOpenChaseFollowRate({
+      THREE, planetSky: 0, openCalm: air.openCalm, hyperBlend: air.hyperBlend,
+      flyCruise: air.flyCruise
+    });
+    assert.ok(rate <= 5.0 + 1e-6, `air followRate district-calm at ${speed}, got ${rate}`);
+    const follow = computeCameraFollow({
+      camSnapT: 0, delta: DT, followRate: rate, liftGap: 16,
+      openCalm: air.openCalm, hyperBlend: air.hyperBlend, ultraHyper: air.ultraHyper
+    });
+    if (air.ultraHyper) {
+      assert.ok(follow.follow <= 0.085 + 1e-9, `air ultra follow cap at ${speed}`);
+    } else {
+      assert.ok(follow.follow <= 0.22 + 1e-9, `air calm follow cap at ${speed}`);
+    }
+    assert.ok(
+      computeFovLerp({ flyCruise: air.flyCruise, ultraHyper: air.ultraHyper, openCalm: air.openCalm })
+        <= (air.ultraHyper ? 0.028 : 0.04) + 1e-9,
+      `air FOV lerp calm at ${speed}`
+    );
+    const headed = advanceCamHeading({
+      THREE, camHeading: 0, heading: 0.02, speed, delta: DT,
+      circuitActive: false, flying: true, steerInput: 0, steer: 0,
+      openCalm: air.openCalm
+    });
+    const maxStep = Math.abs(0.02) * Math.min(1, DT * 4.6);
+    assert.ok(
+      Math.abs(headed.camHeading) <= maxStep + 1e-6,
+      `air quiet catch-up calm at ${speed}: ${headed.camHeading} > ${maxStep}`
+    );
+  }
+  // Mid-altitude cruise (flyCruise~0.77) must not leave residual hyper chase.
+  const mid = computeFreeCameraBlend({
+    THREE, free: true, fly: true, carY: 6, camSpeedSmooth: 83,
+    freeActive: true, circuitActive: false
+  });
+  assert.ok(mid.flyCruise >= 0.15);
+  assert.equal(mid.hyperBlend, 0, 'mid-alt flyCruise zeros hyperBlend');
+  assert.ok(mid.openCalm > 0.7, 'mid-alt still gets air calm');
+  assert.equal(mid.ultraHyper, true);
 }
 
 
