@@ -182,3 +182,29 @@ export function computeFovLerp({ flyCruise, ultraHyper, openCalm }) {
   if (flyCruise > 0.2) return 0.06;
   return 0.1;
 }
+
+/**
+ * Air chase framing. Once flyCruise engages, freeze back/lookAhead/height-extra so a
+ * vertical lift at 0 km/h doesn't morph the lens — that streamed lane marks in screen
+ * space and looked like high-speed scrolling.
+ */
+export function computeAirChaseFrame({
+  THREE, flyCruise = 0, flyBlend = 0, chaseBack = 11.8, chaseHeight = 5.2
+}) {
+  const cruise = flyCruise >= 0.15;
+  // Lock to a mid-air pose (not continuing to track carY via flyBlend→1).
+  const pose = cruise ? 0.55 : flyBlend;
+  return {
+    cruise,
+    pose,
+    back: THREE.MathUtils.lerp(chaseBack, 22, pose),
+    heightExtra: THREE.MathUtils.lerp(chaseHeight, 16 + (cruise ? 5.5 : flyBlend * 10), pose),
+    lookAhead: THREE.MathUtils.lerp(16, 7, pose),
+    lookYExtra: THREE.MathUtils.lerp(1.2, 0.35, pose)
+  };
+}
+
+/** Hovering: snap camera Y to the car so climb lag doesn't parallax the deck. */
+export function shouldSnapAirCameraY({ flyCruise = 0, absSpeed = 0, hoverMax = 2 } = {}) {
+  return flyCruise >= 0.15 && Math.abs(absSpeed) < hoverMax;
+}
