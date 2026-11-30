@@ -22,7 +22,7 @@ import {
   computeFovLerp,
   computeAirChaseFrame,
   shouldSnapAirCameraY,
-  isAirDistrictParity
+  isOpenDistrictParity
 } from './city-driving-camera.js';
 import {
   normalizeResultsPayload,
@@ -756,8 +756,11 @@ import {
     const hyperBlend = blend.hyperBlend;
     const openCalm = blend.openCalm;
     const ultraHyper = blend.ultraHyper;
-    // Fast open air: district-parity lock (face aim, stick XZ, snap Y, short lookAhead).
-    const airHyperLock = isAirDistrictParity({ flyCruise, absSpeed });
+    // Open mid+ (ground or fast air): district-parity lock (face aim, stick XZ).
+    const districtLock = isOpenDistrictParity({
+      flyCruise, absSpeed, openStreet: blend.openStreet
+    });
+    const airHyperLock = districtLock;
     let back;
     let height;
     let lookAhead;
@@ -822,13 +825,15 @@ import {
       }
       lookDown = isPlanet() ? THREE.MathUtils.lerp(0, Math.min(24 + carY * 0.03, planetRadius() * 0.12), planetSky) : 0;
       followRate = computeOpenChaseFollowRate({
-        THREE, planetSky, openCalm, hyperBlend, flyCruise, airHyperLock
+        THREE, planetSky, openCalm, hyperBlend, flyCruise, districtLock
       });
       fovBase = THREE.MathUtils.lerp(baseFov, 68, planetSky);
       fovSpeed = THREE.MathUtils.lerp(16, 3, Math.max(openCalm, hyperBlend));
       tremorScale = THREE.MathUtils.lerp(0.01, 0, Math.max(hyperBlend, openCalm));
       if (openCalm > 0.2 && !isPlanet() && !airFrame.cruise) {
         height = carY + THREE.MathUtils.lerp(5.2, 5.05, openCalm);
+        // Freeze lookAhead morph when sticky-locked — speed-bobbed lookAhead reads as sway.
+        if (districtLock) lookAhead = 16;
       }
       // District never speed-bobs FOV; kill air FOV punch entirely once flying.
       if (airFrame.cruise) {
@@ -916,7 +921,7 @@ import {
       openCalm,
       hyperBlend,
       ultraHyper,
-      airHyperLock
+      districtLock
     });
     camSnapT = followState.camSnapT;
     const follow = followState.follow;
@@ -2234,15 +2239,18 @@ import {
         presentFlyCruise
       )
       : 0;
-    // Fast air: hard-lock camHeading to face like district (lagged aim was chase sway at 80+ m/s).
-    const airLock = !circuitActive && isAirDistrictParity({
-      flyCruise: presentFlyCruise, absSpeed: Math.abs(speed)
+    // Open mid+ (ground or fast air): hard-lock camHeading to face like district.
+    const presentOpenStreet = !circuitActive && presentFlyCruise < 0.15;
+    const districtLock = !circuitActive && isOpenDistrictParity({
+      flyCruise: presentFlyCruise,
+      absSpeed: Math.abs(speed),
+      openStreet: presentOpenStreet
     });
     camHeading = advanceCamHeading({
       THREE, camHeading, heading, speed, delta,
       circuitActive, flying: flyingCam, steerInput, steer,
       openCalm: presentOpenCalm,
-      airLock
+      districtLock
     }).camHeading;
     {
       const damped = dampHighSpeedImpactShake({
@@ -3220,8 +3228,13 @@ import {
           const inward = -sideSign * THREE.MathUtils.clamp(over + 0.35, 0, 2.2) * 0.28 * lip;
           const targetHeading = (Math.abs(alignA) <= Math.abs(alignB) ? road.heading : road.heading + Math.PI) + inward;
           const faceErr = Math.atan2(Math.sin(targetHeading - heading), Math.cos(targetHeading - heading));
-          if (Math.abs(faceErr) < 0.85) {
-            heading += faceErr * Math.min(1, delta * (1.6 + lip * 5.5)) * assistScale;
+          // Mid+ speed: soften yaw assist — sticky district-lock camera amplifies residual curb yaw.
+          const speedYawDamp = Math.abs(speed) > 11
+            ? THREE.MathUtils.lerp(0.55, 0.35, THREE.MathUtils.smoothstep(Math.abs(speed), 11, 42))
+            : 1;
+          const yawDead = Math.abs(steerInput) < 0.08 && Math.abs(faceErr) < 0.06;
+          if (!yawDead && Math.abs(faceErr) < 0.85) {
+            heading += faceErr * Math.min(1, delta * (1.6 + lip * 5.5) * speedYawDamp) * assistScale;
             if (!Number.isFinite(heading)) heading = targetHeading;
             heading = ((heading % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
           }

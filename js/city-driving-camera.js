@@ -37,19 +37,37 @@ export function computeFreeCameraBlend({
 }
 
 /**
- * Fast open-city flight: match district drive calm.
- * District uses aim=face + fixed targetZ (world scrolls). Free air still chases world XZ,
- * so at speed we hard-lock heading, stick follow, shrink lookAhead, and snap Y.
+ * Open-city chase parity with district drive calm.
+ * District uses aim=face + fixed targetZ (world scrolls). Free mode chases world XZ,
+ * so once moving we hard-lock heading, stick follow, and avoid soft lag sway.
+ * Air: lock above ~40 m/s. Ground open-street: lock above ~11 m/s (~40 km/h) so the
+ * whole <150 km/h band matches district — openCalm alone left residual yaw→chase sway.
  */
-export function isAirDistrictParity({ flyCruise = 0, absSpeed = 0, speedMin = 40 } = {}) {
-  return flyCruise >= 0.15 && Math.abs(absSpeed) > speedMin;
+export function isOpenDistrictParity({
+  flyCruise = 0,
+  absSpeed = 0,
+  openStreet = false,
+  airSpeedMin = 40,
+  groundSpeedMin = 11
+} = {}) {
+  const sp = Math.abs(absSpeed);
+  if (flyCruise >= 0.15 && sp > airSpeedMin) return true;
+  if (openStreet && flyCruise < 0.15 && sp > groundSpeedMin) return true;
+  return false;
+}
+
+/** @deprecated alias — prefer isOpenDistrictParity (air + ground mid). */
+export function isAirDistrictParity(opts = {}) {
+  return isOpenDistrictParity(opts);
 }
 
 export function computeCameraFollow({
-  camSnapT, delta, followRate, liftGap, openCalm, hyperBlend, ultraHyper, airHyperLock = false
+  camSnapT, delta, followRate, liftGap, openCalm, hyperBlend, ultraHyper,
+  airHyperLock = false, districtLock = false
 }) {
+  const locked = districtLock || airHyperLock;
   const nextSnap = Math.max(0, camSnapT - delta);
-  const liftBoost = airHyperLock
+  const liftBoost = locked
     ? 1
     : ultraHyper
       ? (liftGap > 26 ? 1.35 : 0.7)
@@ -60,8 +78,8 @@ export function computeCameraFollow({
   // Mild mid-speed cap — heading is road-assisted now; don't under-follow into lag sway.
   let follow = followBase;
   if (nextSnap <= 0) {
-    if (airHyperLock) {
-      // Ground ultra caps follow to kill kerb sway; air has no rail — lag at 80+ m/s IS the shake.
+    if (locked) {
+      // Soft follow lag on world XZ chase IS the shake — stick like district's fixed rail.
       follow = Math.min(1, Math.max(follow, 0.92));
     } else if (ultraHyper) follow = Math.min(follow, 0.085);
     else if (openCalm > 0.25) follow = Math.min(follow, 0.22 - openCalm * 0.04);
@@ -71,18 +89,23 @@ export function computeCameraFollow({
 
 /** Open-city chase follow rate: once calm, lock like circuit (~6.2) onto the now-stable rail. */
 export function computeOpenChaseFollowRate({
-  THREE, planetSky = 0, openCalm = 0, hyperBlend = 0, flyCruise = 0, airHyperLock = false
+  THREE, planetSky = 0, openCalm = 0, hyperBlend = 0, flyCruise = 0,
+  airHyperLock = false, districtLock = false
 }) {
+  const locked = districtLock || airHyperLock;
   const base = THREE.MathUtils.lerp(6.2, 4.0, planetSky);
   // Mid calm: keep circuit/district-like follow (~6) so the lens doesn't hunt micro-moves.
   const calmed = THREE.MathUtils.lerp(base, THREE.MathUtils.lerp(5.8, 3.8, planetSky), openCalm);
   let rate = THREE.MathUtils.lerp(calmed, THREE.MathUtils.lerp(12, 7, openCalm), hyperBlend);
-  if (flyCruise >= 0.15) {
-    // Fast air: stick to the car in world XZ (district equivalent of fixed targetZ).
-    // Slow/hover air: keep the quiet chase so climb/yaw noise doesn't sway.
-    rate = airHyperLock
-      ? THREE.MathUtils.lerp(rate, THREE.MathUtils.lerp(24, 16, planetSky), flyCruise)
-      : THREE.MathUtils.lerp(rate, THREE.MathUtils.lerp(4.2, 3.2, planetSky), flyCruise);
+  const stick = THREE.MathUtils.lerp(24, 16, planetSky);
+  if (locked) {
+    // Stick to the car in world XZ (district equivalent of fixed targetZ).
+    rate = flyCruise >= 0.15
+      ? THREE.MathUtils.lerp(rate, stick, flyCruise)
+      : stick;
+  } else if (flyCruise >= 0.15) {
+    // Slow/hover air: quiet chase so climb/yaw noise doesn't sway.
+    rate = THREE.MathUtils.lerp(rate, THREE.MathUtils.lerp(4.2, 3.2, planetSky), flyCruise);
   }
   return rate;
 }
@@ -139,14 +162,14 @@ export function applyCameraShake({
 /** Filtered heading channel: chase cam catches up to car yaw without hard locks. */
 export function advanceCamHeading({
   THREE, camHeading, heading, speed, delta, circuitActive, flying, steerInput, steer,
-  openCalm = 0, airLock = false
+  openCalm = 0, airLock = false, districtLock = false
 }) {
   // Include openCalm so ~100–150 km/h isn't stuck on the low-speed catch-up floor (4.5).
   const speedBlend = THREE.MathUtils.smoothstep(Math.abs(speed), 35, 70);
   const hb = Math.max(speedBlend, Math.min(1, openCalm));
-  // District always aims with face. Fast open air must hard-lock the same way —
-  // lagged camHeading at 80+ m/s is lateral chase sway, not calm.
-  if (airLock) return { camHeading: heading, hyperBlend: hb };
+  // District always aims with face. Open mid/high (ground or air) hard-locks the same way —
+  // lagged camHeading on world XZ chase is lateral sway, not calm.
+  if (districtLock || airLock) return { camHeading: heading, hyperBlend: hb };
   let catchUp;
   if (circuitActive) {
     catchUp = THREE.MathUtils.lerp(4.5, flying ? 7.5 : 16, hb);
