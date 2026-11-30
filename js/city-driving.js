@@ -41,7 +41,7 @@ import {
   PITCH, GRID, SIZE, DRIVE_LIMIT, setCity, currentCity, cellInfo, infoAt, isDrivable, isFreeDrivable,
   kerbOffset, spawnFor, DISTRICT_COLORS, wrapCoord, wraps, groundHeight, usesOrganicLayout, avenueX, streetZ
 } from './city-map.js';
-import { softKerbClamp, nearestRoad } from './city-terrain.js';
+import { softKerbClamp, nearestRoad, nearestRoadAlongHeading } from './city-terrain.js';
 import {
   planetRadius, moveOnSphere, placeObjectOnSphere, cameraOnSphere, poseOnSphere
 } from './city-planet.js';
@@ -2850,11 +2850,12 @@ import {
     // Racing auto-centres the nose with no input. Free roam at hyper speed does the same toward
     // the nearest road axis so the car doesn't drift into pads and soft-kerb bounce.
     if (!free && Math.abs(input) < 0.05) steerTarget = THREE.MathUtils.clamp(-heading * 0.9, -maxSteer * 1.6, maxSteer * 1.6);
-    // Open city: same racing-line style assist as circuit — quiet stick → follow nearest road.
+    // Open city: quiet stick → follow the ribbon parallel to travel (not metric-nearest,
+    // which flips onto every cross-street at lane offset and fights the chase aim).
     if (free && !circuitActive && !realActive && Math.abs(speed) > 8 && Math.abs(input) < 0.08) {
       const hx = isPlanet() ? mapX : player.position.x;
       const hz = isPlanet() ? mapZ : player.position.z;
-      const road = nearestRoad(hx, hz, currentCity());
+      const road = nearestRoadAlongHeading(hx, hz, heading, currentCity());
       if (road.dist < DRIVE_LIMIT + 6) {
         const alignA = Math.atan2(Math.sin(road.heading - heading), Math.cos(road.heading - heading));
         const alignB = Math.atan2(
@@ -3048,8 +3049,9 @@ import {
               const clamped = realCity.clampToRoad(nx, nz);
               if (clamped.hit) { sx = clamped.x; sz = clamped.z; }
             } else if (usesOrganicLayout(currentCity())) {
-              const clamped = softKerbClamp(nx, nz, currentCity());
-              const road = clamped.road || nearestRoad(nx, nz, currentCity());
+              // Heading-sticky clamp so intersection flips don't yank Z while traveling NS.
+              const clamped = softKerbClamp(nx, nz, currentCity(), heading);
+              const road = clamped.road || nearestRoadAlongHeading(nx, nz, heading, currentCity());
               const lim = DRIVE_LIMIT - 0.4;
               const over = (road?.dist ?? 0) - lim;
               const mid = Math.abs(speed) > 18;
@@ -3137,20 +3139,21 @@ import {
           }
         }
       }
-      // Open mid-speed: circuit-style road-line heading + lip pull so the chase aim stays stable.
+      // Open mid-speed curb assist — match circuit: ONLY near the lip (over > -0.35).
+      // #155 applied this on-road continuously + metric nearestRoad, so every cross-street
+      // flipped the assist target by π/2 and double-servo'd heading vs steer assist.
       if (!circuitActive && !realActive && !airborne && freeActive && Math.abs(speed) > 18) {
         const cx = isPlanet() ? mapX : player.position.x;
         const cz = isPlanet() ? mapZ : player.position.z;
-        const road = nearestRoad(cx, cz, currentCity());
+        const road = nearestRoadAlongHeading(cx, cz, heading, currentCity());
         const lim = DRIVE_LIMIT - 0.4;
         const over = road.dist - lim;
-        if (road.dist < DRIVE_LIMIT + 8) {
+        if (over > -0.35) {
           const alignA = Math.atan2(Math.sin(road.heading - heading), Math.cos(road.heading - heading));
           const alignB = Math.atan2(
             Math.sin(road.heading + Math.PI - heading),
             Math.cos(road.heading + Math.PI - heading)
           );
-          const err = Math.abs(alignA) <= Math.abs(alignB) ? alignA : alignB;
           // Point nose along the ribbon + gently inward when near the lip (mirrors circuit curb assist).
           const sideSign = road.axis === 'ns'
             ? Math.sign(cx - road.centerX) || 1
@@ -3161,12 +3164,12 @@ import {
           const targetHeading = (Math.abs(alignA) <= Math.abs(alignB) ? road.heading : road.heading + Math.PI) + inward;
           const faceErr = Math.atan2(Math.sin(targetHeading - heading), Math.cos(targetHeading - heading));
           if (Math.abs(faceErr) < 0.85) {
-            heading += faceErr * Math.min(1, delta * (1.8 + lip * 4.5)) * assistScale;
+            heading += faceErr * Math.min(1, delta * (1.6 + lip * 5.5)) * assistScale;
             if (!Number.isFinite(heading)) heading = targetHeading;
             heading = ((heading % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
           }
           if (over > 0.05 && assistScale > 0.15) {
-            const clamped = softKerbClamp(cx, cz, currentCity());
+            const clamped = softKerbClamp(cx, cz, currentCity(), heading);
             const kerbLip = THREE.MathUtils.smoothstep(over, 0.05, 0.9)
               * (1 - THREE.MathUtils.smoothstep(over, 1.5, 3.5));
             const pull = Math.min(1, delta * (2.4 + kerbLip * 3.5)) * kerbLip;
