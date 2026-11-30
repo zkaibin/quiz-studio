@@ -498,9 +498,14 @@ export function createFreeCity({ scene, kit }) {
       cross.userData.organicRoad = true;
       g.add(cross);
       const paintLaneMarks = (pts) => {
-        // Paint just above the asphalt ribbon (yBias 0.02) so marks sit on the deck, not in the air.
+        // Separate from asphalt (0.02) — old 2 mm gap z-fought as the camera climbed and
+        // read as dashed marks "scrolling" even at 0 km/h hover lift.
         const mids = ROAD_HALF * 0.5;
-        const markBias = 0.022;
+        const markBias = 0.055;
+        const markMat = lineMat.clone();
+        markMat.polygonOffset = true;
+        markMat.polygonOffsetFactor = -1;
+        markMat.polygonOffsetUnits = -2;
         for (const lat of [0, -mids, mids, -(ROAD_HALF - 0.75), ROAD_HALF - 0.75]) {
           const offset = pts.map((p, idx) => {
             const prev = pts[Math.max(0, idx - 1)];
@@ -510,7 +515,7 @@ export function createFreeCity({ scene, kit }) {
             const sx = -tz / len; const sz = tx / len;
             return { x: p.x + sx * lat, y: p.y, z: p.z + sz * lat };
           });
-          const mark = addRibbon(g, lineMat, offset, lat === 0 ? 0.1 : 0.11, markBias);
+          const mark = addRibbon(g, markMat, offset, lat === 0 ? 0.1 : 0.11, markBias);
           mark.userData.organicRoad = true;
         }
       };

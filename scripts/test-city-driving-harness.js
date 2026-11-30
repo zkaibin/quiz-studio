@@ -11,7 +11,9 @@ import {
   applyCameraShake,
   advanceCamHeading,
   dampHighSpeedImpactShake,
-  computeFovLerp
+  computeFovLerp,
+  computeAirChaseFrame,
+  shouldSnapAirCameraY
 } from '../js/city-driving-camera.js';
 import { createFixedTimestep } from '../js/city-driving-sim.js';
 import {
@@ -328,6 +330,24 @@ assert.equal(flyingAllowedInMode('garage'), false);
   assert.equal(mid.hyperBlend, 0, 'mid-alt flyCruise zeros hyperBlend');
   assert.ok(mid.openCalm > 0.7, 'mid-alt still gets air calm');
   assert.equal(mid.ultraHyper, true);
+}
+
+// Hover lift at 0 km/h: air framing must freeze (not morph with altitude).
+{
+  const low = computeAirChaseFrame({
+    THREE, flyCruise: 0.2, flyBlend: 0.2, chaseBack: 11.8, chaseHeight: 5.2
+  });
+  const high = computeAirChaseFrame({
+    THREE, flyCruise: 1, flyBlend: 1, chaseBack: 11.8, chaseHeight: 5.2
+  });
+  assert.equal(low.cruise, true);
+  assert.equal(high.cruise, true);
+  assert.ok(Math.abs(low.back - high.back) < 1e-9, 'air back frozen vs altitude');
+  assert.ok(Math.abs(low.lookAhead - high.lookAhead) < 1e-9, 'air lookAhead frozen vs altitude');
+  assert.ok(Math.abs(low.heightExtra - high.heightExtra) < 1e-9, 'air heightExtra frozen vs altitude');
+  assert.equal(shouldSnapAirCameraY({ flyCruise: 1, absSpeed: 0 }), true, 'hover snaps cam Y');
+  assert.equal(shouldSnapAirCameraY({ flyCruise: 1, absSpeed: 40 }), false, 'fast air keeps soft Y');
+  assert.equal(shouldSnapAirCameraY({ flyCruise: 0, absSpeed: 0 }), false, 'grounded no snap');
 }
 
 

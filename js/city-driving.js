@@ -19,7 +19,9 @@ import {
   applyCameraShake,
   advanceCamHeading,
   dampHighSpeedImpactShake,
-  computeFovLerp
+  computeFovLerp,
+  computeAirChaseFrame,
+  shouldSnapAirCameraY
 } from './city-driving-camera.js';
 import {
   normalizeResultsPayload,
@@ -795,15 +797,25 @@ import {
       const chaseBack = (isPlanet() && circuitActive) ? 14.5 : 11.8;
       const chaseHeight = (isPlanet() && circuitActive) ? 6.4 : 5.2;
       // Mild speed ease only — large offsets read as shake when throttle hunts near redline.
-      // Open city: almost no hyper offsets (they amplify kerb/heading micro-jitter into shake).
       const speedBack = THREE.MathUtils.lerp(0, 1.1, hyperBlend) * (1 - openCalm * 0.85);
       const speedDrop = THREE.MathUtils.lerp(0, 0.25, hyperBlend) * (1 - openCalm * 0.85);
-      back = THREE.MathUtils.lerp(THREE.MathUtils.lerp(chaseBack, 22, flyBlend), skyBack, isPlanet() ? planetSky : flyBlend * 0.25) + speedBack;
-      height = isPlanet()
-        ? THREE.MathUtils.lerp(THREE.MathUtils.lerp(chaseHeight, 16, flyBlend), 50 + carY * 0.18, planetSky)
-        : carY + THREE.MathUtils.lerp(THREE.MathUtils.lerp(5.2 - speedRatio * 0.35 - speedDrop, 16 + flyBlend * 10, flyBlend), 60 + carY * 0.1, planetSky);
-      lookAhead = THREE.MathUtils.lerp(THREE.MathUtils.lerp(16, 7, flyBlend), 4, planetSky)
-        + THREE.MathUtils.lerp(0, 4, hyperBlend) * (1 - openCalm * 0.9);
+      const airFrame = computeAirChaseFrame({
+        THREE, flyCruise, flyBlend, chaseBack, chaseHeight
+      });
+      if (airFrame.cruise && !isPlanet()) {
+        // Freeze framing while airborne — climb at 0 km/h must not morph back/lookAhead
+        // (that made lane marks stream in screen space like high-speed scrolling).
+        back = THREE.MathUtils.lerp(airFrame.back, skyBack, planetSky * 0.25);
+        height = carY + THREE.MathUtils.lerp(airFrame.heightExtra, 60 + carY * 0.1, planetSky);
+        lookAhead = THREE.MathUtils.lerp(airFrame.lookAhead, 4, planetSky);
+      } else {
+        back = THREE.MathUtils.lerp(THREE.MathUtils.lerp(chaseBack, 22, flyBlend), skyBack, isPlanet() ? planetSky : flyBlend * 0.25) + speedBack;
+        height = isPlanet()
+          ? THREE.MathUtils.lerp(THREE.MathUtils.lerp(chaseHeight, 16, flyBlend), 50 + carY * 0.18, planetSky)
+          : carY + THREE.MathUtils.lerp(THREE.MathUtils.lerp(5.2 - speedRatio * 0.35 - speedDrop, 16 + flyBlend * 10, flyBlend), 60 + carY * 0.1, planetSky);
+        lookAhead = THREE.MathUtils.lerp(THREE.MathUtils.lerp(16, 7, flyBlend), 4, planetSky)
+          + THREE.MathUtils.lerp(0, 4, hyperBlend) * (1 - openCalm * 0.9);
+      }
       lookDown = isPlanet() ? THREE.MathUtils.lerp(0, Math.min(24 + carY * 0.03, planetRadius() * 0.12), planetSky) : 0;
       followRate = computeOpenChaseFollowRate({
         THREE, planetSky, openCalm, hyperBlend, flyCruise
@@ -811,22 +823,11 @@ import {
       fovBase = THREE.MathUtils.lerp(baseFov, 68, planetSky);
       fovSpeed = THREE.MathUtils.lerp(16, 3, Math.max(openCalm, hyperBlend));
       tremorScale = THREE.MathUtils.lerp(0.01, 0, Math.max(hyperBlend, openCalm));
-      // Kill chase-height bob from throttle ratio once calm — it amplified mid-speed shake.
-      // Airborne: keep fly framing (flyBlend lift) but strip speedRatio / hyper drop bob —
-      // openCalm now also engages in flyCruise, and the ground 5.05 freeze would collapse sky chase.
-      if (openCalm > 0.2 && !isPlanet()) {
-        if (flyCruise >= 0.15) {
-          height = carY + THREE.MathUtils.lerp(
-            THREE.MathUtils.lerp(5.2, 16 + flyBlend * 10, flyBlend),
-            60 + carY * 0.1,
-            planetSky
-          );
-        } else {
-          height = carY + THREE.MathUtils.lerp(5.2, 5.05, openCalm);
-        }
+      if (openCalm > 0.2 && !isPlanet() && !airFrame.cruise) {
+        height = carY + THREE.MathUtils.lerp(5.2, 5.05, openCalm);
       }
-      // District never speed-bobs FOV; kill air FOV punch entirely once calm/flying.
-      if (flyCruise >= 0.15) {
+      // District never speed-bobs FOV; kill air FOV punch entirely once flying.
+      if (airFrame.cruise) {
         fovSpeed = 0;
         tremorScale = 0;
       }
@@ -884,7 +885,11 @@ import {
         : (px * (hood ? 0.04 : aerial ? 0.1 : 0.2) + face * (hood ? 10 : aerial ? 4 : 14));
       lookY = hood
         ? carY + eyeHeight * 0.42
-        : (aerial ? carY + 1.2 : carY + THREE.MathUtils.lerp(1.2, 0.35, flyBlend));
+        : (aerial
+          ? carY + 1.2
+          : carY + (flyCruise >= 0.15
+            ? computeAirChaseFrame({ THREE, flyCruise, flyBlend }).lookYExtra
+            : THREE.MathUtils.lerp(1.2, 0.35, flyBlend)));
       lookZ = free
         ? (pz - cz * lookAhead)
         : (hood ? -lookAhead : aerial ? PLAYER_Z - lookAhead : -16);
@@ -916,6 +921,11 @@ import {
     camLook.x += (lookX - camLook.x) * follow;
     camLook.y += (lookY - camLook.y) * follow;
     camLook.z += (lookZ - camLook.z) * follow;
+    // Hover lift at ~0 km/h: snap Y so climb lag doesn't parallax lane marks into "scrolling".
+    if (shouldSnapAirCameraY({ flyCruise, absSpeed }) && !isPlanet()) {
+      camPos.y = targetY;
+      camLook.y = lookY;
+    }
     // Suspension-like shake: critically damped spring, not per-frame random noise.
     // Road "bumps" are absorbed — only brief impact impulses move the lens, then settle.
     camShakeMag = applyCameraShake({
@@ -967,8 +977,14 @@ import {
         const fogFar = wraps()
           ? Math.max(SIZE * 1.35, 900 + carY * 2.4)
           : Math.min(baseFog + carY * 2.8, horizon * 0.82);
-        scene.fog.near = Math.min((realActive ? 55 : 70) + carY * 0.35, fogFar * 0.35);
-        scene.fog.far = fogFar;
+        const fogNear = Math.min((realActive ? 55 : 70) + carY * 0.35, fogFar * 0.35);
+        // Hover climb: don't retarget fog every frame — continuous fog shifts shimmer the deck.
+        if (flyCruise < 0.15
+          || Math.abs(fogFar - scene.fog.far) > 24
+          || Math.abs(fogNear - scene.fog.near) > 8) {
+          scene.fog.near = fogNear;
+          scene.fog.far = fogFar;
+        }
       }
     }
     // District has no nitro FOV punch. Air/open calm: tiny nitro bloom only.
@@ -2204,10 +2220,13 @@ import {
 
     const speedRatio = Math.min(1, Math.abs(speed) / 60);
     const flyingCam = currentCar.fly && altitude > 1.5;
-    // Include air calm — old !flyingCam zeroed openCalm so heading catch-up ramped to 7.5
-    // via speedBlend 35–70 and amplified yaw into chase sway above ~200 km/h.
+    // Match computeFreeCameraBlend: air calm from altitude cruise, not speed alone
+    // (hover lift at 0 km/h still needs quiet heading catch-up).
     const presentOpenCalm = !circuitActive
-      ? THREE.MathUtils.smoothstep(Math.abs(speed), 14, 32)
+      ? Math.max(
+        THREE.MathUtils.smoothstep(Math.abs(speed), 14, 32),
+        flyingCam ? THREE.MathUtils.smoothstep(altitude, 1.5, 8) : 0
+      )
       : 0;
     camHeading = advanceCamHeading({
       THREE, camHeading, heading, speed, delta,
