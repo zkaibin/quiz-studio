@@ -17,7 +17,8 @@ export function computeFreeCameraBlend({
     ? THREE.MathUtils.smoothstep(camSpeedSmooth, 35, 70) * (1 - flyCruise * 0.88)
     : 0;
   const openStreet = free && freeActive && !circuitActive && flyCruise < 0.15;
-  const openCalm = openStreet ? THREE.MathUtils.smoothstep(camSpeedSmooth, 32, 58) : 0;
+  // Calm earlier so ~150 km/h (≈42 m/s) is already fully smoothed — not mid-blend.
+  const openCalm = openStreet ? THREE.MathUtils.smoothstep(camSpeedSmooth, 22, 42) : 0;
   const ultraHyper = openStreet && camSpeedSmooth > 74;
   return { flyCruise, hyperBlend, openStreet, openCalm, ultraHyper };
 }
@@ -118,12 +119,13 @@ export function dampHighSpeedImpactShake({
     nextMag *= 0.25;
     camShake.multiplyScalar(0.5);
     camShakeVel.multiplyScalar(0.5);
-  } else if (!circuitActive && abs > 40) {
+  } else if (!circuitActive && abs > 28) {
+    // Kill impact micro-shake from ~100 km/h so 150 km/h open-city stays calm.
     nextImpact = 0;
     const ultra = abs > 74;
-    nextMag *= ultra ? 0.05 : 0.3;
-    camShake.multiplyScalar(ultra ? 0.15 : 0.4);
-    camShakeVel.multiplyScalar(ultra ? 0.15 : 0.4);
+    nextMag *= ultra ? 0.05 : 0.22;
+    camShake.multiplyScalar(ultra ? 0.15 : 0.3);
+    camShakeVel.multiplyScalar(ultra ? 0.15 : 0.3);
   } else if (nextImpact > 0.1 && hb < 0.85) {
     pulseImpact(nextImpact * (1 - hb));
     nextImpact *= 0.35;
