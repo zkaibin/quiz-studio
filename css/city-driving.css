@@ -210,6 +210,25 @@ html:-webkit-full-screen body {
 .hud-stats strong { color: #19333b; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hud-stats small { color: #809094; font-size: 10px; font-weight: 600; }
 .hud-stats .road-name { font-size: 9px; letter-spacing: .2px; }
+.hud-brand.is-rules-hot #drive-state { color: #a63a2a; }
+.violation-toast {
+  position: absolute;
+  top: max(64px, calc(env(safe-area-inset-top, 0px) + 54px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(28, 12, 10, 0.82);
+  color: #f6e4d8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s linear;
+}
+.violation-toast.show { opacity: 1; }
 /* Mute / camera / pause must never be pushed off the right edge */
 .hud-actions {
   display: flex;

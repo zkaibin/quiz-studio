@@ -40,7 +40,7 @@ import {
   PITCH, GRID, SIZE, DRIVE_LIMIT, setCity, currentCity, cellInfo, infoAt, isDrivable, isFreeDrivable,
   kerbOffset, spawnFor, DISTRICT_COLORS, wrapCoord, wraps, groundHeight, usesOrganicLayout, avenueX, streetZ
 } from './city-map.js';
-import { softKerbClamp } from './city-terrain.js';
+import { softKerbClamp, nearestRoad } from './city-terrain.js';
 import {
   planetRadius, moveOnSphere, placeObjectOnSphere, cameraOnSphere, poseOnSphere
 } from './city-planet.js';
@@ -49,6 +49,15 @@ import {
   dailyChallengeFor, formatClock, createGhostRecorder, sampleGhostAt,
   createProgressStore, cityName
 } from './city-progression.js';
+import { createTyreState, resetTyreState, stepTyreVehicle, lateralWorldDelta } from './city-tyres.js';
+import { sampleSurface, sampleGroundPose } from './city-surfaces.js';
+import { createGamepad } from './city-gamepad.js';
+import { buildGridRoadGraph, buildPolylineRoadGraph, nearestGraphNode } from './city-road-graph.js';
+import { createCityFlow } from './city-flow.js';
+import {
+  createSignalController, createRuleTracker, resetRuleTracker,
+  stepTrafficRules, rulesSummary
+} from './city-signals.js';
 
 (() => {
   const mount = document.getElementById('city-scene');
@@ -71,6 +80,15 @@ import {
   const world = createWorld({ scene, renderer });
   let rand = lcg(1);
   const trafficSystem = createTraffic({ scene, rand: () => rand() });
+  const cityFlow = createCityFlow({ scene, rand: () => rand() });
+  const gamepad = createGamepad();
+  const tyreState = createTyreState();
+  const ruleTracker = createRuleTracker();
+  let roadGraph = null;
+  let signalController = null;
+  let surfaceMu = 1;
+  let tyreSlip = 0;
+  let lastPad = { connected: false, steer: 0, gas: false, brake: false, reverse: false, nitro: false };
   const finishGate = world.createFinishGate();
   const freeCity = createFreeCity({ scene, kit: world.kit });
   const realCity = createRealCity({ scene });
@@ -86,6 +104,9 @@ import {
   const fx = createCityFx({ scene });
   const overlay = createSpeedOverlay(document.querySelector('.city-game'));
   let realActive = false;
+  const hudBrand = document.querySelector('.hud-brand');
+  const violationToast = document.getElementById('violation-toast');
+  let violationToastT = 0;
   const CAM_MODES = ['chase', 'hood', 'aerial'];
   const CAM_LABELS = { chase: 'Chase', hood: 'Driver', aerial: 'Aerial' };
   let camMode = 'chase';
@@ -981,7 +1002,9 @@ import {
       steer,
       nitro: nitroFx,
       flying: altitude > 1.5,
-      idle: hasStarted && !running
+      idle: hasStarted && !running,
+      tyreSlip,
+      surfaceMu
     });
     fx.update(delta, {
       active: running && phase === 'drive',
@@ -992,7 +1015,8 @@ import {
       speed,
       steer,
       braking,
-      airborne: altitude > 1.2
+      airborne: altitude > 1.2,
+      tyreSlip
     });
   }
   let running = false;
@@ -1411,16 +1435,78 @@ import {
 
   function steerAxis() {
     const buttons = (isPressed('right') ? 1 : 0) - (isPressed('left') ? 1 : 0);
-    return buttons || (tilt.enabled ? tilt.value : 0);
+    if (buttons) return buttons;
+    if (lastPad.connected && Math.abs(lastPad.steer) > 0.02) return lastPad.steer;
+    return tilt.enabled ? tilt.value : 0;
   }
 
   function isPressed(action) {
     if (action === 'left') return controls.left || keys.has('arrowleft') || keys.has('a');
     if (action === 'right') return controls.right || keys.has('arrowright') || keys.has('d');
-    if (action === 'gas') return controls.gas || keys.has('arrowup') || keys.has('w');
-    if (action === 'nitro') return controls.nitro || keys.has('shift') || keys.has('e');
-    if (action === 'reverse') return controls.reverse || keys.has('arrowdown') || keys.has('s');
-    return controls.brake || keys.has(' ');
+    if (action === 'gas') return controls.gas || keys.has('arrowup') || keys.has('w') || !!lastPad.gas;
+    if (action === 'nitro') return controls.nitro || keys.has('shift') || keys.has('e') || !!lastPad.nitro;
+    if (action === 'reverse') return controls.reverse || keys.has('arrowdown') || keys.has('s') || !!lastPad.reverse;
+    return controls.brake || keys.has(' ') || !!lastPad.brake;
+  }
+
+  function bootLivingCity() {
+    cityFlow.clear();
+    roadGraph = null;
+    signalController = null;
+    if (isPlanet()) {
+      cityFlow.setActive(false);
+      return;
+    }
+    const city = currentCity();
+    if (realActive && realCity.ready) {
+      roadGraph = buildPolylineRoadGraph(realCity.getRoads(), { snap: 12 });
+      roadGraph.drive = city.drive || 'left';
+      cityFlow.setGraph(roadGraph, { drive: roadGraph.drive, wrap: 0 });
+    } else if (mode === 'open' || (freeActive && !realActive && !circuitActive)) {
+      roadGraph = buildGridRoadGraph(city);
+      cityFlow.setGraph(roadGraph, {
+        drive: city.drive || 'left',
+        wrap: city.wrap ? SIZE : 0
+      });
+    } else {
+      cityFlow.setActive(false);
+      return;
+    }
+    signalController = createSignalController(roadGraph);
+    cityFlow.setActive(true);
+    const px = isPlanet() ? mapX : player.position.x;
+    const pz = isPlanet() ? mapZ : player.position.z;
+    cityFlow.ensurePopulation(px, pz);
+  }
+
+  function stopLivingCity() {
+    cityFlow.clear();
+    cityFlow.setActive(false);
+    roadGraph = null;
+    signalController = null;
+  }
+
+  function showViolation(label) {
+    if (!violationToast || !label) return;
+    violationToast.hidden = false;
+    violationToast.textContent = label.toUpperCase();
+    violationToast.classList.add('show');
+    violationToastT = 1.8;
+  }
+
+  function presentRulesHud() {
+    const show = running && freeActive && !circuitActive && !isPlanet() && (mode === 'open' || mode === 'real');
+    if (!show) {
+      hudBrand?.classList.remove('is-rules-hot');
+      return;
+    }
+    const summary = rulesSummary(ruleTracker);
+    const hot = ruleTracker.flash > 0 || !!summary;
+    hudBrand?.classList.toggle('is-rules-hot', hot);
+    // Keep rules in the brand line — the stats row is already overcrowded on phones.
+    if (phase === 'drive') {
+      stateOutput.textContent = summary ? `ON THE ROAD · ${summary.toUpperCase()}` : 'ON THE ROAD · CLEAN';
+    }
   }
 
   function setRunning(value) {
@@ -1789,6 +1875,7 @@ import {
     }
     minimap.hidden = false;
     mapTimer = 0;
+    bootLivingCity();
   }
 
   function leaveFree() {
@@ -1796,6 +1883,7 @@ import {
     leaveCircuit();
     freeActive = false;
     realActive = false;
+    stopLivingCity();
     smashStat.hidden = true;
     player.position.y = 0;
     altitude = 0;
@@ -1972,6 +2060,50 @@ import {
     const pz = isPlanet() ? mapZ : player.position.z;
     distance += Math.abs(forward) * delta;
     impactShake = Math.max(0, impactShake - delta * 1.2);
+    if (signalController) signalController.setTime(clock);
+    if (cityFlow.ready && phase === 'drive' && altitude < 1.5) {
+      cityFlow.update(delta, { x: px, z: pz, signals: signalController });
+      collisionCooldown = Math.max(0, collisionCooldown - delta);
+      if (collisionCooldown === 0) {
+        const hit = cityFlow.findCollision(px, pz, heading);
+        if (hit) {
+          collisionCooldown = 1.1;
+          crashes++;
+          speed *= 0.55;
+          heading += Math.sign(px - hit.x || 1) * -0.04;
+          cityFlow.resolveCollision(hit, px);
+          pulseImpact(0.4, { force: true });
+          try { lastPad.rumble?.(0.55, 90); } catch (error) { /* no pad */ }
+        }
+      }
+    }
+    if (!isPlanet() && phase === 'drive' && altitude < 1.2) {
+      let roadHeading = null;
+      let onRoad = true;
+      if (realActive && realCity.ready) {
+        onRoad = !!realCity.onRoad(px, pz, 0.8);
+        const clamped = realCity.clampToRoad(px, pz);
+        if (clamped.hit && clamped.heading != null) roadHeading = clamped.heading;
+      } else {
+        onRoad = isDrivable(px, pz);
+        const road = nearestRoad(px, pz, currentCity());
+        roadHeading = road?.heading ?? null;
+      }
+      const node = roadGraph ? nearestGraphNode(roadGraph, px, pz, 30) : null;
+      const event = stepTrafficRules({
+        rules: ruleTracker,
+        signals: signalController,
+        x: px,
+        z: pz,
+        heading,
+        speed,
+        delta,
+        nearestNode: node,
+        onRoad,
+        roadHeading
+      });
+      if (event) showViolation(event.label);
+    }
     if (!realActive) {
       // Stream once per sim step so smash/mission see current props; animate stays on present.
       freeCity.update(px, pz, Date.now() / 1000, 1, altitude);
@@ -2066,6 +2198,14 @@ import {
     if (!(freeActive && !circuitActive)) displaySpeed = Math.abs(speed);
     speedOutput.textContent = String(Math.round(Math.abs(displaySpeed) * 3.6));
     distanceOutput.textContent = (distance / 1000).toFixed(1);
+    presentRulesHud();
+    if (violationToastT > 0) {
+      violationToastT -= delta;
+      if (violationToastT <= 0 && violationToast) {
+        violationToast.classList.remove('show');
+        violationToast.hidden = true;
+      }
+    }
     mapTimer -= delta;
     if (mapTimer <= 0) {
       mapTimer = 0.1;
@@ -2123,6 +2263,13 @@ import {
     speed = 0;
     displaySpeed = 0;
     roadYSmooth = 0;
+    resetTyreState(tyreState);
+    tyreSlip = 0;
+    hudBrand?.classList.remove('is-rules-hot');
+    if (violationToast) {
+      violationToast.classList.remove('show');
+      violationToast.hidden = true;
+    }
     speedOutput.textContent = '0';
     distanceOutput.textContent = '0.0';
     leaveFree();
@@ -2275,6 +2422,7 @@ import {
     if (missionState.complete && !missionState.failed) {
       earned += missionState.mission.reward | 0;
     }
+    earned = Math.max(0, earned - (ruleTracker.scorePenalty | 0));
     if (snap.maxCombo >= 10) pushMilestone(progress.unlock('combo_10'));
     if (snap.totalHits >= 50) pushMilestone(progress.unlock('smash_50_session'));
     progress.recordSmashBest(currentCity().id, snap.score);
@@ -2284,6 +2432,7 @@ import {
     hud.classList.remove('active');
     pauseButton.disabled = true;
     stateOutput.textContent = 'SESSION OVER';
+    const ruleText = rulesSummary(ruleTracker);
     clearSession();
     const parts = [
       `${cityName(currentCity().id)} open city`,
@@ -2292,6 +2441,7 @@ import {
     if (missionState.mission.kind !== 'none') {
       parts.push(missionState.complete ? `${missionState.mission.name} complete` : (missionState.failed ? `${missionState.mission.name} failed` : `${missionState.mission.name} · ${reason}`));
     }
+    if (ruleText) parts.push(`rules ${ruleText}`);
     if (dailyBonus) parts.push('Daily Drive cleared');
     await showResults({
       title: missionState.complete ? 'Mission complete' : 'Drive ended',
@@ -2378,6 +2528,10 @@ import {
     speed = 0;
     displaySpeed = 0;
     roadYSmooth = 0;
+    resetTyreState(tyreState);
+    resetRuleTracker(ruleTracker);
+    tyreSlip = 0;
+    surfaceMu = 1;
     simClock.reset();
     driveTelemetry.clear();
     camSpeedSmooth = 0;
@@ -2575,6 +2729,7 @@ import {
     requestAnimationFrame(animate);
     const frameDelta = THREE.MathUtils.clamp((now - lastTime) / 1000, 0, 0.05);
     lastTime = now;
+    lastPad = gamepad.sample();
     if (!globeOverlay.classList.contains('hidden')) return;
     if (running) {
       // Clear per-frame project caches before the sim burst.
@@ -2712,7 +2867,47 @@ import {
     const steerSnap = Math.abs(input) > 0.05 ? 9 : 6;
     steer = THREE.MathUtils.lerp(steer, steerTarget, Math.min(1, delta * steerSnap));
     if (!free && ((heading >= headingLimit && steer > 0) || (heading <= -headingLimit && steer < 0))) steer *= 0.5;
-    const turnRate = (speed / wheelbase) * Math.tan(steer);
+
+    // Surface grip under the car (asphalt / kerb / grass / wet).
+    {
+      const sx = free ? (isPlanet() ? mapX : player.position.x) : player.position.x;
+      const sz = free ? (isPlanet() ? mapZ : player.position.z) : player.position.z;
+      let circuitDist = 0;
+      if (circuitActive) {
+        const hit = raceTrack.project(sx, sz);
+        circuitDist = hit.dist || 0;
+      }
+      const surface = sampleSurface({
+        x: sx,
+        z: sz,
+        realCity: realActive ? realCity : null,
+        night: !!route.night,
+        raining: !!route.rain,
+        onCircuit: circuitActive,
+        circuitDist,
+        circuitHalf: raceTrack.halfWidth || 17
+      });
+      surfaceMu = surface.mu;
+    }
+
+    const handbrake = driving && keys.has(' ') && Math.abs(speed) > 4;
+    const tyre = stepTyreVehicle({
+      speed,
+      heading,
+      steer,
+      wheelbase,
+      handling: stats.handling,
+      mu: surfaceMu,
+      braking,
+      throttle: !!gas,
+      handbrake,
+      airborne: altitude > 1.5 && !circuitActive,
+      delta,
+      state: tyreState
+    });
+    speed = tyre.speed;
+    tyreSlip = tyre.slip;
+    const turnRate = tyre.turnRate;
     let forward;
     if (free) {
       // Open city: the heading is unbounded and the car moves in world x/z; leaving the road surface scrapes and slides.
@@ -2899,6 +3094,25 @@ import {
         }
         mapX = player.position.x;
         mapZ = player.position.z;
+      }
+      // Pacejka lateral drift — body-frame side slip projected into world XZ.
+      if (!airborne && Math.abs(tyreState.latVel) > 0.15) {
+        if (isPlanet() && !realActive) {
+          const side = moveOnSphere(mapX, mapZ, heading + Math.PI / 2, tyreState.latVel * delta);
+          if (canDrive(side.x, side.z)) { mapX = side.x; mapZ = side.z; }
+        } else {
+          const lat = lateralWorldDelta(heading, tyreState.latVel, delta);
+          const nx = player.position.x + lat.dx;
+          const nz = player.position.z + lat.dz;
+          if (canDrive(nx, nz)) {
+            player.position.x = nx;
+            player.position.z = nz;
+            mapX = nx;
+            mapZ = nz;
+          } else {
+            tyreState.latVel *= 0.4;
+          }
+        }
       }
       // Circuit curb / grass: bounce the nose back onto asphalt; allow slow runoff on lawn.
       if (circuitActive && !airborne) {
@@ -3103,7 +3317,26 @@ import {
     const accelCap = hyperFree ? 4 : 25;
     accelSmooth = THREE.MathUtils.lerp(accelSmooth, THREE.MathUtils.clamp(accel, -accelCap, 12), Math.min(1, delta * (hyperFree ? 10 : 5)));
     if (hyperFree) accelSmooth *= 0.85;
-    rollSmooth = THREE.MathUtils.lerp(rollSmooth, THREE.MathUtils.clamp(turnRate * speed * 0.0016, -0.05, 0.05), Math.min(1, delta * 6));
+    const slipRoll = THREE.MathUtils.clamp(tyreState.latVel * 0.012, -0.06, 0.06);
+    rollSmooth = THREE.MathUtils.lerp(
+      rollSmooth,
+      THREE.MathUtils.clamp(turnRate * speed * 0.0016 + slipRoll, -0.07, 0.07),
+      Math.min(1, delta * 6)
+    );
+    let groundPitch = 0;
+    if (freeActive && !isPlanet() && !realActive && altitude < 1) {
+      const pose = sampleGroundPose(player.position.x, player.position.z);
+      groundPitch = THREE.MathUtils.clamp(
+        pose.slopeX * Math.sin(heading) + pose.slopeZ * (-Math.cos(heading)),
+        -0.06,
+        0.06
+      );
+      if (!circuitActive) {
+        const targetY = (pose.y || 0);
+        roadYSmooth = THREE.MathUtils.lerp(roadYSmooth, targetY, Math.min(1, delta * 6));
+        player.position.y = roadYSmooth + altitude;
+      }
+    }
     if (freeActive && isPlanet()) {
       // No chassis pitch/roll on the globe — leaning around the origin lifts two wheels off the road.
       if (carModel) { carModel.rotation.z = 0; carModel.rotation.x = 0; }
@@ -3117,7 +3350,7 @@ import {
         accelSmooth = 0;
       } else {
         player.rotation.z = -rollSmooth;
-        player.rotation.x = THREE.MathUtils.clamp(accelSmooth * 0.0016, -0.04, 0.02);
+        player.rotation.x = THREE.MathUtils.clamp(accelSmooth * 0.0016 + groundPitch, -0.06, 0.05);
       }
     }
     if (carModel.userData.tail) carModel.userData.tail.emissiveIntensity = (driving ? (isPressed('brake') || (isPressed('reverse') && speed > 0.4)) : true) ? 3.2 : (route.night ? 1.3 : 0.8);
@@ -3262,6 +3495,7 @@ import {
     const raceBonus = racing ? (RACE_BONUS[place - 1] || 0) : 0;
     const basePts = racing ? Math.round(length / 100) : tripReward(route);
     let earned = Math.max(Math.round(basePts / 2), basePts - crashes * 2) + (crashes === 0 ? CLEAN_BONUS : 0) + raceBonus;
+    earned = Math.max(0, earned - (ruleTracker.scorePenalty | 0));
     const dailyBonus = evaluateDaily({
       racing,
       district: !racing,
@@ -3270,9 +3504,11 @@ import {
     });
     earned += dailyBonus;
     const crashText = crashes === 0 ? 'no collisions, clean drive bonus!' : `${crashes} collision${crashes === 1 ? '' : 's'}`;
+    const ruleText = rulesSummary(ruleTracker);
     let summary = racing
       ? `${circuit.name} · ${(length / 1000).toFixed(1)} km lap · ${formatTime(raceTime)} · ${crashText}${pbNote}`
       : `${route.from} → ${route.to} · ${(length / 1000).toFixed(1)} km · ${crashText}`;
+    if (ruleText) summary += ` · rules ${ruleText}`;
     if (dailyBonus) summary += ' · Daily Drive cleared';
     if (raceBonus) summary += ` · place bonus +${raceBonus}`;
     let ranked = null;

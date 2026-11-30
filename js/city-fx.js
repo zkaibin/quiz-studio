@@ -112,12 +112,14 @@ export function createCityFx({ scene }) {
       speed = 0,
       steer = 0,
       braking = false,
-      airborne = false
+      airborne = false,
+      tyreSlip = 0
     } = state;
 
     if (active && !airborne) {
       const absSpeed = Math.abs(speed);
-      const slip = Math.min(1, Math.abs(steer) * (absSpeed / 16) + (braking && absSpeed > 10 ? 0.7 : 0));
+      const steerSlip = Math.min(1, Math.abs(steer) * (absSpeed / 16) + (braking && absSpeed > 10 ? 0.7 : 0));
+      const slip = Math.min(1, Math.max(steerSlip, Number(tyreSlip) || 0));
       if (slip > 0.18 && absSpeed > 6) {
         emitSmoke(x, y, z, heading, slip);
         skidTimer -= delta;
