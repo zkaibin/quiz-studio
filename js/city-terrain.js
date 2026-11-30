@@ -153,11 +153,19 @@ export function nearestRoad(x, z, city) {
 export function nearestRoadAlongHeading(x, z, heading, city, alignLimit = 0.65) {
   const ns = bestAvenueAt(x, z, city);
   const ew = bestStreetAt(x, z, city);
-  const nsOk = Number.isFinite(ns.dist) && roadAlignError(heading, ns.heading) <= alignLimit;
-  const ewOk = Number.isFinite(ew.dist) && roadAlignError(heading, ew.heading) <= alignLimit;
+  const nsAlign = roadAlignError(heading, ns.heading);
+  const ewAlign = roadAlignError(heading, ew.heading);
+  const nsOk = Number.isFinite(ns.dist) && nsAlign <= alignLimit;
+  const ewOk = Number.isFinite(ew.dist) && ewAlign <= alignLimit;
   if (nsOk && !ewOk) return ns;
   if (ewOk && !nsOk) return ew;
-  if (nsOk && ewOk) return ns.dist <= ew.dist ? ns : ew;
+  if (nsOk && ewOk) {
+    // Prefer the ribbon that matches travel — not the metric-nearest cross-street.
+    // A 0.08 rad margin stops lane-offset crosses from winning on dist alone.
+    if (nsAlign < ewAlign - 0.08) return ns;
+    if (ewAlign < nsAlign - 0.08) return ew;
+    return ns.dist <= ew.dist ? ns : ew;
+  }
   return ns.dist <= ew.dist ? ns : ew;
 }
 
