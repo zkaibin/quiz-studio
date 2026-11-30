@@ -21,7 +21,8 @@ import {
   dampHighSpeedImpactShake,
   computeFovLerp,
   computeAirChaseFrame,
-  shouldSnapAirCameraY
+  shouldSnapAirCameraY,
+  isAirDistrictParity
 } from './city-driving-camera.js';
 import {
   normalizeResultsPayload,
@@ -755,6 +756,8 @@ import {
     const hyperBlend = blend.hyperBlend;
     const openCalm = blend.openCalm;
     const ultraHyper = blend.ultraHyper;
+    // Fast open air: district-parity lock (face aim, stick XZ, snap Y, short lookAhead).
+    const airHyperLock = isAirDistrictParity({ flyCruise, absSpeed });
     let back;
     let height;
     let lookAhead;
@@ -800,11 +803,12 @@ import {
       const speedBack = THREE.MathUtils.lerp(0, 1.1, hyperBlend) * (1 - openCalm * 0.85);
       const speedDrop = THREE.MathUtils.lerp(0, 0.25, hyperBlend) * (1 - openCalm * 0.85);
       const airFrame = computeAirChaseFrame({
-        THREE, flyCruise, flyBlend, chaseBack, chaseHeight
+        THREE, flyCruise, flyBlend, chaseBack, chaseHeight, absSpeed
       });
       if (airFrame.cruise && !isPlanet()) {
         // Freeze framing while airborne — climb at 0 km/h must not morph back/lookAhead
         // (that made lane marks stream in screen space like high-speed scrolling).
+        // Fast air: lookAhead already shrunk to district-parity (4) inside computeAirChaseFrame.
         back = THREE.MathUtils.lerp(airFrame.back, skyBack, planetSky * 0.25);
         height = carY + THREE.MathUtils.lerp(airFrame.heightExtra, 60 + carY * 0.1, planetSky);
         lookAhead = THREE.MathUtils.lerp(airFrame.lookAhead, 4, planetSky);
@@ -818,7 +822,7 @@ import {
       }
       lookDown = isPlanet() ? THREE.MathUtils.lerp(0, Math.min(24 + carY * 0.03, planetRadius() * 0.12), planetSky) : 0;
       followRate = computeOpenChaseFollowRate({
-        THREE, planetSky, openCalm, hyperBlend, flyCruise
+        THREE, planetSky, openCalm, hyperBlend, flyCruise, airHyperLock
       });
       fovBase = THREE.MathUtils.lerp(baseFov, 68, planetSky);
       fovSpeed = THREE.MathUtils.lerp(16, 3, Math.max(openCalm, hyperBlend));
@@ -902,7 +906,7 @@ import {
       }
     }
     // Catch up fast on big altitude jumps so flying never leaves the lens near the ground.
-    // High-speed free: raise followRate via hyperBlend — never hard-snap follow to 1 (that was the ~200 km/h pop).
+    // Ground ultra: mild follow cap. Fast open air: stick to the car (district fixed-rail equivalent).
     // Mode switches still snap so C never shows a mid-lerp rear view.
     const followState = computeCameraFollow({
       camSnapT,
@@ -911,7 +915,8 @@ import {
       liftGap: Math.hypot(targetX - camPos.x, targetY - camPos.y, targetZ - camPos.z),
       openCalm,
       hyperBlend,
-      ultraHyper
+      ultraHyper,
+      airHyperLock
     });
     camSnapT = followState.camSnapT;
     const follow = followState.follow;
@@ -921,7 +926,7 @@ import {
     camLook.x += (lookX - camLook.x) * follow;
     camLook.y += (lookY - camLook.y) * follow;
     camLook.z += (lookZ - camLook.z) * follow;
-    // Hover lift at ~0 km/h: snap Y so climb lag doesn't parallax lane marks into "scrolling".
+    // Hover + fast air: snap Y so stepFlight climb bob doesn't parallax the deck.
     if (shouldSnapAirCameraY({ flyCruise, absSpeed }) && !isPlanet()) {
       camPos.y = targetY;
       camLook.y = lookY;
@@ -2222,16 +2227,22 @@ import {
     const flyingCam = currentCar.fly && altitude > 1.5;
     // Match computeFreeCameraBlend: air calm from altitude cruise, not speed alone
     // (hover lift at 0 km/h still needs quiet heading catch-up).
+    const presentFlyCruise = flyingCam ? THREE.MathUtils.smoothstep(altitude, 1.5, 8) : 0;
     const presentOpenCalm = !circuitActive
       ? Math.max(
         THREE.MathUtils.smoothstep(Math.abs(speed), 14, 32),
-        flyingCam ? THREE.MathUtils.smoothstep(altitude, 1.5, 8) : 0
+        presentFlyCruise
       )
       : 0;
+    // Fast air: hard-lock camHeading to face like district (lagged aim was chase sway at 80+ m/s).
+    const airLock = !circuitActive && isAirDistrictParity({
+      flyCruise: presentFlyCruise, absSpeed: Math.abs(speed)
+    });
     camHeading = advanceCamHeading({
       THREE, camHeading, heading, speed, delta,
       circuitActive, flying: flyingCam, steerInput, steer,
-      openCalm: presentOpenCalm
+      openCalm: presentOpenCalm,
+      airLock
     }).camHeading;
     {
       const damped = dampHighSpeedImpactShake({
