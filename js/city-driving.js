@@ -3033,9 +3033,17 @@ import {
               if (clamped.hit) { sx = clamped.x; sz = clamped.z; }
             } else if (usesOrganicLayout(currentCity())) {
               const clamped = softKerbClamp(nx, nz, currentCity());
-              // Hyper: ease lightly while scraping the kerb lip. Full snap when blocked so the
-              // car cannot linger inside building pads / ghost through fronts.
-              if (hyper) {
+              // Pull toward the carriageway, but cap per-substep travel so a deep pad hit
+              // slides out instead of teleporting ~15 m onto the centreline in one frame.
+              const jx = clamped.x - nx;
+              const jz = clamped.z - nz;
+              const jump = Math.hypot(jx, jz);
+              const maxPull = hyper ? 2.2 : 3.5;
+              if (jump > maxPull) {
+                const t = maxPull / jump;
+                sx = nx + jx * t;
+                sz = nz + jz * t;
+              } else if (hyper) {
                 sx = THREE.MathUtils.lerp(nx, clamped.x, 0.72);
                 sz = THREE.MathUtils.lerp(nz, clamped.z, 0.72);
               } else {
