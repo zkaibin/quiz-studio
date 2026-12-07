@@ -41,7 +41,8 @@ const els = {
   touchControls: $('touch-controls'),
   minimapWrap: $('realm-minimap-wrap'),
   minimapCanvas: $('realm-minimap'),
-  minimapDestLabel: $('minimap-dest-label')
+  minimapDestLabel: $('minimap-dest-label'),
+  zoomControls: $('zoom-controls')
 };
 
 let progress = loadProgress();
@@ -107,6 +108,7 @@ function showOverlay(which) {
   els.hud.hidden = !exploring;
   els.touchControls.hidden = !exploring;
   if (els.minimapWrap) els.minimapWrap.hidden = !exploring;
+  if (els.zoomControls) els.zoomControls.hidden = !exploring;
   const hudActions = $('hud-actions');
   if (hudActions) hudActions.hidden = !exploring;
   if (els.battleHud) els.battleHud.hidden = mode !== 'battle';
@@ -217,6 +219,11 @@ async function startExplore() {
     explorer.bindInteract(els.touchInteract);
     explorer.bindJump?.($('touch-jump'));
     explorer.bindDescend?.($('touch-descend'));
+    explorer.bindZoomControls?.({
+      zoomInBtn: $('zoom-in'),
+      zoomOutBtn: $('zoom-out'),
+      labelEl: $('zoom-label')
+    });
     explorer.setYaw(0);
 
     minimap = createMinimap(els.minimapCanvas, {
@@ -392,6 +399,9 @@ function exploreFrame(now) {
       ? 'Flying — hold Jump/Space to climb · ↓/Ctrl descend · tap Jump to land'
       : 'Landed — walking');
   }
+  if (input.zoomChanged) {
+    toast(`Camera · ${input.zoomLabel || explorer.getZoom?.()?.label || 'view'}`);
+  }
   const flyTag = $('fly-tag');
   if (flyTag) flyTag.hidden = !explorer.isFlying?.();
 
@@ -467,6 +477,7 @@ async function beginBattle(bossId) {
   els.hud.hidden = true;
   els.touchControls.hidden = true;
   if (els.minimapWrap) els.minimapWrap.hidden = true;
+  if (els.zoomControls) els.zoomControls.hidden = true;
   if (els.prompt) els.prompt.hidden = true;
   const hudActions = $('hud-actions');
   if (hudActions) hudActions.hidden = true;

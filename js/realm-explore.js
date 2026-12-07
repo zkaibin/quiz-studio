@@ -11,14 +11,18 @@ const FLY_ACCEL = 22;
 const TURN_SMOOTH = 12;
 const JUMP_V = 11.5;
 const GRAVITY = 24;
-const CAM_DIST = 11;
-const CAM_HEIGHT = 4.4;
-const FLY_CAM_DIST = 42;
-const FLY_CAM_HEIGHT = 28;
-const FLY_ENTRY_ALT = 16;
+// Default close third-person — avatar fills the frame; zoom steps adjust further.
+const ZOOM_PRESETS = [
+  { dist: 4.6, height: 1.85, fov: 52, lookY: 1.05, label: 'close' },
+  { dist: 6.8, height: 2.6, fov: 55, lookY: 1.2, label: 'mid' },
+  { dist: 9.8, height: 3.8, fov: 58, lookY: 1.35, label: 'far' }
+];
+const FLY_CAM_DIST = 36;
+const FLY_CAM_HEIGHT = 24;
+const FLY_ENTRY_ALT = 14;
 const HOLD_FLY_MS = 280;
-const BASE_FOV = 55;
 const FLY_FOV = 68;
+const DOUBLE_TAP_MS = 340;
 
 export function createExplorer({ camera, playerRoot, world, character = null }) {
   let activeCharacter = character;
@@ -26,7 +30,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   const input = {
     x: 0, z: 0, sprint: false, jump: false, jumpPressed: false,
     interact: false, interactPressed: false, fly: false, flyToggled: false,
-    jumpHeld: false
+    jumpHeld: false, zoomChanged: false, zoomLabel: 'close'
   };
   let yaw = 0;
   let interactLatch = false;
@@ -48,7 +52,32 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   let airVy = 0;
   let airborne = false;
   let orbitDrag = null;
-  let baseFov = camera?.fov || BASE_FOV;
+  let zoomIndex = 0; // close by default
+  let zoomLabelEl = null;
+  let lastTapAt = 0;
+  let tapCount = 0;
+  let pinchStartDist = 0;
+  let stridePhase = 0;
+  const activePointers = new Map();
+
+  function currentZoom() {
+    return ZOOM_PRESETS[zoomIndex] || ZOOM_PRESETS[0];
+  }
+
+  function setZoomIndex(i, { toastChange = true } = {}) {
+    zoomIndex = Math.max(0, Math.min(ZOOM_PRESETS.length - 1, i));
+    const z = currentZoom();
+    if (zoomLabelEl) zoomLabelEl.textContent = z.label;
+    input.zoomChanged = toastChange;
+    input.zoomLabel = z.label;
+    return z;
+  }
+
+  function zoomIn() { return setZoomIndex(zoomIndex - 1); }
+  function zoomOut() { return setZoomIndex(zoomIndex + 1); }
+  function cycleZoom() {
+    return setZoomIndex((zoomIndex + 1) % ZOOM_PRESETS.length);
+  }
 
   function onKey(e, down) {
     keys[e.code] = down;
@@ -76,10 +105,24 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       jumpTapQueued = true;
     }
 
+    if (down && (e.code === 'Equal' || e.key === '=' || e.code === 'NumpadAdd' || e.code === 'BracketRight')) {
+      zoomIn();
+      e.preventDefault();
+    }
+    if (down && (e.code === 'Minus' || e.key === '-' || e.code === 'NumpadSubtract' || e.code === 'BracketLeft')) {
+      zoomOut();
+      e.preventDefault();
+    }
+    if (down && e.code === 'KeyV') {
+      cycleZoom();
+      e.preventDefault();
+    }
+
     if ([
-      'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF',
+      'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyV',
       'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-      'Space', 'KeyQ', 'KeyE', 'KeyC', 'KeyR', 'ControlLeft', 'ControlRight'
+      'Space', 'KeyQ', 'KeyE', 'KeyC', 'KeyR', 'ControlLeft', 'ControlRight',
+      'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'NumpadAdd', 'NumpadSubtract'
     ].includes(e.code)) {
       e.preventDefault();
     }
@@ -90,13 +133,37 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 
+  function isUiTarget(t) {
+    return !!(t && t.closest && t.closest(
+      'button, a, input, .touch-controls, .explore-hud, .realm-minimap, .hud-actions, .overlay, .zoom-controls'
+    ));
+  }
+
   function onPointerDown(e) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
     if (e.pointerType === 'mouse' && e.button === 2) {
       orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
       e.preventDefault();
     }
   }
   function onPointerMove(e) {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (activePointers.size === 2 && pinchStartDist > 0) {
+      const pts = [...activePointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const delta = dist - pinchStartDist;
+      if (Math.abs(delta) > 48) {
+        if (delta > 0) zoomIn();
+        else zoomOut();
+        pinchStartDist = dist;
+      }
+    }
     if (!orbitDrag || e.pointerId !== orbitDrag.id) return;
     const dx = e.clientX - orbitDrag.x;
     orbitDrag.x = e.clientX;
@@ -104,13 +171,39 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     yaw -= dx * 0.005;
   }
   function onPointerUp(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchStartDist = 0;
     if (orbitDrag && e.pointerId === orbitDrag.id) orbitDrag = null;
+
+    // Double-tap zoom in, triple-tap zoom out (ignore UI chrome)
+    if (isUiTarget(e.target)) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (orbitDrag) return;
+    const now = performance.now();
+    if (now - lastTapAt <= DOUBLE_TAP_MS) tapCount += 1;
+    else tapCount = 1;
+    lastTapAt = now;
+    if (tapCount === 2) {
+      zoomIn();
+      tapCount = 0;
+    } else if (tapCount >= 3) {
+      zoomOut();
+      tapCount = 0;
+    }
   }
   function onContext(e) { e.preventDefault(); }
   window.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
   window.addEventListener('contextmenu', onContext);
+
+  function bindZoomControls({ zoomInBtn, zoomOutBtn, labelEl } = {}) {
+    zoomLabelEl = labelEl || null;
+    zoomInBtn?.addEventListener('click', (e) => { e.preventDefault(); zoomIn(); });
+    zoomOutBtn?.addEventListener('click', (e) => { e.preventDefault(); zoomOut(); });
+    setZoomIndex(zoomIndex, { toastChange: false });
+  }
 
   const stickState = { active: false, dx: 0, dy: 0 };
   function bindStick(el) {
@@ -304,6 +397,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
 
   function update(dt) {
     input.flyToggled = false;
+    input.zoomChanged = false;
     readInput(dt);
     if (keys.KeyQ) yaw += 1.8 * dt;
     if (keys.KeyR) yaw -= 1.8 * dt;
@@ -411,60 +505,64 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
 
     const horiz = Math.hypot(vel.x, vel.z);
     const ref = flying ? FLY_BOOST : RUN_SPEED;
-    // Normalize walk so walkSpeed ~0.55 at WALK_SPEED for clearer gait
     playerRoot.userData.moveSpeed = flying
       ? Math.min(1, horiz / ref)
       : (input.sprint
-        ? Math.min(1, horiz / RUN_SPEED)
-        : Math.min(0.75, horiz / WALK_SPEED * 0.55));
+        ? Math.min(1, Math.max(0.2, horiz / RUN_SPEED))
+        : Math.min(1, Math.max(0.2, horiz / WALK_SPEED)));
+
+    // Distance-based stride so legs keep cycling whenever we move
+    if (!flying && !airborne && horiz > 0.35) {
+      const gait = input.sprint ? 1.55 : 1.15;
+      stridePhase += horiz * dt * gait;
+    }
+    playerRoot.userData.stridePhase = stridePhase;
 
     if (activeCharacter?.animate) {
       activeCharacter.animate(dt, {
-        moving: !!playerRoot.userData.moving,
+        moving: !!playerRoot.userData.moving || horiz > 0.4,
         sprint: !!playerRoot.userData.sprint,
         moveSpeed: playerRoot.userData.moveSpeed,
+        horizSpeed: horiz,
+        stridePhase,
         airborne: airborne || flying,
         flying,
         guarding: false
       });
     }
 
-    // Camera — pull back + higher in fly for landscape overview
-    const camDist = flying ? FLY_CAM_DIST : CAM_DIST;
-    const camH = flying ? FLY_CAM_HEIGHT : CAM_HEIGHT;
+    // Camera — close third-person by default; zoom presets + fly overview
+    const zoom = currentZoom();
+    const camDist = flying ? FLY_CAM_DIST * (0.85 + zoomIndex * 0.12) : zoom.dist;
+    const camH = flying ? FLY_CAM_HEIGHT * (0.85 + zoomIndex * 0.1) : zoom.height;
     const target = new THREE.Vector3(
       playerRoot.position.x + Math.sin(yaw) * camDist,
       playerRoot.position.y + camH,
       playerRoot.position.z + Math.cos(yaw) * camDist
     );
-    camera.position.lerp(target, 1 - Math.exp(-(flying ? 4.5 : 7) * dt));
+    camera.position.lerp(target, 1 - Math.exp(-(flying ? 4.5 : 10) * dt));
 
     if (flying) {
-      // Look past the avatar toward the ground ahead for a clear overview
       const look = new THREE.Vector3(
-        playerRoot.position.x - Math.sin(yaw) * 18,
-        Math.max(groundY + 1, playerRoot.position.y - 14),
-        playerRoot.position.z - Math.cos(yaw) * 18
+        playerRoot.position.x - Math.sin(yaw) * 16,
+        Math.max(groundY + 1, playerRoot.position.y - 12),
+        playerRoot.position.z - Math.cos(yaw) * 16
       );
       camera.lookAt(look);
-      const wantFov = FLY_FOV;
-      camera.fov += (wantFov - camera.fov) * Math.min(1, 4 * dt);
+      camera.fov += (FLY_FOV - camera.fov) * Math.min(1, 4 * dt);
       camera.updateProjectionMatrix();
-      if (world?.root && sceneFog(world)) {
-        // Soften fog while airborne so distant buildings/land read clearly
-        const fog = sceneFog(world);
-        if (fog && fog.isFogExp2) fog.density = 0.00045;
-      }
+      const fog = sceneFog(world);
+      if (fog && fog.isFogExp2) fog.density = 0.0004;
     } else {
       camera.lookAt(
         playerRoot.position.x,
-        playerRoot.position.y + 1.15,
+        playerRoot.position.y + zoom.lookY,
         playerRoot.position.z
       );
-      camera.fov += (baseFov - camera.fov) * Math.min(1, 5 * dt);
+      camera.fov += (zoom.fov - camera.fov) * Math.min(1, 6 * dt);
       camera.updateProjectionMatrix();
       const fog = sceneFog(world);
-      if (fog && fog.isFogExp2) fog.density = 0.00135;
+      if (fog && fog.isFogExp2) fog.density = 0.0011;
     }
 
     if (flying !== wasFlying) {
@@ -526,8 +624,10 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
 
   return {
     update, setYaw, getYaw, setCharacter, bindStick, bindInteract, bindJump, bindFly, bindDescend,
+    bindZoomControls, zoomIn, zoomOut, cycleZoom, getZoom: currentZoom,
     nearestMarker, nearestRelic, dispose, isFlying, setFlying,
     get position() { return playerRoot.position; },
-    get velocity() { return vel; }
+    get velocity() { return vel; },
+    get zoomIndex() { return zoomIndex; }
   };
 }

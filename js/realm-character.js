@@ -87,8 +87,8 @@ export function buildRealmCharacter(def = {}) {
   const v = def.visual || {};
   const skin = hex(v.skin, 0xe8b896);
   const outfit = hex(v.outfit, 0x0284c7);
-  const pants = hex(v.pants, 0x0f172a);
-  const boots = hex(v.boots, 0x0369a1);
+  const pants = hex(v.pants, 0x334155);
+  const boots = hex(v.boots, 0x1e293b);
   const hair = hex(v.hair, 0x1e293b);
   const accent = hex(v.accent, 0x38bdf8);
   const auraColor = hex(v.aura, 0x7dd3fc);
@@ -182,33 +182,34 @@ export function buildRealmCharacter(def = {}) {
 
   function makeLeg(side) {
     const leg = new THREE.Group();
-    leg.position.set(side * 0.12 * buildScale, 0, 0);
+    leg.position.set(side * 0.14 * buildScale, 0, 0);
     hips.add(leg);
     const thigh = new THREE.Group();
     leg.add(thigh);
+    // Slightly thicker capsules so stride reads clearly from third-person
     const thighMesh = limb(
-      new THREE.CapsuleGeometry(0.09 * buildScale, 0.32 * buildScale, 3, 8),
-      mat(pants),
+      new THREE.CapsuleGeometry(0.11 * buildScale, 0.36 * buildScale, 4, 10),
+      mat(pants, { roughness: 0.88 }),
       'thigh'
     );
-    thighMesh.position.y = -0.22 * buildScale;
+    thighMesh.position.y = -0.24 * buildScale;
     thigh.add(thighMesh);
     const shin = new THREE.Group();
-    shin.position.y = -0.42 * buildScale;
+    shin.position.y = -0.46 * buildScale;
     thigh.add(shin);
     const shinMesh = limb(
-      new THREE.CapsuleGeometry(0.075 * buildScale, 0.3 * buildScale, 3, 8),
-      mat(pants),
+      new THREE.CapsuleGeometry(0.09 * buildScale, 0.34 * buildScale, 4, 10),
+      mat(pants, { roughness: 0.9 }),
       'shin'
     );
-    shinMesh.position.y = -0.18 * buildScale;
+    shinMesh.position.y = -0.2 * buildScale;
     shin.add(shinMesh);
     const foot = limb(
-      new THREE.BoxGeometry(0.14 * buildScale, 0.08 * buildScale, 0.24 * buildScale),
-      mat(boots),
+      new THREE.BoxGeometry(0.16 * buildScale, 0.09 * buildScale, 0.28 * buildScale),
+      mat(boots, { roughness: 0.75, metalness: 0.08 }),
       'foot'
     );
-    foot.position.set(0, -0.38 * buildScale, 0.04);
+    foot.position.set(0, -0.4 * buildScale, 0.05 * buildScale);
     shin.add(foot);
     return { leg, thigh, shin, foot };
   }
@@ -246,6 +247,7 @@ export function buildRealmCharacter(def = {}) {
   let anim = 'idle';
   let animT = 0;
   let attackT = 0;
+  let localStride = 0;
 
   function setFacing(dir) {
     facing = dir >= 0 ? 1 : -1;
@@ -318,40 +320,46 @@ export function buildRealmCharacter(def = {}) {
     }
 
     if (pose === 'walk' || pose === 'run') {
-      // Real gait: opposite legs, knee flex on recovery, heel strike, arm counter-swing
+      // Distance-based gait (preferred) with time fallback — large hip swing so legs read clearly
       const isRun = pose === 'run';
-      const cadence = isRun ? 12.5 : 7.6;
-      const phase = animT * cadence;
-      const amp = isRun ? 0.95 : 0.62;
+      if (typeof state.stridePhase === 'number') {
+        localStride = state.stridePhase;
+      } else {
+        const horiz = state.horizSpeed || speed * (isRun ? 16 : 7.5);
+        localStride += Math.max(0.4, horiz) * dt * (isRun ? 1.6 : 1.2);
+      }
+      const phase = localStride * (isRun ? 2.4 : 2.0);
+      const amp = isRun ? 1.15 : 0.85;
       const leftSwing = Math.sin(phase) * amp;
-      const rightSwing = Math.sin(phase + Math.PI) * amp;
-      // Thigh pitch (forward = negative X in our bind)
-      leftLeg.thigh.rotation.x = leftSwing;
-      rightLeg.thigh.rotation.x = rightSwing;
-      // Knee bends when leg swings back (recovery), straighter on forward stride
-      leftLeg.shin.rotation.x = Math.max(0.05, -leftSwing) * (isRun ? 1.15 : 0.95);
-      rightLeg.shin.rotation.x = Math.max(0.05, -rightSwing) * (isRun ? 1.15 : 0.95);
-      // Foot plant / toe lift
-      leftLeg.foot.rotation.x = Math.sin(phase + 0.4) * (isRun ? 0.35 : 0.22);
-      rightLeg.foot.rotation.x = Math.sin(phase + Math.PI + 0.4) * (isRun ? 0.35 : 0.22);
-      // Slight hip yaw + lateral roll
-      leftLeg.leg.rotation.y = Math.sin(phase) * 0.06;
-      rightLeg.leg.rotation.y = Math.sin(phase + Math.PI) * 0.06;
-      // Arms counter-swing
-      leftArm.upper.rotation.x = -leftSwing * (isRun ? 1.05 : 0.9);
-      rightArm.upper.rotation.x = -rightSwing * (isRun ? 1.05 : 0.9);
-      leftArm.forearm.rotation.x = Math.max(0, leftSwing) * 0.35;
-      rightArm.forearm.rotation.x = Math.max(0, rightSwing) * 0.35;
-      hips.rotation.y = Math.sin(phase) * (isRun ? 0.14 : 0.1);
-      hips.rotation.z = Math.sin(phase) * 0.04;
-      torso.rotation.y = -hips.rotation.y * 0.65;
-      torso.rotation.z = Math.sin(phase) * (isRun ? 0.07 : 0.045);
-      torso.rotation.x = isRun ? 0.18 : 0.06;
-      head.rotation.y = -torso.rotation.y * 0.5;
-      // Bob
-      const bob = Math.abs(Math.sin(phase)) * (isRun ? 0.09 : 0.045);
+      const rightSwing = -leftSwing;
+
+      // Primary swing at the hip group (most visible)
+      leftLeg.leg.rotation.x = leftSwing * 0.55;
+      rightLeg.leg.rotation.x = rightSwing * 0.55;
+      leftLeg.thigh.rotation.x = leftSwing * 0.7;
+      rightLeg.thigh.rotation.x = rightSwing * 0.7;
+      // Knee flex on rear swing
+      leftLeg.shin.rotation.x = 0.15 + Math.max(0, -leftSwing) * (isRun ? 1.25 : 1.05);
+      rightLeg.shin.rotation.x = 0.15 + Math.max(0, -rightSwing) * (isRun ? 1.25 : 1.05);
+      leftLeg.foot.rotation.x = Math.sin(phase + 0.55) * (isRun ? 0.45 : 0.3);
+      rightLeg.foot.rotation.x = Math.sin(phase + Math.PI + 0.55) * (isRun ? 0.45 : 0.3);
+      leftLeg.leg.rotation.y = Math.sin(phase) * 0.08;
+      rightLeg.leg.rotation.y = Math.sin(phase + Math.PI) * 0.08;
+
+      leftArm.upper.rotation.x = -leftSwing * (isRun ? 1.15 : 0.95);
+      rightArm.upper.rotation.x = -rightSwing * (isRun ? 1.15 : 0.95);
+      leftArm.forearm.rotation.x = 0.2 + Math.max(0, leftSwing) * 0.45;
+      rightArm.forearm.rotation.x = 0.2 + Math.max(0, rightSwing) * 0.45;
+
+      hips.rotation.y = Math.sin(phase) * (isRun ? 0.18 : 0.12);
+      hips.rotation.z = Math.sin(phase) * 0.06;
+      torso.rotation.y = -hips.rotation.y * 0.7;
+      torso.rotation.z = Math.sin(phase) * (isRun ? 0.09 : 0.055);
+      torso.rotation.x = isRun ? 0.22 : 0.08;
+      head.rotation.y = -torso.rotation.y * 0.55;
+      const bob = Math.abs(Math.sin(phase)) * (isRun ? 0.11 : 0.06);
       hips.position.y = 0.95 * buildScale + bob;
-      aura.material.opacity = isRun ? 0.14 : 0.06;
+      aura.material.opacity = isRun ? 0.16 : 0.07;
     }
 
     if (pose === 'fly') {

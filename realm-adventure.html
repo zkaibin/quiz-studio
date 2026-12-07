@@ -37,6 +37,12 @@
       <p class="minimap-dest" id="minimap-dest-label">—</p>
     </aside>
 
+    <div class="zoom-controls" id="zoom-controls" hidden aria-label="Camera zoom">
+      <button type="button" id="zoom-in" title="Zoom in (double-tap)">＋</button>
+      <span id="zoom-label">close</span>
+      <button type="button" id="zoom-out" title="Zoom out">－</button>
+    </div>
+
     <section class="explore-hud" id="explore-hud" hidden>
       <div class="row">
         <div>Level <strong id="hud-level">1</strong></div>
@@ -112,8 +118,8 @@
             <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
           </div>
           <p class="intro controls-note">
-            Mini Terra (~1/100 Earth): WASD · Shift run · Space jump · hold Space to fly (tap Space to land) · Ctrl/C descend · Q/R orbit · E interact.
-            Touch: hold JUMP to fly, tap JUMP to land, ↓ to descend.
+            Mini Terra (~1/100 Earth): WASD · Shift run · Space jump · hold Space to fly · double-tap / ＋－ zoom · V cycle view · Q/R orbit · E interact.
+            Touch: hold JUMP to fly, double-tap zoom in, pinch zoom, ↓ descend.
             Fights: J/K punch/kick · I dash · O special · U/Shift guard.
           </p>
         </div>
