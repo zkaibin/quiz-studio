@@ -51,6 +51,15 @@ Default world (`js/realm-planet.js`) is a continental playable surface sized lik
 Earth circumference / 100 (see `PLANET_META`). Biomes include city, forest, desert,
 mountain, lake, river, beach, and sea. Locomotion supports walk, run, and flight.
 
+## google/three-live Domain Kits
+
+Mini Terra city/dock/industrial props reuse Apache-2.0 parametric parts from
+[`google/three-live`](https://github.com/google/three-live) Domain Kits:
+
+- Vendored: `js/vendor/three-live/kit-architecture.js`, `kit-industrial.js` (+ NOTICE/LICENSE)
+- Assembler: `js/realm-three-live.js` → walls/roofs/doors/windows/columns, tanks/racks/barriers
+- Fallback: simple box buildings if kits fail to install
+
 ## Google Photorealistic 3D Tiles (optional)
 
 `js/realm-google-tiles.js` can attach a NASA-AMMOS `3d-tiles-renderer` preview when

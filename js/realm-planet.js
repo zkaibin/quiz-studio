@@ -2,6 +2,13 @@
 // Flat tangent map: 1 world unit ≈ 0.5 km → ~400 km span ≈ Earth circumference / 100.
 import * as THREE from './vendor/three/three.module.min.js';
 import { grassTexture, waterTexture, asphaltTexture, paverTexture } from './city-gfx.js';
+import {
+  getThreeLiveKits,
+  buildKitBuilding,
+  buildPlazaKit,
+  buildIndustrialYard,
+  buildDockKit
+} from './realm-three-live.js';
 
 export const PLANET_META = {
   name: 'Mini Terra',
@@ -155,7 +162,19 @@ function makeTree(rng) {
   return g;
 }
 
-function makeBuilding(w, d, h, maps) {
+function makeBuilding(w, d, h, maps, opts = {}) {
+  const roofStyles = ['gable', 'hip', 'shed', 'mansard', 'flat-parapet', 'gambrel'];
+  const kit = buildKitBuilding({
+    width: w,
+    depth: d,
+    height: h,
+    roofStyle: opts.roofStyle || roofStyles[Math.abs(Math.floor(w + h)) % roofStyles.length],
+    facade: opts.facade || 0xd6d3d1,
+    roofColor: opts.roofColor || 0x7f1d1d,
+    accent: opts.accent || 0x334155
+  });
+  if (kit) return kit;
+
   const mat = new THREE.MeshStandardMaterial({
     map: maps?.map || null,
     color: maps?.map ? 0xffffff : 0xd6d3d1,
@@ -290,12 +309,15 @@ export function createRealmWorld({ scene, worldConfig = null }) {
     }
   }
 
-  // Cities
+  // Cities — google/three-live Architecture assemblies (box fallback)
   const asphalt = asphaltTexture();
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping;
   asphalt.repeat.set(4, 4);
   const paver = paverTexture();
   const cityGroup = new THREE.Group();
+  const kitsReady = !!getThreeLiveKits();
+  const facadePalette = [0xd6d3d1, 0xe7e5e4, 0xcbd5e1, 0xf5f5f4, 0xddd6fe];
+  const roofPalette = [0x7f1d1d, 0x9a3412, 0x1e293b, 0x44403c, 0x334155, 0xb45309];
   const footprints = worldConfig?.buildings?.length ? worldConfig.buildings : [
     [14, 12, 12, 10, 18], [22, -10, 10, 12, 24], [-18, 16, 11, 11, 16],
     [30, 20, 9, 9, 28], [-10, -18, 14, 10, 12], [8, 28, 8, 10, 20],
@@ -303,11 +325,15 @@ export function createRealmWorld({ scene, worldConfig = null }) {
     [-35, 25, 10, 10, 15], [140, -25, 12, 10, 20], [155, -35, 9, 9, 26],
     [-155, 35, 11, 10, 17], [-170, 45, 8, 9, 21]
   ];
-  for (const [bx, bz, w, d, h] of footprints) {
-    const bld = makeBuilding(w, d, h, { map: asphalt });
+  footprints.forEach((fp, i) => {
+    const [bx, bz, w, d, h] = fp;
+    const bld = makeBuilding(w, d, h, { map: asphalt }, {
+      facade: facadePalette[i % facadePalette.length],
+      roofColor: roofPalette[i % roofPalette.length]
+    });
     bld.position.set(bx, sampleHeight(bx, bz), bz);
     cityGroup.add(bld);
-  }
+  });
   const plaza = new THREE.Mesh(
     new THREE.CylinderGeometry(14, 14, 0.35, 40),
     new THREE.MeshStandardMaterial({ map: paver, color: 0xcfd6dc, roughness: 0.85 })
@@ -315,7 +341,33 @@ export function createRealmWorld({ scene, worldConfig = null }) {
   plaza.position.y = sampleHeight(0, 0) + 0.15;
   plaza.receiveShadow = true;
   cityGroup.add(plaza);
+  const plazaKit = buildPlazaKit(13);
+  if (plazaKit) {
+    plazaKit.position.y = sampleHeight(0, 0) + 0.2;
+    cityGroup.add(plazaKit);
+  }
   root.add(cityGroup);
+
+  // Industrial yards + dock from three-live Industrial / Architecture kits
+  const industrialSpots = [
+    [-55, 40, 1.15],
+    [150, -45, 1.0],
+    [-165, 55, 0.95]
+  ];
+  for (const [ix, iz, sc] of industrialSpots) {
+    const yard = buildIndustrialYard({ scale: sc });
+    if (!yard) break;
+    yard.position.set(ix, sampleHeight(ix, iz), iz);
+    root.add(yard);
+  }
+  const dock = buildDockKit();
+  if (dock) {
+    dock.position.set(-40, sampleHeight(-40, 50) + 0.05, 58);
+    root.add(dock);
+  }
+  if (kitsReady) {
+    console.info('[realm] google/three-live Architecture + Industrial kits active');
+  }
 
   // Forests
   const trees = new THREE.Group();

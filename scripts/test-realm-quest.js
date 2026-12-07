@@ -66,6 +66,14 @@ async function main() {
   assert(typeof google.resolveGoogleMapsKey === 'function', 'google tiles helper');
   assert(google.resolveGoogleMapsKey('') === '', 'empty key without param');
 
+  const threeLive = await import('../js/realm-three-live.js');
+  const kits = threeLive.getThreeLiveKits();
+  assert(kits && kits.Architecture?.WallGeometry, 'three-live Architecture kit');
+  assert(kits.Industrial?.StorageTankGeometry, 'three-live Industrial kit');
+  const sampleBld = threeLive.buildKitBuilding({ width: 8, depth: 6, height: 10, roofStyle: 'gable' });
+  assert(sampleBld && sampleBld.children.length >= 5, 'kit building assembly');
+  assert(threeLive.buildIndustrialYard()?.children.length >= 3, 'industrial yard assembly');
+
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
   assert(cfg.features.chunkStreaming === true, 'chunk streaming flagged');
