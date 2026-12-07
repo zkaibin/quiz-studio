@@ -199,6 +199,24 @@ async function main() {
 
   const walker = character.buildRealmCharacter({ visual: { height: 1.7, figure: 'masculine' } });
   assert(walker.figure === 'masculine', 'builder records masculine figure');
+  const neck = walker.root.getObjectByName('neck');
+  assert(neck, 'avatar has an explicit neck mesh');
+  assert(neck.position.y < -0.15, 'neck hangs below the head (visible gap above torso)');
+  assert(walker.bones.head.position.y > 0.72 && walker.bones.head.position.y < 0.9,
+    'head sits above collar with a short neck (not giraffe)');
+  assert(neck.geometry.parameters.height >= 0.13 && neck.geometry.parameters.height <= 0.2,
+    'neck length is short but clearly visible');
+  assert(neck.geometry.parameters.radiusBottom > 0.08, 'neck is thick enough to read');
+  assert(walker.root.getObjectByName('neck_base'), 'soft neck base joins collar');
+  const chest = walker.root.getObjectByName('chest');
+  const chestTop = chest.position.y
+    + (chest.geometry.parameters.length * 0.5 + chest.geometry.parameters.radius) * 0.88;
+  const neckBottom = walker.bones.head.position.y + neck.position.y
+    - neck.geometry.parameters.height * 0.5;
+  assert(neckBottom <= chestTop + 0.02, 'neck overlaps collar (no floating-head gap)');
+  const sampleMat = walker.root.getObjectByName('chest')?.material;
+  assert(sampleMat && sampleMat.type === 'MeshToonMaterial', 'cartoon MeshToonMaterial on body');
+  assert(sampleMat.gradientMap, 'toon material uses stepped gradientMap');
   walker.animate(0.05, {
     moving: true, sprint: false, moveSpeed: 0.7, horizSpeed: 7.5,
     stridePhase: 1.2, airborne: false, flying: false
@@ -216,10 +234,13 @@ async function main() {
   assert(heroine.figure === 'feminine', 'builder records feminine figure');
   assert(heroine.root.getObjectByName('skirt') || heroine.root.getObjectByName('bust'),
     'feminine kit has distinct silhouette meshes');
-  assert(walker.root.getObjectByName('vest') || walker.root.getObjectByName('collar'),
+  assert(walker.root.getObjectByName('vest') || walker.root.getObjectByName('collar_ring'),
     'masculine kit has distinct silhouette meshes');
   assert(heroine.root.getObjectByName('eye_0') && walker.root.getObjectByName('nose'),
     'faces include eyes and nose detail');
+  assert(heroine.root.getObjectByName('neck'), 'feminine avatar also has a neck');
+  assert(walker.root.getObjectByName('skull_outline') || walker.root.getObjectByName('chest_outline'),
+    'cartoon outline hulls present');
 
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
