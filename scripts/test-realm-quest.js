@@ -95,6 +95,19 @@ async function main() {
   );
   assert(destBoss && destBoss.x === 24, 'boss mission dest');
 
+  const walker = character.buildRealmCharacter({ visual: { height: 1.7 } });
+  walker.animate(0.05, {
+    moving: true, sprint: false, moveSpeed: 0.7, horizSpeed: 7.5,
+    stridePhase: 1.2, airborne: false, flying: false
+  });
+  assert(Math.abs(walker.bones.leftLeg.leg.rotation.x) > 0.15
+    || Math.abs(walker.bones.leftLeg.thigh.rotation.x) > 0.2, 'walk gait swings legs');
+  walker.animate(0.05, {
+    moving: true, sprint: true, moveSpeed: 1, horizSpeed: 16,
+    stridePhase: 2.4, airborne: false, flying: false
+  });
+  assert(Math.abs(walker.bones.leftLeg.thigh.rotation.x) > 0.25, 'run gait larger swing');
+
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
   assert(cfg.features.chunkStreaming === true, 'chunk streaming flagged');
