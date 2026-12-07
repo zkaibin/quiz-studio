@@ -111,7 +111,7 @@ async function main() {
   const zoomLock = await import('../js/realm-browser-zoom.js');
   assert(typeof zoomLock.lockBrowserZoom === 'function', 'browser zoom lock export');
 
-  // Heading-up: a point directly ahead of yaw=0 (+Z) must map above center
+  // Fixed north-up: +Z is up on map, +X is right (map does not spin with facing)
   {
     const fakeCanvas = {
       getContext: () => ({
@@ -125,19 +125,28 @@ async function main() {
       addEventListener() {}, removeEventListener() {},
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 })
     };
-    let mapped = null;
     const mm = minimap.createMinimap(fakeCanvas, {
       worldSize: 800,
       viewRadius: 100,
       getPlayer: () => ({ x: 0, z: 0 }),
-      getFacing: () => 0,
-      getDestination: () => ({ x: 0, z: 40, label: 'ahead' })
+      getFacing: () => Math.PI / 2,
+      getDestination: () => ({ x: 0, z: 40, label: 'north' })
     });
-    // Monkey-patch by reading through a draw: use worldFromEvent inverse check instead
-    const ahead = mm.worldFromEvent({ clientX: 50, clientY: 20 }); // tap above center = forward
-    assert(ahead && ahead.z > 5, 'minimap tap above center goes forward (+Z) at facing 0');
+    const north = mm.worldFromEvent({ clientX: 50, clientY: 20 });
+    assert(north && north.z > 5, 'minimap tap above center goes +Z (fixed north-up)');
     const right = mm.worldFromEvent({ clientX: 80, clientY: 50 });
-    assert(right && right.x > 5, 'minimap tap right of center goes +X at facing 0');
+    assert(right && right.x > 5, 'minimap tap right of center goes +X (fixed)');
+    // Facing must not change world mapping
+    const mm2 = minimap.createMinimap(fakeCanvas, {
+      worldSize: 800,
+      viewRadius: 100,
+      getPlayer: () => ({ x: 0, z: 0 }),
+      getFacing: () => 0,
+      getDestination: () => null
+    });
+    const north2 = mm2.worldFromEvent({ clientX: 50, clientY: 20 });
+    assert(Math.abs(north.z - north2.z) < 0.01 && Math.abs(north.x - north2.x) < 0.01,
+      'minimap world mapping independent of avatar facing');
   }
 
   const walker = character.buildRealmCharacter({ visual: { height: 1.7 } });

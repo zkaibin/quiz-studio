@@ -1,4 +1,4 @@
-// Explore minimap — heading-up (avatar forward = up), stable pins, tap-to-go.
+// Explore minimap — fixed orientation (north-up), player-centered, hold-to-steer.
 
 function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
@@ -55,21 +55,8 @@ export function resolveMissionDestination(mission, world) {
 }
 
 /**
- * Avatar model faces +Z at rotation.y = 0 → forward=(sin y, cos y), right=(cos y, -sin y).
- */
-function facingBasis(yaw) {
-  const c = Math.cos(yaw);
-  const s = Math.sin(yaw);
-  return {
-    fx: s,
-    fz: c,
-    rx: c,
-    rz: -s
-  };
-}
-
-/**
- * Canvas minimap — rotates with avatar facing (forward = up).
+ * Canvas minimap — fixed world orientation (+X right, +Z up).
+ * Only the player chevron rotates with avatar facing (no map spin / steer loops).
  */
 export function createMinimap(canvas, {
   worldSize = 800,
@@ -95,28 +82,24 @@ export function createMinimap(canvas, {
     return getYaw?.() ?? 0;
   }
 
-  /** World → map (player-centered, heading-up). */
-  function worldToMap(x, z, w, h, px, pz, yaw) {
-    const dx = x - px;
-    const dz = z - pz;
-    const { fx, fz, rx, rz } = facingBasis(yaw);
-    const localX = dx * rx + dz * rz;
-    const localFwd = dx * fx + dz * fz;
-    const scale = (Math.min(w, h) * 0.42) / Math.max(24, viewRadius);
+  function mapScale(w, h) {
+    return (Math.min(w, h) * 0.42) / Math.max(24, viewRadius);
+  }
+
+  /** World → map (player-centered, fixed axes: +X right, +Z up). */
+  function worldToMap(x, z, w, h, px, pz) {
+    const scale = mapScale(w, h);
     return {
-      x: w * 0.5 + localX * scale,
-      y: h * 0.5 - localFwd * scale
+      x: w * 0.5 + (x - px) * scale,
+      y: h * 0.5 - (z - pz) * scale
     };
   }
 
-  /** Map click → world (inverse of worldToMap). */
-  function mapToWorld(mx, my, w, h, px, pz, yaw) {
-    const scale = (Math.min(w, h) * 0.42) / Math.max(24, viewRadius);
-    const localX = (mx - w * 0.5) / scale;
-    const localFwd = (h * 0.5 - my) / scale;
-    const { fx, fz, rx, rz } = facingBasis(yaw);
-    const dx = rx * localX + fx * localFwd;
-    const dz = rz * localX + fz * localFwd;
+  /** Map click → world (inverse). */
+  function mapToWorld(mx, my, w, h, px, pz) {
+    const scale = mapScale(w, h);
+    const dx = (mx - w * 0.5) / scale;
+    const dz = (h * 0.5 - my) / scale;
     return {
       x: clamp(px + dx, -half + 6, half - 6),
       z: clamp(pz + dz, -half + 6, half - 6)
@@ -131,22 +114,21 @@ export function createMinimap(canvas, {
     const my = e.clientY - rect.top;
     if (mx < 0 || my < 0 || mx > cssW || my > cssH) return null;
     const player = getPlayer?.() || lastPlayer;
-    const yaw = facingYaw();
-    return mapToWorld(mx, my, cssW, cssH, player.x, player.z, yaw);
+    return mapToWorld(mx, my, cssW, cssH, player.x, player.z);
   }
 
-  function drawLandHint(w, h, px, pz, yaw) {
+  function drawLandHint(w, h, px, pz) {
     const blobs = [
       { x: 0, z: 60, rx: 140, rz: 170, c: '#3f7a45' },
       { x: -220, z: 30, rx: 120, rz: 150, c: '#4a7c59' },
       { x: 200, z: -20, rx: 140, rz: 160, c: '#3d6b4f' },
       { x: 80, z: -160, rx: 45, rz: 40, c: '#457a52' }
     ];
-    const scale = (Math.min(w, h) * 0.42) / Math.max(24, viewRadius);
+    const scale = mapScale(w, h);
     for (const b of blobs) {
-      const p = worldToMap(b.x, b.z, w, h, px, pz, yaw);
+      const p = worldToMap(b.x, b.z, w, h, px, pz);
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y, b.rx * scale, b.rz * scale, -yaw, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y, b.rx * scale, b.rz * scale, 0, 0, Math.PI * 2);
       ctx.fillStyle = b.c;
       ctx.globalAlpha = 0.55;
       ctx.fill();
@@ -175,14 +157,14 @@ export function createMinimap(canvas, {
     ctx.fill();
 
     const player = getPlayer?.();
-    const yaw = facingYaw();
+    const face = facingYaw();
     const px = player ? clamp(player.x, -half, half) : 0;
     const pz = player ? clamp(player.z, -half, half) : 0;
     lastPlayer = { x: px, z: pz };
 
-    drawLandHint(cssW, cssH, px, pz, yaw);
+    drawLandHint(cssW, cssH, px, pz);
 
-    // Crosshair
+    // Fixed crosshair
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -192,16 +174,16 @@ export function createMinimap(canvas, {
     ctx.lineTo(cssW - 8, cssH * 0.5);
     ctx.stroke();
 
-    // Forward label
+    // North marker (fixed +Z)
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.font = 'bold 8px Sora, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('FWD', cssW * 0.5, 12);
+    ctx.fillText('N', cssW * 0.5, 12);
 
     const dest = getDestination?.();
     let dMap = null;
     if (dest && Number.isFinite(dest.x) && Number.isFinite(dest.z)) {
-      dMap = worldToMap(dest.x, dest.z, cssW, cssH, px, pz, yaw);
+      dMap = worldToMap(dest.x, dest.z, cssW, cssH, px, pz);
       const pad = 10;
       const cx = cssW * 0.5;
       const cy = cssH * 0.5;
@@ -227,9 +209,10 @@ export function createMinimap(canvas, {
       ctx.setLineDash([]);
     }
 
-    // Player chevron always points up (= avatar forward)
+    // Player chevron rotates with avatar; map stays fixed
     ctx.save();
     ctx.translate(pMap.x, pMap.y);
+    ctx.rotate(face);
     ctx.beginPath();
     ctx.moveTo(0, -8);
     ctx.lineTo(5.5, 7);

@@ -15,8 +15,6 @@ const HOLD_FLY_MS = 260;
 const FLY_ENTRY_ALT = 12;
 const FLY_FOV = 68;
 const BASE_FOV = 54;
-const CAM_FOLLOW_RATE = 9;
-
 // Continuous Apple-style zoom: lower scale = closer camera (pinch-out zooms in)
 const ZOOM_MIN = 0.52;
 const ZOOM_MAX = 2.35;
@@ -63,7 +61,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   const activePointers = new Map();
   let gesturePinned = false;
   let navMarker = null;
-  let freeLookUntil = 0;
   let navSurfaceEl = null;
   let steerStartedPending = false;
   const holdSteer = {
@@ -85,10 +82,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   const ndc = new THREE.Vector2();
   const tmpV = new THREE.Vector3();
   const tmpV2 = new THREE.Vector3();
-  // Avatar model faces +Z at rotation.y = 0
-  const faceForward = (rotY) => new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));
-  const faceRight = (rotY) => new THREE.Vector3(Math.cos(rotY), 0, -Math.sin(rotY));
-
   function zoomLabelFor(scale) {
     if (scale < 0.85) return 'close';
     if (scale < 1.35) return 'mid';
@@ -381,7 +374,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     }
     if (e.pointerType === 'mouse' && e.button === 2) {
       orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
-      freeLookUntil = performance.now() + 2500;
       e.preventDefault();
       return;
     }
@@ -411,7 +403,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     orbitDrag.x = e.clientX;
     orbitDrag.y = e.clientY;
     yaw -= dx * 0.005;
-    freeLookUntil = performance.now() + 2500;
   }
   function onPointerUp(e) {
     if (holdSteer.active && holdSteer.id === e.pointerId) endPointSteer(e.pointerId);
@@ -697,13 +688,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     syncTouchLabels();
   }
 
-  function angleDiff(a, b) {
-    let d = a - b;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    return d;
-  }
-
   function update(dt) {
     input.flyToggled = false;
     input.zoomChanged = false;
@@ -716,34 +700,40 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       stickState.dy = 0;
     }
     readInput();
-    if (keys.KeyQ) {
-      yaw += 1.8 * dt;
-      freeLookUntil = performance.now() + 1800;
-    }
-    if (keys.KeyR) {
-      yaw -= 1.8 * dt;
-      freeLookUntil = performance.now() + 1800;
-    }
+    if (keys.KeyQ) yaw += 1.8 * dt;
+    if (keys.KeyR) yaw -= 1.8 * dt;
 
     const manualMove = stickState.active || Math.abs(input.x) > 0.08 || Math.abs(input.z) > 0.08;
     if (manualMove && holdSteer.active) endPointSteer();
 
-    // Move relative to avatar facing so left/right/front/back match what the avatar sees
-    const faceY = playerRoot.rotation.y;
-    const forward = faceForward(faceY);
-    const right = faceRight(faceY);
+    // Stick/WASD are camera-relative (land/view stay fixed; avatar turns into movement)
+    const camForward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const camRight = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const wish = new THREE.Vector3()
-      .addScaledVector(right, input.x)
-      .addScaledVector(forward, -input.z);
+      .addScaledVector(camRight, input.x)
+      .addScaledVector(camForward, -input.z);
 
-    // Hold-to-steer: refresh aim each frame so motion stays responsive
+    // Hold-to-steer: walk toward a locked world aim (map/camera stay fixed → no rotate loops)
     if (holdSteer.active && !manualMove && !flying) {
-      if (holdSteer.source === 'screen') {
-        updateHoldSteerFromScreen(holdSteer.lastX, holdSteer.lastY);
-      } else if (holdSteer.hasAim) {
-        updatePointSteer(holdSteer.aimX, holdSteer.aimZ);
+      if (holdSteer.hasAim) {
+        // Recompute direction from current position to locked aim; do NOT re-project screen
+        const dx = holdSteer.aimX - playerRoot.position.x;
+        const dz = holdSteer.aimZ - playerRoot.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.85) {
+          // Reached aim while still holding — idle until finger moves or releases
+          wish.set(0, 0, 0);
+          holdSteer.wx = 0;
+          holdSteer.wz = 0;
+        } else {
+          holdSteer.wx = dx / dist;
+          holdSteer.wz = dz / dist;
+          holdSteer.sprint = dist > 22;
+          wish.set(holdSteer.wx, 0, holdSteer.wz);
+        }
+      } else {
+        wish.set(holdSteer.wx, 0, holdSteer.wz);
       }
-      wish.set(holdSteer.wx, 0, holdSteer.wz);
       if (holdSteer.sprint) input.sprint = true;
     }
     if (navMarker?.visible && holdSteer.active && holdSteer.hasAim) {
@@ -874,13 +864,8 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       });
     }
 
-    // Always keep the camera behind the avatar so the world view matches facing
-    // (Q/R or right-drag briefly free-look, then re-lock).
-    if (performance.now() > freeLookUntil && !orbitDrag) {
-      const desiredYaw = playerRoot.rotation.y + Math.PI;
-      const rate = (playerRoot.userData.moving || holdSteer.active) ? CAM_FOLLOW_RATE : CAM_FOLLOW_RATE * 0.85;
-      yaw += angleDiff(desiredYaw, yaw) * Math.min(1, rate * dt);
-    }
+    // Camera/yaw stay fixed while the avatar rotates into movement (prevents steer loops).
+    // Q/R and right-drag still orbit the view manually.
 
     const zoom = currentZoom();
     const camDist = flying ? FLY_CAM_DIST * (0.75 + zoomScale * 0.35) : zoom.dist;
@@ -930,7 +915,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   function setYaw(v) { yaw = v; }
   function getYaw() { return yaw; }
   function getFacing() { return playerRoot.rotation.y; }
-  /** Snap camera directly behind current avatar facing. */
+  /** Optional one-shot: place camera behind avatar (does not keep following). */
   function syncCameraToFacing() {
     yaw = playerRoot.rotation.y + Math.PI;
   }
