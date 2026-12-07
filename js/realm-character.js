@@ -292,8 +292,10 @@ export function buildRealmCharacter(def = {}) {
 
     // Prefer explicit anim for attacks; locomotion otherwise
     let pose = anim;
+    const flying = !!state.flying || anim === 'fly';
     if (!['punch', 'kick', 'special', 'dash', 'hit', 'victory'].includes(anim)) {
-      if (airborne) pose = 'jump';
+      if (flying) pose = 'fly';
+      else if (airborne) pose = 'jump';
       else if (guarding) pose = 'guard';
       else if (speed > 0.85) pose = 'run';
       else if (speed > 0.05) pose = 'walk';
@@ -324,7 +326,20 @@ export function buildRealmCharacter(def = {}) {
       aura.material.opacity = pose === 'run' ? 0.12 : 0.05;
     }
 
-    if (pose === 'jump') {
+    if (pose === 'fly') {
+      leftLeg.thigh.rotation.x = -0.25;
+      rightLeg.thigh.rotation.x = 0.15;
+      leftLeg.shin.rotation.x = 0.45;
+      rightLeg.shin.rotation.x = 0.25;
+      leftArm.upper.rotation.set(-0.2, 0, 1.1);
+      rightArm.upper.rotation.set(-0.2, 0, -1.1);
+      torso.rotation.x = 0.35;
+      hips.rotation.x = 0.15;
+      aura.material.opacity = 0.28 + Math.sin(animT * 8) * 0.08;
+      aura.scale.setScalar(1.15 + Math.sin(animT * 5) * 0.08);
+      shadow.material.opacity = 0.08;
+      shadow.scale.setScalar(0.4);
+    } else if (pose === 'jump') {
       leftLeg.thigh.rotation.x = -0.5;
       rightLeg.thigh.rotation.x = -0.35;
       leftLeg.shin.rotation.x = 0.7;
@@ -337,6 +352,7 @@ export function buildRealmCharacter(def = {}) {
     } else {
       shadow.material.opacity = 0.28;
       shadow.scale.setScalar(1);
+      aura.scale.set(1.1, 1.6, 1.1);
     }
 
     if (pose === 'guard') {

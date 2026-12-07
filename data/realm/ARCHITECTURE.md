@@ -45,6 +45,18 @@ Realm Quest uses **native procedural characters** (`js/realm-character.js`) and
 not required. A future merge can adapt Arena kits through `adaptArenaFighterToRealm`
 in `realm-roster.js` without rewriting the explore/battle loops.
 
+## Mini Terra (~1/100 Earth)
+
+Default world (`js/realm-planet.js`) is a continental playable surface sized like
+Earth circumference / 100 (see `PLANET_META`). Biomes include city, forest, desert,
+mountain, lake, river, beach, and sea. Locomotion supports walk, run, and flight.
+
+## Google Photorealistic 3D Tiles (optional)
+
+`js/realm-google-tiles.js` can attach a NASA-AMMOS `3d-tiles-renderer` preview when
+a Maps Tile API key is provided (`?googleMapsKey=` or `window.REALM_GOOGLE_MAPS_KEY`).
+Without a key, Mini Terra remains the sole world — no paid API required to play.
+
 ## Non-goals (for now)
 
 - Full authoritative physics server
