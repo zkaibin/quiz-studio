@@ -248,23 +248,10 @@ async function startExplore() {
         return resolveMissionDestination(mission, world);
       },
       onTapWorld: (x, z) => {
+        // Toast comes from explorer navSet → exploreFrame (single message)
         explorer?.setNavTarget?.(x, z);
-        toast('Moving to map pin…');
       }
     });
-
-    // Whole minimap chrome is tappable (canvas + padding)
-    els.minimapWrap?.addEventListener('pointerdown', (e) => {
-      if (!explorer || mode !== 'explore') return;
-      if (e.target?.closest?.('button')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const worldPt = minimap?.worldFromEvent?.(e);
-      if (worldPt) {
-        explorer.setNavTarget(worldPt.x, worldPt.z);
-        toast('Moving to map pin…');
-      }
-    }, { passive: false, capture: true });
 
     // Optional Google Photorealistic 3D Tiles preview (API key required)
     tryCreateGoogleTilesLayer({
@@ -431,7 +418,7 @@ function exploreFrame(now) {
     toast(`Camera · ${input.zoomLabel || explorer.getZoom?.()?.label || 'view'}`);
   }
   if (input.navSet) {
-    toast('Moving to tapped point…');
+    toast('Moving to destination…');
   }
   const flyTag = $('fly-tag');
   if (flyTag) flyTag.hidden = !explorer.isFlying?.();
