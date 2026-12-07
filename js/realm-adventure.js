@@ -493,21 +493,85 @@ function paintMissionList() {
   }
 }
 
+function openAvatarOverlay({ fromExplore = false } = {}) {
+  if (fromExplore) {
+    cancelAnimationFrame(raf);
+    mode = 'avatar';
+  }
+  buildAvatarCards();
+  selectPreset(progress.customAvatar?.presetId || progress.avatarId || 'scout');
+  if (progress.customAvatar) {
+    draftAvatar = { ...progress.customAvatar, visual: { ...progress.customAvatar.visual } };
+    $('avatar-name').value = draftAvatar.name;
+    const hair = draftAvatar.visual.hair;
+    const outfit = draftAvatar.visual.outfit;
+    const aura = draftAvatar.visual.aura;
+    $('hair-color').value = '#' + (typeof hair === 'number' ? hair.toString(16) : String(hair).replace('#', '')).padStart(6, '0');
+    $('outfit-color').value = '#' + (typeof outfit === 'number' ? outfit.toString(16) : String(outfit).replace('#', '')).padStart(6, '0');
+    $('aura-color').value = '#' + (typeof aura === 'number' ? aura.toString(16) : String(aura).replace('#', '')).padStart(6, '0');
+  }
+  const saveBtn = $('save-avatar');
+  if (saveBtn) {
+    saveBtn.textContent = fromExplore || mode === 'explore' || scene
+      ? 'Save avatar'
+      : 'Save & enter realm';
+  }
+  const cancelBtn = $('cancel-avatar');
+  if (cancelBtn) {
+    cancelBtn.hidden = false;
+    cancelBtn.textContent = scene ? 'Back to realm' : 'Back';
+  }
+  showOverlay('avatar');
+}
+
+function closeAvatarOverlay() {
+  if (scene && (mode === 'avatar' || mode === 'explore')) {
+    mode = 'explore';
+    showOverlay(null);
+    last = performance.now();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(exploreFrame);
+    return;
+  }
+  mode = 'boot';
+  showOverlay('welcome');
+}
+
 function wireUi() {
   $('enter-avatar')?.addEventListener('click', () => {
-    buildAvatarCards();
-    selectPreset(progress.avatarId || 'scout');
-    showOverlay('avatar');
+    openAvatarOverlay({ fromExplore: false });
   });
 
   $('save-avatar')?.addEventListener('click', async () => {
-    const avatar = readDraftFromForm();
-    progress.avatarId = avatar.presetId;
-    progress.customAvatar = avatar;
-    progress = saveProgress(progress);
-    showOverlay(null);
-    await preloadArenaVrm();
-    await startExplore();
+    const saveBtn = $('save-avatar');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving…';
+    }
+    try {
+      const avatar = readDraftFromForm();
+      progress.avatarId = avatar.presetId;
+      progress.customAvatar = avatar;
+      progress = saveProgress(progress);
+      const returning = !!scene;
+      showOverlay(null);
+      await preloadArenaVrm();
+      await startExplore();
+      toast(returning ? 'Avatar saved' : 'Welcome to the realm');
+    } catch (err) {
+      console.error(err);
+      toast('Could not save avatar — try again');
+      showOverlay('avatar');
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = scene ? 'Save avatar' : 'Save & enter realm';
+      }
+    }
+  });
+
+  $('cancel-avatar')?.addEventListener('click', () => {
+    closeAvatarOverlay();
   });
 
   const openMissions = () => {
@@ -517,8 +581,15 @@ function wireUi() {
   $('open-missions-welcome')?.addEventListener('click', openMissions);
   $('open-missions-hud')?.addEventListener('click', openMissions);
   $('close-missions')?.addEventListener('click', () => {
-    if (mode === 'explore') showOverlay(null);
-    else showOverlay('welcome');
+    if (mode === 'explore' || scene) {
+      mode = 'explore';
+      showOverlay(null);
+      last = performance.now();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(exploreFrame);
+    } else {
+      showOverlay('welcome');
+    }
   });
 
   $('resume-explore')?.addEventListener('click', async () => {
@@ -535,18 +606,7 @@ function wireUi() {
   });
 
   $('open-avatar-ingame')?.addEventListener('click', () => {
-    cancelAnimationFrame(raf);
-    mode = 'avatar';
-    buildAvatarCards();
-    selectPreset(progress.customAvatar?.presetId || progress.avatarId || 'scout');
-    if (progress.customAvatar) {
-      draftAvatar = { ...progress.customAvatar, visual: { ...progress.customAvatar.visual } };
-      $('avatar-name').value = draftAvatar.name;
-      $('hair-color').value = '#' + draftAvatar.visual.hair.toString(16).padStart(6, '0');
-      $('outfit-color').value = '#' + draftAvatar.visual.outfit.toString(16).padStart(6, '0');
-      $('aura-color').value = '#' + draftAvatar.visual.aura.toString(16).padStart(6, '0');
-    }
-    showOverlay('avatar');
+    openAvatarOverlay({ fromExplore: true });
   });
 }
 
