@@ -16,6 +16,7 @@ import {
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination } from './realm-minimap.js';
+import { lockBrowserZoom } from './realm-browser-zoom.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -66,6 +67,7 @@ let remoteRoots = new Map(); // net entity id -> THREE.Group
 let positionSaveAcc = 0;
 let googleTiles = null;
 let minimap = null;
+let unlockBrowserZoom = null;
 
 function toast(msg) {
   if (!els.toast) return;
@@ -230,16 +232,23 @@ async function startExplore() {
       labelEl: $('zoom-label')
     });
     explorer.setYaw(0);
+    if (!unlockBrowserZoom) unlockBrowserZoom = lockBrowserZoom();
 
     minimap = createMinimap(els.minimapCanvas, {
       worldSize: world.size || 800,
+      viewRadius: 130,
       getPlayer: () => playerRoot
         ? { x: playerRoot.position.x, z: playerRoot.position.z }
         : null,
-      getYaw: () => explorer?.getYaw?.() ?? playerRoot?.rotation.y ?? 0,
+      getYaw: () => explorer?.getYaw?.() ?? 0,
+      getFacing: () => explorer?.getFacing?.() ?? playerRoot?.rotation.y ?? 0,
       getDestination: () => {
         const mission = getMission(progress.activeMissionId || nextMissionId(progress));
         return resolveMissionDestination(mission, world);
+      },
+      onTapWorld: (x, z) => {
+        explorer?.setNavTarget?.(x, z);
+        toast('Moving to map pin…');
       }
     });
 
@@ -407,6 +416,9 @@ function exploreFrame(now) {
   if (input.zoomChanged) {
     toast(`Camera · ${input.zoomLabel || explorer.getZoom?.()?.label || 'view'}`);
   }
+  if (input.navSet) {
+    toast('Moving to tapped point…');
+  }
   const flyTag = $('fly-tag');
   if (flyTag) flyTag.hidden = !explorer.isFlying?.();
 
@@ -444,8 +456,9 @@ function exploreFrame(now) {
     const dz = dest.z - playerRoot.position.z;
     const destDist = Math.hypot(dx, dz);
     const bearing = Math.atan2(dx, dz);
-    const camYaw = explorer.getYaw?.() ?? 0;
-    const rel = bearing - camYaw;
+    // Compass relative to avatar facing so "ahead" matches what they see
+    const faceYaw = explorer.getFacing?.() ?? playerRoot.rotation.y ?? 0;
+    const rel = bearing - faceYaw;
     els.waypointHud.hidden = false;
     if (els.waypointArrow) els.waypointArrow.style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
     if (els.waypointName) els.waypointName.textContent = dest.label || 'Goal';
@@ -729,6 +742,7 @@ function wireUi() {
 }
 
 async function boot() {
+  if (!unlockBrowserZoom) unlockBrowserZoom = lockBrowserZoom();
   wireUi();
   try {
     runtime = await createRealmRuntime();

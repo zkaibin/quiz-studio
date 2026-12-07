@@ -1,4 +1,4 @@
-// Explore minimap — player + mission destination on Mini Terra.
+// Explore minimap — heading-up, player-centered, stable mission pin + tap-to-go.
 
 function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
@@ -6,6 +6,7 @@ function clamp(v, a, b) {
 
 /**
  * Resolve the current mission's map pin from world markers / relics / bosses.
+ * Positions are authored marker/relic coords — never nudged by player proximity.
  */
 export function resolveMissionDestination(mission, world) {
   if (!mission || !world) return null;
@@ -33,46 +34,98 @@ export function resolveMissionDestination(mission, world) {
   }
 
   if (mission.kind === 'collect' && Array.isArray(world.relics)) {
-    const next = world.relics.find((r) => !r.userData?.taken);
-    if (next) {
-      return {
-        x: next.position.x,
-        z: next.position.z,
-        label: 'Next relic'
-      };
+    const remaining = world.relics.filter((r) => !r.userData?.taken);
+    if (!remaining.length) {
+      return { x: 70, z: 24, label: 'Forest relics' };
     }
-    // Fallback: forest belt center if all collected
-    return { x: 120, z: 30, label: 'Forest relics' };
+    // Stable cluster center so the pin does not hop between relics while approaching
+    let sx = 0;
+    let sz = 0;
+    for (const r of remaining) {
+      sx += r.position.x;
+      sz += r.position.z;
+    }
+    return {
+      x: sx / remaining.length,
+      z: sz / remaining.length,
+      label: remaining.length === 1 ? 'Last relic' : `${remaining.length} relics`
+    };
   }
 
   return null;
 }
 
 /**
- * Canvas minimap controller.
+ * Canvas minimap — rotates with avatar facing (forward = up).
  */
 export function createMinimap(canvas, {
   worldSize = 800,
+  viewRadius = 140,
   getPlayer,
   getDestination,
-  getYaw
+  getYaw,
+  getFacing,
+  onTapWorld
 } = {}) {
   if (!canvas) {
-    return { update() {}, resize() {}, dispose() {} };
+    return { update() {}, resize() {}, dispose() {}, worldFromEvent() { return null; } };
   }
   const ctx = canvas.getContext('2d');
   const half = worldSize / 2;
   let pulse = 0;
+  let lastPlayer = { x: 0, z: 0 };
+  let lastFacing = 0;
 
-  function worldToMap(x, z, w, h) {
-    const pad = 8;
-    const mx = pad + ((x + half) / worldSize) * (w - pad * 2);
-    const my = pad + ((z + half) / worldSize) * (h - pad * 2);
-    return { x: mx, y: my };
+  function facingYaw() {
+    const f = getFacing?.();
+    if (Number.isFinite(f)) return f;
+    return getYaw?.() ?? 0;
   }
 
-  function drawLandHint(w, h) {
-    // Soft continent blobs (matches Mini Terra masks roughly)
+  /** World → map (player-centered, heading-up). */
+  function worldToMap(x, z, w, h, px, pz, yaw) {
+    const dx = x - px;
+    const dz = z - pz;
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    // Player forward (-sin, -cos), right (cos, -sin)
+    const localX = dx * c + dz * (-s);
+    const localZ = dx * (-s) + dz * (-c); // forward = +localZ
+    const scale = (Math.min(w, h) * 0.42) / Math.max(24, viewRadius);
+    return {
+      x: w * 0.5 + localX * scale,
+      y: h * 0.5 - localZ * scale
+    };
+  }
+
+  /** Map click → world (inverse of worldToMap). */
+  function mapToWorld(mx, my, w, h, px, pz, yaw) {
+    const scale = (Math.min(w, h) * 0.42) / Math.max(24, viewRadius);
+    const localX = (mx - w * 0.5) / scale;
+    const localZ = (h * 0.5 - my) / scale;
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    // Inverse: world = right*localX + forward*localZ
+    const dx = c * localX + (-s) * localZ;
+    const dz = (-s) * localX + (-c) * localZ;
+    return {
+      x: clamp(px + dx, -half + 6, half - 6),
+      z: clamp(pz + dz, -half + 6, half - 6)
+    };
+  }
+
+  function worldFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    const cssW = rect.width || canvas.clientWidth || 132;
+    const cssH = rect.height || canvas.clientHeight || 132;
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const player = getPlayer?.() || lastPlayer;
+    const yaw = facingYaw();
+    return mapToWorld(mx, my, cssW, cssH, player.x, player.z, yaw);
+  }
+
+  function drawLandHint(w, h, px, pz, yaw) {
     const blobs = [
       { x: 0, z: 60, rx: 140, rz: 170, c: '#3f7a45' },
       { x: -220, z: 30, rx: 120, rz: 150, c: '#4a7c59' },
@@ -80,11 +133,12 @@ export function createMinimap(canvas, {
       { x: 80, z: -160, rx: 45, rz: 40, c: '#457a52' }
     ];
     for (const b of blobs) {
-      const p = worldToMap(b.x, b.z, w, h);
-      const sx = (b.rx / worldSize) * (w - 16);
-      const sy = (b.rz / worldSize) * (h - 16);
+      const p = worldToMap(b.x, b.z, w, h, px, pz, yaw);
+      const scale = (Math.min(w, h) * 0.42) / Math.max(24, viewRadius);
+      const sx = b.rx * scale;
+      const sy = b.rz * scale;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y, sx, sy, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y, sx, sy, -yaw, 0, Math.PI * 2);
       ctx.fillStyle = b.c;
       ctx.globalAlpha = 0.55;
       ctx.fill();
@@ -105,92 +159,84 @@ export function createMinimap(canvas, {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Ocean base
     ctx.clearRect(0, 0, cssW, cssH);
     ctx.fillStyle = '#1a5f7a';
     ctx.beginPath();
-    ctx.roundRect?.(0, 0, cssW, cssH, 14);
-    if (!ctx.roundRect) {
-      ctx.rect(0, 0, cssW, cssH);
-    }
+    if (ctx.roundRect) ctx.roundRect(0, 0, cssW, cssH, 14);
+    else ctx.rect(0, 0, cssW, cssH);
     ctx.fill();
 
-    drawLandHint(cssW, cssH);
-
-    // Grid
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    for (let i = 1; i < 4; i++) {
-      const gx = (cssW / 4) * i;
-      const gy = (cssH / 4) * i;
-      ctx.beginPath();
-      ctx.moveTo(gx, 6);
-      ctx.lineTo(gx, cssH - 6);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(6, gy);
-      ctx.lineTo(cssW - 6, gy);
-      ctx.stroke();
-    }
-
     const player = getPlayer?.();
+    const yaw = facingYaw();
+    lastFacing = yaw;
+    const px = player ? clamp(player.x, -half, half) : 0;
+    const pz = player ? clamp(player.z, -half, half) : 0;
+    lastPlayer = { x: px, z: pz };
+
+    drawLandHint(cssW, cssH, px, pz, yaw);
+
+    // Heading-up crosshair
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cssW * 0.5, 8);
+    ctx.lineTo(cssW * 0.5, cssH - 8);
+    ctx.moveTo(8, cssH * 0.5);
+    ctx.lineTo(cssW - 8, cssH * 0.5);
+    ctx.stroke();
+
+    // "N" forward tick
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.font = 'bold 9px Sora, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('▲', cssW * 0.5, 14);
+
     const dest = getDestination?.();
-    let pMap = null;
     let dMap = null;
-    if (player) {
-      pMap = worldToMap(
-        clamp(player.x, -half, half),
-        clamp(player.z, -half, half),
-        cssW,
-        cssH
-      );
-    }
     if (dest && Number.isFinite(dest.x) && Number.isFinite(dest.z)) {
-      dMap = worldToMap(dest.x, dest.z, cssW, cssH);
-      // Nudge goal marker if it sits on top of the player so both stay readable
-      if (pMap) {
-        const dx = dMap.x - pMap.x;
-        const dy = dMap.y - pMap.y;
-        if (Math.hypot(dx, dy) < 10) {
-          dMap = { x: pMap.x + 10, y: pMap.y - 10 };
-        }
+      dMap = worldToMap(dest.x, dest.z, cssW, cssH, px, pz, yaw);
+      // Clamp to edge if off-map — keep true bearing, never invent a fake nearby pin
+      const pad = 10;
+      const cx = cssW * 0.5;
+      const cy = cssH * 0.5;
+      const maxR = Math.min(cssW, cssH) * 0.5 - pad;
+      const ox = dMap.x - cx;
+      const oy = dMap.y - cy;
+      const od = Math.hypot(ox, oy);
+      if (od > maxR) {
+        dMap = { x: cx + (ox / od) * maxR, y: cy + (oy / od) * maxR, edge: true };
       }
     }
 
-    // Route under markers
-    if (pMap && dMap) {
+    const pMap = { x: cssW * 0.5, y: cssH * 0.5 };
+
+    if (dMap) {
       ctx.beginPath();
       ctx.setLineDash([4, 4]);
       ctx.moveTo(pMap.x, pMap.y);
       ctx.lineTo(dMap.x, dMap.y);
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // Player
-    if (pMap) {
-      const yaw = getYaw?.() ?? 0;
-      ctx.save();
-      ctx.translate(pMap.x, pMap.y);
-      // Map Z+ is down on canvas; player forward in world is -Z when yaw=0 → up on map
-      ctx.rotate(yaw);
-      ctx.beginPath();
-      ctx.moveTo(0, -7);
-      ctx.lineTo(5, 6);
-      ctx.lineTo(0, 3);
-      ctx.lineTo(-5, 6);
-      ctx.closePath();
-      ctx.fillStyle = '#38bdf8';
-      ctx.fill();
-      ctx.strokeStyle = '#e0f2fe';
-      ctx.lineWidth = 1.25;
-      ctx.stroke();
-      ctx.restore();
-    }
+    // Player always faces up on heading-up map
+    ctx.save();
+    ctx.translate(pMap.x, pMap.y);
+    ctx.beginPath();
+    ctx.moveTo(0, -7);
+    ctx.lineTo(5, 6);
+    ctx.lineTo(0, 3);
+    ctx.lineTo(-5, 6);
+    ctx.closePath();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fill();
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    ctx.restore();
 
-    // Destination on top (always visible)
     if (dMap) {
       const r = 5 + Math.sin(pulse * 4) * 1.5;
       ctx.beginPath();
@@ -206,7 +252,6 @@ export function createMinimap(canvas, {
       ctx.stroke();
     }
 
-    // Border
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -215,9 +260,24 @@ export function createMinimap(canvas, {
     ctx.stroke();
   }
 
+  function onPointer(e) {
+    if (!onTapWorld) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const world = worldFromEvent(e);
+    if (world) onTapWorld(world.x, world.z, { source: 'minimap' });
+  }
+
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', onPointer, { passive: false });
+
   return {
     update,
     resize() { update(0); },
-    dispose() {}
+    worldFromEvent,
+    dispose() {
+      canvas.removeEventListener('pointerdown', onPointer);
+    }
   };
 }

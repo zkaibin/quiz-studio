@@ -95,6 +95,21 @@ async function main() {
     }
   );
   assert(destBoss && destBoss.x === 24, 'boss mission dest');
+  const destRelics = minimap.resolveMissionDestination(
+    { kind: 'collect', collectNeed: 3 },
+    {
+      markers: {},
+      relics: [
+        { position: { x: 10, z: 20 }, userData: { taken: false } },
+        { position: { x: 30, z: 40 }, userData: { taken: false } },
+        { position: { x: 50, z: 0 }, userData: { taken: true } }
+      ]
+    }
+  );
+  assert(destRelics && destRelics.x === 20 && destRelics.z === 30, 'collect dest is stable cluster center');
+
+  const zoomLock = await import('../js/realm-browser-zoom.js');
+  assert(typeof zoomLock.lockBrowserZoom === 'function', 'browser zoom lock export');
 
   const walker = character.buildRealmCharacter({ visual: { height: 1.7 } });
   walker.animate(0.05, {
