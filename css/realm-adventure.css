@@ -484,6 +484,49 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   .panel-actions { padding: 10px 16px 16px; }
   .avatar-grid { max-height: min(30vh, 220px); grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }
+/* Landscape: keep goal arrow off the centered avatar (mid-screen bottom offset covers it). */
+@media (orientation: landscape) {
+  .waypoint-hud {
+    top: max(10px, env(safe-area-inset-top, 0px));
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    padding: 6px 12px 6px 8px;
+    gap: 8px;
+    max-width: min(420px, calc(100vw - 180px));
+  }
+  .waypoint-compass {
+    width: 36px;
+    height: 36px;
+  }
+  .waypoint-arrow-rot {
+    width: 22px;
+    height: 26px;
+  }
+  .waypoint-arrow-svg {
+    width: 22px;
+    height: 26px;
+  }
+  .waypoint-meta strong {
+    font-size: 11px;
+    max-width: 150px;
+  }
+  .waypoint-meta span {
+    font-size: 9px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Sit just under the top chrome, still clear of the avatar mid-frame */
+  .waypoint-hud {
+    top: max(44px, calc(env(safe-area-inset-top, 0px) + 36px));
+  }
+  .zoom-controls {
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    left: 12px;
+  }
+}
 @media (max-height: 640px) {
   .panel { max-height: 96vh; }
   .panel-scroll { padding-top: 14px; }
