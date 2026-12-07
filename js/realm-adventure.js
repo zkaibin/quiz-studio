@@ -426,7 +426,7 @@ function exploreFrame(now) {
     toast(`Camera · ${input.zoomLabel || explorer.getZoom?.()?.label || 'view'}`);
   }
   if (input.steerStarted) {
-    toast('Hold to steer · release to stop');
+    toast('Hold to walk · release to stop');
   }
   const flyTag = $('fly-tag');
   if (flyTag) flyTag.hidden = !explorer.isFlying?.();
