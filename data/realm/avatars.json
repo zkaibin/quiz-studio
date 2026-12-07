@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "presets": [
+    {
+      "id": "scout",
+      "name": "Sky Scout",
+      "blurb": "Light build, blue trail aura.",
+      "visual": {
+        "kit": "gi",
+        "hairStyle": "gohan",
+        "hair": "#1e293b",
+        "skin": "#e8b896",
+        "outfit": "#0284c7",
+        "undershirt": "#f8fafc",
+        "pants": "#0f172a",
+        "boots": "#0369a1",
+        "accent": "#38bdf8",
+        "aura": "#7dd3fc",
+        "eyeColor": "#0f172a",
+        "height": 1.7,
+        "build": "athletic"
+      },
+      "specials": ["burningattack", "destructodisc"]
+    },
+    {
+      "id": "ember",
+      "name": "Ember Blade",
+      "blurb": "Warm tones and sharp spikes.",
+      "visual": {
+        "kit": "gi",
+        "hairStyle": "goku",
+        "hair": "#0f0d0c",
+        "skin": "#e8b070",
+        "outfit": "#ea580c",
+        "undershirt": "#1e3a8a",
+        "pants": "#c2410c",
+        "boots": "#1e3a8a",
+        "accent": "#fbbf24",
+        "aura": "#fb923c",
+        "eyeColor": "#0f172a",
+        "height": 1.72,
+        "build": "athletic"
+      },
+      "specials": ["kamehameha", "spiritbomb"]
+    },
+    {
+      "id": "lotus",
+      "name": "Lotus Spark",
+      "blurb": "Mythic reds with golden trim.",
+      "visual": {
+        "kit": "nezha",
+        "hairStyle": "nezha",
+        "hair": "#fbbf24",
+        "skin": "#f0c7a0",
+        "outfit": "#dc2626",
+        "accent": "#fbbf24",
+        "pants": "#7f1d1d",
+        "boots": "#fbbf24",
+        "gold": "#fbbf24",
+        "aura": "#ff7043",
+        "eyeColor": "#7f1d1d",
+        "height": 1.55,
+        "build": "compact"
+      },
+      "specials": ["firewheel", "universering"]
+    },
+    {
+      "id": "tide",
+      "name": "Tide Walker",
+      "blurb": "Cool seafoam kit for lake routes.",
+      "visual": {
+        "kit": "capsule",
+        "hairStyle": "trunks",
+        "hair": "#5eead4",
+        "skin": "#ecc9a8",
+        "outfit": "#0d9488",
+        "pants": "#134e4a",
+        "boots": "#f0fdfa",
+        "accent": "#99f6e4",
+        "aura": "#2dd4bf",
+        "eyeColor": "#115e59",
+        "height": 1.74,
+        "build": "athletic"
+      },
+      "specials": ["galickgun", "bigbang"]
+    },
+    {
+      "id": "grove",
+      "name": "Grove Warden",
+      "blurb": "Tall forest silhouette.",
+      "visual": {
+        "kit": "namekian",
+        "hairStyle": "piccolo",
+        "hair": "#3f6212",
+        "skin": "#4d7c0f",
+        "outfit": "#166534",
+        "accent": "#f8fafc",
+        "pants": "#14532d",
+        "boots": "#f8fafc",
+        "aura": "#a3e635",
+        "eyeColor": "#14532d",
+        "height": 1.9,
+        "build": "tall"
+      },
+      "specials": ["specialbeamcannon", "hellzonegrenade"]
+    }
+  ]
+}

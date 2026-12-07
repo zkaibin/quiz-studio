@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "bosses": [
+    {
+      "id": "city_echo",
+      "missionId": "battle_city",
+      "title": "City Echo",
+      "fighterId": "android18",
+      "biome": "city",
+      "position": { "x": 18, "z": 8 },
+      "blurb": "A precise street champion waits near the plaza towers.",
+      "xpReward": 80,
+      "difficulty": "normal",
+      "hpMul": 1
+    },
+    {
+      "id": "forest_echo",
+      "missionId": "battle_forest",
+      "title": "Forest Echo",
+      "fighterId": "piccolo",
+      "biome": "forest",
+      "position": { "x": 78, "z": 12 },
+      "blurb": "A green mentor spirit guards the deep grove.",
+      "xpReward": 100,
+      "difficulty": "normal",
+      "hpMul": 1.1
+    },
+    {
+      "id": "peak_echo",
+      "missionId": "battle_peak",
+      "title": "Peak Echo",
+      "fighterId": "goku",
+      "biome": "mountain",
+      "position": { "x": 12, "z": 92 },
+      "blurb": "The mountain shrine answers only to a true challenger.",
+      "xpReward": 140,
+      "difficulty": "hard",
+      "hpMul": 1.25
+    }
+  ]
+}

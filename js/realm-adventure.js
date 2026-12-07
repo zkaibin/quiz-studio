@@ -1,16 +1,19 @@
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
+// Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import * as THREE from './vendor/three/three.module.min.js';
 import { preloadArenaVrm, buildFighterModel } from './arena-vrm.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
 import { createExplorer } from './realm-explore.js';
 import { runRealmBattle } from './realm-battle.js';
-import { MISSIONS, getMission, nextMissionId } from './realm-missions.js';
+import { MISSIONS, getMission, nextMissionId, hydrateMissions } from './realm-missions.js';
 import {
-  loadProgress, saveProgress, awardXp, completeMission, levelFromXp, resetProgress
+  loadProgress, saveProgress, awardXp, completeMission, levelFromXp, resetProgress,
+  saveLastPosition
 } from './realm-progress.js';
 import {
-  AVATAR_PRESETS, getAvatarPreset, buildPlayerFighterDef, REALM_BOSSES
+  AVATAR_PRESETS, getAvatarPreset, buildPlayerFighterDef, REALM_BOSSES, hydrateRoster
 } from './realm-roster.js';
+import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -48,6 +51,9 @@ let scene = null;
 let raf = 0;
 let last = 0;
 let draftAvatar = null;
+let runtime = null;
+let remoteRoots = new Map(); // net entity id -> THREE.Group
+let positionSaveAcc = 0;
 
 function toast(msg) {
   if (!els.toast) return;
@@ -55,6 +61,7 @@ function toast(msg) {
   els.toast.classList.add('show');
   clearTimeout(toast._t);
   toast._t = setTimeout(() => els.toast.classList.remove('show'), 2600);
+  runtime?.bus.emit(RealmEvents.TOAST, { message: msg });
 }
 
 function currentAvatar() {
@@ -168,13 +175,15 @@ async function spawnPlayerModel() {
 
 async function startExplore() {
   mode = 'explore';
+  runtime?.bus.emit(RealmEvents.MODE, { mode });
   showOverlay(null);
   els.scene.hidden = false;
   els.battleScene.hidden = true;
 
   if (!scene) {
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(50, 1, 0.1, 320);
+    const worldSize = runtime?.content?.world?.size || 220;
+    camera = new THREE.PerspectiveCamera(50, 1, 0.1, Math.max(320, worldSize * 1.6));
     renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -182,15 +191,36 @@ async function startExplore() {
     renderer.shadowMap.enabled = true;
     els.scene.appendChild(renderer.domElement);
 
-    world = createRealmWorld({ scene });
+    world = createRealmWorld({
+      scene,
+      worldConfig: runtime?.content?.world || null
+    });
+
+    const spawn = progress.lastPosition || runtime?.content?.world?.spawn || { x: 0, z: 2 };
     playerRoot = new THREE.Group();
-    playerRoot.position.set(0, world.sampleHeight(0, 0), 2);
+    playerRoot.position.set(
+      spawn.x || 0,
+      world.sampleHeight(spawn.x || 0, spawn.z || 2),
+      spawn.z || 2
+    );
+    if (spawn.yaw) playerRoot.rotation.y = spawn.yaw;
     scene.add(playerRoot);
 
     explorer = createExplorer({ camera, playerRoot, world });
     explorer.bindStick(els.touchStick);
     explorer.bindInteract(els.touchInteract);
     explorer.setYaw(0);
+
+    runtime?.spawnLocalPlayer({
+      avatar: currentAvatar(),
+      transform: {
+        x: playerRoot.position.x,
+        y: playerRoot.position.y,
+        z: playerRoot.position.z,
+        yaw: playerRoot.rotation.y
+      }
+    });
+    runtime?.chunks.setFocus(playerRoot.position.x, playerRoot.position.z);
 
     window.addEventListener('resize', resizeExplore);
   }
@@ -201,7 +231,10 @@ async function startExplore() {
   last = performance.now();
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(exploreFrame);
-  toast('Explore the realm — press E near markers');
+  const netMode = runtime?.config?.netMode || 'solo';
+  toast(netMode === 'solo'
+    ? 'Explore the realm — press E near markers'
+    : `Online mode: ${netMode}`);
 }
 
 function resizeExplore() {
@@ -220,6 +253,8 @@ function advanceMission(mission, extra = {}) {
   else progress.activeMissionId = nextMissionId(progress);
   Object.assign(progress.flags, extra.flags || {});
   progress = saveProgress(progress);
+  runtime?.bus.emit(RealmEvents.MISSION_COMPLETE, { missionId: mission.id, progress });
+  runtime?.bus.emit(RealmEvents.PROGRESS, progress);
   paintProgressHud();
   const lvl = levelFromXp(progress.xp).level;
   toast(`Mission complete! +${mission.xp} XP · Level ${lvl}`);
@@ -262,13 +297,11 @@ function tryInteract() {
     return;
   }
 
-  const bossMap = {
-    boss_city: 'city_echo',
-    boss_forest: 'forest_echo',
-    boss_peak: 'peak_echo'
-  };
-  if (bossMap[id]) {
-    const bossId = bossMap[id];
+  const bossId = hit.marker.userData.bossId
+    || ({ boss_city: 'city_echo', boss_forest: 'forest_echo', boss_peak: 'peak_echo' })[id]
+    || null;
+  if (bossId) {
+    runtime?.net.sendIntent({ type: 'interact', targetId: id, bossId });
     const bossMission = MISSIONS.find((m) => m.bossId === bossId);
     if (bossMission && progress.activeMissionId === bossMission.id) {
       beginBattle(bossId);
@@ -285,6 +318,36 @@ function tryInteract() {
   toast(hit.marker.userData.label || 'Landmark');
 }
 
+function syncRemotePresence() {
+  if (!runtime || !scene || !runtime.config.features.remoteAvatars) return;
+  const remotes = runtime.entities.withTag('remote');
+  const seen = new Set();
+  for (const ent of remotes) {
+    seen.add(ent.id);
+    let root = remoteRoots.get(ent.id);
+    if (!root) {
+      root = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.35, 0.9, 4, 8),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.6 })
+      );
+      body.position.y = 1.1;
+      root.add(body);
+      scene.add(root);
+      remoteRoots.set(ent.id, root);
+    }
+    const t = ent.components.transform || {};
+    root.position.set(t.x || 0, world.sampleHeight(t.x || 0, t.z || 0), t.z || 0);
+    root.rotation.y = t.yaw || 0;
+  }
+  for (const [id, root] of remoteRoots) {
+    if (!seen.has(id)) {
+      scene.remove(root);
+      remoteRoots.delete(id);
+    }
+  }
+}
+
 function exploreFrame(now) {
   if (mode !== 'explore') return;
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -299,6 +362,32 @@ function exploreFrame(now) {
     });
   } else if (playerModel?.setAnim) {
     playerModel.setAnim(playerRoot.userData.moving ? 'walk' : 'idle');
+  }
+
+  // Publish move intents + chunk interest for future multiplayer AoI
+  runtime?.publishLocalMove(
+    {
+      x: playerRoot.position.x,
+      y: playerRoot.position.y,
+      z: playerRoot.position.z,
+      yaw: playerRoot.rotation.y
+    },
+    {
+      moving: !!playerRoot.userData.moving,
+      anim: playerRoot.userData.moving ? 'walk' : 'idle'
+    }
+  );
+  syncRemotePresence();
+
+  positionSaveAcc += dt;
+  if (positionSaveAcc > 5) {
+    positionSaveAcc = 0;
+    progress = saveLastPosition(progress, {
+      x: playerRoot.position.x,
+      y: playerRoot.position.y,
+      z: playerRoot.position.z,
+      yaw: playerRoot.rotation.y
+    });
   }
 
   const biome = dominantBiome(playerRoot.position.x, playerRoot.position.z);
@@ -320,6 +409,9 @@ function exploreFrame(now) {
 
 async function beginBattle(bossId) {
   mode = 'battle';
+  runtime?.bus.emit(RealmEvents.MODE, { mode });
+  runtime?.bus.emit(RealmEvents.BATTLE_START, { bossId });
+  runtime?.net.sendIntent({ type: 'battle', bossId, op: 'challenge' });
   cancelAnimationFrame(raf);
   els.scene.hidden = true;
   els.battleScene.hidden = false;
@@ -359,6 +451,8 @@ async function beginBattle(bossId) {
   }
 
   mode = 'result';
+  runtime?.bus.emit(RealmEvents.BATTLE_END, outcome);
+  runtime?.bus.emit(RealmEvents.MODE, { mode });
   els.battleScene.hidden = true;
   const title = $('result-title');
   const body = $('result-body');
@@ -458,6 +552,24 @@ function wireUi() {
 
 async function boot() {
   wireUi();
+  try {
+    runtime = await createRealmRuntime();
+    hydrateMissions(runtime.content.missions);
+    hydrateRoster({
+      avatars: runtime.content.avatars,
+      bosses: runtime.content.bosses
+    });
+    await runtime.start();
+    runtime.bus.on(RealmEvents.NET_STATUS, (payload) => {
+      if (payload?.status === 'unavailable') {
+        toast(payload.message || 'Multiplayer unavailable — solo mode active');
+      }
+    });
+  } catch (err) {
+    console.error('Realm runtime failed to start', err);
+    toast('Runtime fallback — limited content');
+  }
+
   paintProgressHud();
   showOverlay('welcome');
   const { level } = levelFromXp(progress.xp);

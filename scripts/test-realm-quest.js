@@ -1,4 +1,4 @@
-// Smoke checks for Realm Quest data modules (no WebGL).
+// Smoke checks for Realm Quest data + scalable kernel (no WebGL).
 const assert = (cond, msg) => {
   if (!cond) throw new Error(msg);
 };
@@ -8,11 +8,23 @@ async function main() {
   const missions = await import('../js/realm-missions.js');
   const roster = await import('../js/realm-roster.js');
   const world = await import('../js/realm-world.js');
+  const config = await import('../js/realm/config.js');
+  const events = await import('../js/realm/events.js');
+  const entities = await import('../js/realm/entities.js');
+  const chunks = await import('../js/realm/chunks.js');
+  const net = await import('../js/realm/net.js');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
 
   const blank = progress.loadProgress();
-  assert(blank.xp === 0 || blank.xp >= 0, 'progress loads');
+  assert(blank.schemaVersion >= 1, 'progress schema versioned');
+  assert(typeof blank.playerId === 'string' && blank.playerId.length > 3, 'stable player id');
+  assert(Array.isArray(blank.inventory), 'inventory slot ready');
   const leveled = progress.levelFromXp(250);
   assert(leveled.level >= 2, 'xp levels up');
+  const envelope = progress.exportProgressEnvelope(blank);
+  assert(envelope.schemaVersion === blank.schemaVersion, 'cloud export envelope');
 
   assert(missions.MISSIONS.length >= 7, 'mission chain length');
   assert(missions.getMission('plaza_briefing').kind === 'talk', 'first mission talk');
@@ -23,6 +35,7 @@ async function main() {
   assert(def.specials.length === 2, 'player specials');
   assert(roster.REALM_BOSSES.length === 3, 'three bosses');
   assert(roster.bossFighter(roster.REALM_BOSSES[0]).id, 'boss maps to arena fighter');
+  assert(Number(roster.REALM_BOSSES[2].hpMul) > 1, 'final boss hpMul tunable');
 
   const h0 = world.sampleHeight(0, 0);
   const hM = world.sampleHeight(10, 90);
@@ -33,6 +46,79 @@ async function main() {
   assert(world.dominantBiome(0, 0) === 'city', 'plaza is city');
   assert(world.dominantBiome(70, 10) === 'forest', 'east forest');
   assert(world.dominantBiome(10, 90) === 'mountain', 'north mountain');
+
+  // Kernel: config / events / entities / chunks / net
+  const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
+  assert(cfg.features.chunkStreaming === true, 'chunk streaming flagged');
+  assert(cfg.maxPlayersPerShard >= 8, 'shard capacity reserved');
+
+  const bus = events.createEventBus();
+  let saw = 0;
+  bus.on(events.RealmEvents.READY, () => { saw += 1; });
+  bus.emit(events.RealmEvents.READY, {});
+  assert(saw === 1, 'event bus delivers');
+
+  const registry = entities.createEntityRegistry();
+  const player = entities.makePlayerEntity({
+    id: 'local_player',
+    transform: entities.transformComponent(1, 0, 2),
+    local: true
+  });
+  registry.add(player);
+  assert(registry.withTag('local').length === 1, 'local player tagged');
+  assert(registry.serialize().length === 1, 'entity serialize');
+
+  const streamer = chunks.createChunkStreamer({ chunkSize: 64, radius: 1 });
+  const first = streamer.setFocus(0, 0);
+  assert(first.entered.length === 9, '3x3 chunk interest at radius 1');
+  const moved = streamer.setFocus(70, 0);
+  assert(moved.entered.length > 0 && moved.left.length > 0, 'chunk streaming enter/leave');
+
+  let netEvents = 0;
+  const session = net.createSoloNetAdapter({
+    playerId: 'test_player',
+    onEvent: () => { netEvents += 1; }
+  });
+  await session.connect();
+  session.sendIntent({ type: 'move', transform: { x: 10, y: 0, z: 4, yaw: 0 }, moving: true });
+  const snap = session.getSnapshot();
+  assert(snap.mode === 'solo' && snap.status === 'ready', 'solo net ready');
+  assert(snap.self.transform.x === 10, 'solo net applies move intent');
+  assert(netEvents > 0, 'net emits events');
+  session.disconnect();
+
+  // Content files exist and are schema-versioned
+  const root = path.dirname(fileURLToPath(import.meta.url));
+  const dataDir = path.join(root, '../data/realm');
+  for (const file of ['manifest.json', 'world.json', 'missions.json', 'avatars.json', 'bosses.json']) {
+    const raw = JSON.parse(await fs.readFile(path.join(dataDir, file), 'utf8'));
+    assert((raw.schemaVersion | 0) >= 1 || (raw.manifest?.schemaVersion | 0) >= 1 || file === 'manifest.json', `${file} readable`);
+    if (file === 'manifest.json') assert(raw.schemaVersion >= 1, 'manifest schema');
+    if (file === 'missions.json') assert(raw.missions.length >= 7, 'missions json count');
+    if (file === 'avatars.json') assert(raw.presets.length >= 5, 'avatars json count');
+    if (file === 'bosses.json') assert(raw.bosses.length === 3, 'bosses json count');
+    if (file === 'world.json') assert(raw.chunkSize > 0 && raw.markers.length >= 6, 'world json streaming fields');
+  }
+
+  // Hydration path
+  const packAvatars = JSON.parse(await fs.readFile(path.join(dataDir, 'avatars.json'), 'utf8'));
+  const packBosses = JSON.parse(await fs.readFile(path.join(dataDir, 'bosses.json'), 'utf8'));
+  const packMissions = JSON.parse(await fs.readFile(path.join(dataDir, 'missions.json'), 'utf8'));
+  missions.hydrateMissions(packMissions.missions);
+  roster.hydrateRoster({
+    avatars: packAvatars.presets.map((p) => ({
+      ...p,
+      visual: Object.fromEntries(Object.entries(p.visual).map(([k, v]) => {
+        if (typeof v === 'string' && /^#?[0-9a-fA-F]{6}$/.test(v.trim())) {
+          return [k, parseInt(v.replace('#', ''), 16)];
+        }
+        return [k, v];
+      }))
+    })),
+    bosses: packBosses.bosses
+  });
+  assert(missions.MISSIONS[0].id === 'plaza_briefing', 'hydrate missions');
+  assert(roster.getAvatarPreset('tide').name.includes('Tide'), 'hydrate avatars');
 
   console.log('realm-quest smoke OK');
 }

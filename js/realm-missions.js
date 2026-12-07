@@ -1,6 +1,6 @@
-// Mission chain for Realm Quest — explore biomes, then boss battles.
+// Mission catalog — prefers data/realm/missions.json via content pack hydration.
 
-export const MISSIONS = [
+const FALLBACK_MISSIONS = [
   {
     id: 'plaza_briefing',
     title: 'Plaza Briefing',
@@ -73,6 +73,15 @@ export const MISSIONS = [
     unlocks: null
   }
 ];
+
+export let MISSIONS = FALLBACK_MISSIONS.map((m) => ({ ...m }));
+
+export function hydrateMissions(packMissions) {
+  if (Array.isArray(packMissions) && packMissions.length) {
+    MISSIONS = packMissions.map((m) => ({ ...m }));
+  }
+  return MISSIONS;
+}
 
 export function getMission(id) {
   return MISSIONS.find((m) => m.id === id) || MISSIONS[0];

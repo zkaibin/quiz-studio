@@ -67,9 +67,11 @@ export async function runRealmBattle({
   resetFighter(p1, 'p1');
   resetFighter(p2, 'p2');
 
-  // Scale bosses slightly by biome difficulty
-  if (boss.id === 'forest_echo') { p2.maxHp = 110; p2.hp = 110; }
-  if (boss.id === 'peak_echo') { p2.maxHp = 125; p2.hp = 125; }
+  // Scale bosses from content (hpMul / difficulty) for live-ops tuning
+  const hpMul = Number(boss.hpMul) > 0 ? Number(boss.hpMul) : 1;
+  p2.maxHp = Math.round(p2.maxHp * hpMul);
+  p2.hp = p2.maxHp;
+  const cpuDifficulty = boss.difficulty || (boss.id === 'peak_echo' ? 'hard' : 'normal');
 
   const keys = Object.create(null);
   const onKeyDown = (e) => { keys[e.code] = true; };
@@ -151,7 +153,7 @@ export async function runRealmBattle({
     timeLeft -= dt;
 
     syncHumanInput(p1);
-    updateCpu(p2, p1, boss.id === 'peak_echo' ? 'hard' : 'normal');
+    updateCpu(p2, p1, cpuDifficulty);
     updateFighter(p1, dt, world.bounds, true);
     updateFighter(p2, dt, world.bounds, true);
     resolveCombat(p1, p2, fx, dt);

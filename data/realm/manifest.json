@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "realm-quest",
+  "title": "Realm Quest",
+  "content": {
+    "world": "world.json",
+    "missions": "missions.json",
+    "avatars": "avatars.json",
+    "bosses": "bosses.json"
+  },
+  "features": {
+    "multiplayer": false,
+    "chunkStreaming": true,
+    "cloudSave": false,
+    "battles": true,
+    "avatarCreator": true
+  }
+}

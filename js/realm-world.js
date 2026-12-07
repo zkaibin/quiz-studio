@@ -1,9 +1,18 @@
 // Contiguous Realm Quest world: city, forest, lake/river, mountains, sea.
 import * as THREE from './vendor/three/three.module.min.js';
 
-const WORLD_SIZE = 220;
-const HALF = WORLD_SIZE / 2;
-const SEG = 128;
+const DEFAULT_WORLD_SIZE = 220;
+const DEFAULT_SEG = 128;
+
+function parseColor(v, fallback = 0xffffff) {
+  if (typeof v === 'number') return v >>> 0;
+  if (typeof v === 'string') {
+    const s = v.trim().replace('#', '');
+    const n = parseInt(s, 16);
+    return Number.isFinite(n) ? (n >>> 0) : fallback;
+  }
+  return fallback;
+}
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -154,16 +163,22 @@ function makeWaterPlane(size, color, opacity = 0.72) {
 
 /**
  * Build the open world into `scene`.
+ * Accepts optional `worldConfig` from data/realm/world.json for scalable content.
  * @returns world API with height sampling, markers, update, dispose
  */
-export function createRealmWorld({ scene }) {
+export function createRealmWorld({ scene, worldConfig = null }) {
+  const WORLD_SIZE = worldConfig?.size || DEFAULT_WORLD_SIZE;
+  const HALF = WORLD_SIZE / 2;
+  const SEG = worldConfig?.segment || DEFAULT_SEG;
+  const chunkSize = worldConfig?.chunkSize || 64;
+
   const root = new THREE.Group();
   root.name = 'realmWorld';
   scene.add(root);
 
   // Sky + lighting
   scene.background = new THREE.Color(0x87b7d9);
-  scene.fog = new THREE.Fog(0x9ec4df, 70, 210);
+  scene.fog = new THREE.Fog(0x9ec4df, 70, Math.max(160, WORLD_SIZE * 0.95));
 
   const hemi = new THREE.HemisphereLight(0xd9ecff, 0x4a5a3a, 0.85);
   root.add(hemi);
@@ -171,12 +186,13 @@ export function createRealmWorld({ scene }) {
   sun.position.set(-40, 70, 20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -110;
-  sun.shadow.camera.right = 110;
-  sun.shadow.camera.top = 110;
-  sun.shadow.camera.bottom = -110;
+  const shadowSpan = WORLD_SIZE * 0.5;
+  sun.shadow.camera.left = -shadowSpan;
+  sun.shadow.camera.right = shadowSpan;
+  sun.shadow.camera.top = shadowSpan;
+  sun.shadow.camera.bottom = -shadowSpan;
   sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 220;
+  sun.shadow.camera.far = WORLD_SIZE;
   root.add(sun);
   root.add(new THREE.AmbientLight(0xffffff, 0.22));
 
@@ -228,11 +244,13 @@ export function createRealmWorld({ scene }) {
   // City buildings
   const cityGroup = new THREE.Group();
   const buildingColors = [0xd6d3d1, 0xe7e5e4, 0xcbd5e1, 0xf5f5f4, 0xa8a29e];
-  const footprints = [
-    [12, 10, 10, 8, 14], [16, -8, 8, 10, 18], [-14, 12, 9, 9, 12],
-    [22, 16, 7, 7, 22], [-8, -14, 11, 8, 9], [8, 20, 6, 8, 16],
-    [-18, -6, 8, 7, 11], [26, 2, 7, 9, 15]
-  ];
+  const footprints = (worldConfig?.buildings?.length
+    ? worldConfig.buildings
+    : [
+      [12, 10, 10, 8, 14], [16, -8, 8, 10, 18], [-14, 12, 9, 9, 12],
+      [22, 16, 7, 7, 22], [-8, -14, 11, 8, 9], [8, 20, 6, 8, 16],
+      [-18, -6, 8, 7, 11], [26, 2, 7, 9, 15]
+    ]);
   for (const [bx, bz, w, d, h] of footprints) {
     const bld = makeBuilding(w, d, h, buildingColors[(Math.abs(bx * 3 + bz) | 0) % buildingColors.length]);
     bld.position.x = bx;
@@ -315,20 +333,31 @@ export function createRealmWorld({ scene }) {
     return group;
   }
 
-  addMarker('guide', 2, 4, 0x38bdf8, 'Realm Guide');
-  addMarker('lake_dock', -58, 6, 0x2dd4bf, 'Lake Dock');
-  addMarker('mountain_shrine', 10, 88, 0xfbbf24, 'Mountain Shrine');
-  addMarker('boss_city', 18, 8, 0xf472b6, 'City Echo');
-  addMarker('boss_forest', 78, 12, 0x4ade80, 'Forest Echo');
-  addMarker('boss_peak', 12, 92, 0xf97316, 'Peak Echo');
+  const markerDefs = worldConfig?.markers?.length
+    ? worldConfig.markers
+    : [
+      { id: 'guide', x: 2, z: 4, color: '#38bdf8', label: 'Realm Guide' },
+      { id: 'lake_dock', x: -58, z: 6, color: '#2dd4bf', label: 'Lake Dock' },
+      { id: 'mountain_shrine', x: 10, z: 88, color: '#fbbf24', label: 'Mountain Shrine' },
+      { id: 'boss_city', x: 18, z: 8, color: '#f472b6', label: 'City Echo', bossId: 'city_echo' },
+      { id: 'boss_forest', x: 78, z: 12, color: '#4ade80', label: 'Forest Echo', bossId: 'forest_echo' },
+      { id: 'boss_peak', x: 12, z: 92, color: '#f97316', label: 'Peak Echo', bossId: 'peak_echo' }
+    ];
+  for (const m of markerDefs) {
+    const group = addMarker(m.id, m.x, m.z, parseColor(m.color, 0x38bdf8), m.label || m.id);
+    group.userData.bossId = m.bossId || null;
+    group.userData.kind = m.kind || null;
+  }
 
   // Relic pickups in forest
   const relics = [];
-  const relicSpots = [
-    [52, 8], [68, -6], [84, 22], [60, 28], [74, 4]
-  ];
+  const relicSpots = worldConfig?.relics?.length
+    ? worldConfig.relics.map((r) => [r.x, r.z, r.id])
+    : [
+      [52, 8, 'relic_0'], [68, -6, 'relic_1'], [84, 22, 'relic_2'], [60, 28, 'relic_3'], [74, 4, 'relic_4']
+    ];
   for (let i = 0; i < relicSpots.length; i++) {
-    const [x, z] = relicSpots[i];
+    const [x, z, relicId] = relicSpots[i];
     const relic = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.55, 0),
       new THREE.MeshStandardMaterial({
@@ -336,7 +365,7 @@ export function createRealmWorld({ scene }) {
       })
     );
     relic.position.set(x, sampleHeight(x, z) + 1.2, z);
-    relic.userData = { relicId: `relic_${i}`, taken: false };
+    relic.userData = { relicId: relicId || `relic_${i}`, taken: false };
     root.add(relic);
     relics.push(relic);
   }
@@ -355,6 +384,8 @@ export function createRealmWorld({ scene }) {
   const api = {
     size: WORLD_SIZE,
     half: HALF,
+    chunkSize,
+    config: worldConfig,
     root,
     markers,
     relics,

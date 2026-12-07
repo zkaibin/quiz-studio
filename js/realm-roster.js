@@ -1,9 +1,7 @@
-// Realm Quest bosses + avatar presets.
-// Original inspired archetypes (not licensed character models). Boss fights can also
-// challenge Arena Clash legend echoes already in the project roster.
+// Realm Quest bosses + avatar presets (hydrated from data/realm JSON when available).
 import { FIGHTERS, fullUnlockedIds } from './arena-roster.js';
 
-export const AVATAR_PRESETS = [
+const FALLBACK_PRESETS = [
   {
     id: 'scout',
     name: 'Sky Scout',
@@ -61,8 +59,7 @@ export const AVATAR_PRESETS = [
   }
 ];
 
-/** Biome challenge bosses — legend echoes from Arena Clash roster. */
-export const REALM_BOSSES = [
+const FALLBACK_BOSSES = [
   {
     id: 'city_echo',
     missionId: 'battle_city',
@@ -71,7 +68,9 @@ export const REALM_BOSSES = [
     biome: 'city',
     position: { x: 18, z: 8 },
     blurb: 'A precise street champion waits near the plaza towers.',
-    xpReward: 80
+    xpReward: 80,
+    difficulty: 'normal',
+    hpMul: 1
   },
   {
     id: 'forest_echo',
@@ -81,7 +80,9 @@ export const REALM_BOSSES = [
     biome: 'forest',
     position: { x: 78, z: 12 },
     blurb: 'A green mentor spirit guards the deep grove.',
-    xpReward: 100
+    xpReward: 100,
+    difficulty: 'normal',
+    hpMul: 1.1
   },
   {
     id: 'peak_echo',
@@ -91,9 +92,24 @@ export const REALM_BOSSES = [
     biome: 'mountain',
     position: { x: 12, z: 92 },
     blurb: 'The mountain shrine answers only to a true challenger.',
-    xpReward: 140
+    xpReward: 140,
+    difficulty: 'hard',
+    hpMul: 1.25
   }
 ];
+
+export let AVATAR_PRESETS = FALLBACK_PRESETS.map((p) => ({ ...p, visual: { ...p.visual } }));
+export let REALM_BOSSES = FALLBACK_BOSSES.map((b) => ({ ...b, position: { ...b.position } }));
+
+export function hydrateRoster({ avatars, bosses } = {}) {
+  if (Array.isArray(avatars) && avatars.length) {
+    AVATAR_PRESETS = avatars.map((p) => ({ ...p, visual: { ...p.visual }, specials: [...(p.specials || [])] }));
+  }
+  if (Array.isArray(bosses) && bosses.length) {
+    REALM_BOSSES = bosses.map((b) => ({ ...b, position: { ...(b.position || {}) } }));
+  }
+  return { AVATAR_PRESETS, REALM_BOSSES };
+}
 
 export function getAvatarPreset(id) {
   return AVATAR_PRESETS.find((p) => p.id === id) || AVATAR_PRESETS[0];
