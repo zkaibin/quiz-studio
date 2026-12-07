@@ -31,11 +31,22 @@ async function main() {
   assert(missions.getMission('battle_peak').kind === 'battle', 'final mission battle');
 
   assert(roster.AVATAR_PRESETS.length >= 5, 'avatar presets');
-  const def = roster.buildPlayerFighterDef({ presetId: 'ember', name: 'Test' });
-  assert(def.specials.length === 2, 'player specials');
+  const def = roster.buildPlayerDef({ presetId: 'ember', name: 'Test' });
+  assert(def.visual && def.name === 'Test', 'player def visual');
   assert(roster.REALM_BOSSES.length === 3, 'three bosses');
-  assert(roster.bossFighter(roster.REALM_BOSSES[0]).id, 'boss maps to arena fighter');
+  const bossDef = roster.getBossDef(roster.REALM_BOSSES[0]);
+  assert(bossDef.visual && bossDef.name, 'native boss def');
   assert(Number(roster.REALM_BOSSES[2].hpMul) > 1, 'final boss hpMul tunable');
+  assert(!Object.prototype.hasOwnProperty.call(roster.REALM_BOSSES[0], 'fighterId')
+    || !roster.REALM_BOSSES[0].fighterId, 'bosses are not arena fighter ids');
+
+  const character = await import('../js/realm-character.js');
+  // three.js import may load in node; only check export shape if available
+  assert(typeof character.buildRealmCharacter === 'function', 'character builder export');
+
+  const combat = await import('../js/realm-combat.js');
+  assert(typeof combat.createCombatant === 'function', 'native combat export');
+  assert(typeof combat.updateCombatant === 'function', 'combat update export');
 
   const h0 = world.sampleHeight(0, 0);
   const hM = world.sampleHeight(10, 90);

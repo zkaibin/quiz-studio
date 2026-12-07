@@ -1,7 +1,7 @@
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import * as THREE from './vendor/three/three.module.min.js';
-import { preloadArenaVrm, buildFighterModel } from './arena-vrm.js';
+import { buildRealmCharacter } from './realm-character.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
 import { createExplorer } from './realm-explore.js';
 import { runRealmBattle } from './realm-battle.js';
@@ -11,7 +11,7 @@ import {
   saveLastPosition
 } from './realm-progress.js';
 import {
-  AVATAR_PRESETS, getAvatarPreset, buildPlayerFighterDef, REALM_BOSSES, hydrateRoster
+  AVATAR_PRESETS, getAvatarPreset, buildPlayerDef, REALM_BOSSES, hydrateRoster
 } from './realm-roster.js';
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
 
@@ -71,8 +71,7 @@ function currentAvatar() {
     presetId: preset.id,
     id: preset.id,
     name: preset.name,
-    visual: { ...preset.visual },
-    specials: [...preset.specials]
+    visual: { ...preset.visual }
   };
 }
 
@@ -132,8 +131,7 @@ function selectPreset(id) {
     presetId: preset.id,
     id: preset.id,
     name: preset.name,
-    visual: { ...preset.visual },
-    specials: [...preset.specials]
+    visual: { ...preset.visual }
   };
   $('avatar-name').value = preset.name;
   $('hair-color').value = '#' + preset.visual.hair.toString(16).padStart(6, '0');
@@ -167,10 +165,10 @@ async function spawnPlayerModel() {
     playerModel.dispose?.();
     playerModel = null;
   }
-  const def = buildPlayerFighterDef(currentAvatar());
-  playerModel = await buildFighterModel(def);
-  playerModel.root.scale.multiplyScalar(0.72);
+  const def = buildPlayerDef(currentAvatar());
+  playerModel = buildRealmCharacter(def);
   playerRoot.add(playerModel.root);
+  explorer?.setCharacter?.(playerModel);
 }
 
 async function startExplore() {
@@ -206,9 +204,10 @@ async function startExplore() {
     if (spawn.yaw) playerRoot.rotation.y = spawn.yaw;
     scene.add(playerRoot);
 
-    explorer = createExplorer({ camera, playerRoot, world });
+    explorer = createExplorer({ camera, playerRoot, world, character: null });
     explorer.bindStick(els.touchStick);
     explorer.bindInteract(els.touchInteract);
+    explorer.bindJump?.($('touch-jump'));
     explorer.setYaw(0);
 
     runtime?.spawnLocalPlayer({
@@ -355,14 +354,7 @@ function exploreFrame(now) {
   const input = explorer.update(dt);
   world.update(now * 0.001);
 
-  if (playerModel?.animate) {
-    playerModel.animate(dt, {
-      moving: !!playerRoot.userData.moving,
-      guarding: false
-    });
-  } else if (playerModel?.setAnim) {
-    playerModel.setAnim(playerRoot.userData.moving ? 'walk' : 'idle');
-  }
+  // Character locomotion animation is driven inside explorer.update
 
   // Publish move intents + chunk interest for future multiplayer AoI
   runtime?.publishLocalMove(
@@ -417,6 +409,9 @@ async function beginBattle(bossId) {
   els.battleScene.hidden = false;
   els.hud.hidden = true;
   els.touchControls.hidden = true;
+  if (els.prompt) els.prompt.hidden = true;
+  const hudActions = $('hud-actions');
+  if (hudActions) hudActions.hidden = true;
   showOverlay(null);
 
   const hud = {
@@ -554,8 +549,7 @@ function wireUi() {
       progress.customAvatar = avatar;
       progress = saveProgress(progress);
       const returning = !!scene;
-      showOverlay(null);
-      await preloadArenaVrm();
+    showOverlay(null);
       await startExplore();
       toast(returning ? 'Avatar saved' : 'Welcome to the realm');
     } catch (err) {
@@ -635,8 +629,6 @@ async function boot() {
   const { level } = levelFromXp(progress.xp);
   $('welcome-level').textContent = String(level);
   $('welcome-mission').textContent = getMission(progress.activeMissionId)?.title || 'Complete';
-  // Warm VRM in background
-  preloadArenaVrm().catch(() => {});
 }
 
 boot();

@@ -38,8 +38,16 @@ Solo and multiplayer share the same client surface so features stay dual-mode.
 - Subscribe to `RealmEvents` instead of hard-wiring UI to systems.
 - Battles remain a mode swap; later they can be net-instanced rooms.
 
+## Characters & combat
+
+Realm Quest uses **native procedural characters** (`js/realm-character.js`) and
+**native combat** (`js/realm-combat.js`). Arena Clash VRM/fighters are intentionally
+not required. A future merge can adapt Arena kits through `adaptArenaFighterToRealm`
+in `realm-roster.js` without rewriting the explore/battle loops.
+
 ## Non-goals (for now)
 
 - Full authoritative physics server
-- Cross-shard seamless seamless transfer
+- Cross-shard seamless transfer
 - Licensed character IP
+- Hard dependency on Arena Clash assets

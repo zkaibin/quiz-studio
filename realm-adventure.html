@@ -55,12 +55,12 @@
         <div class="bars">
           <div class="bar-row"><span>HP</span><span id="bp1-hp-val">100</span></div>
           <div class="bar hp"><i id="bp1-hp"></i></div>
-          <div class="bar-row"><span>KI</span></div>
+          <div class="bar-row"><span>ST</span></div>
           <div class="bar energy"><i id="bp1-en"></i></div>
         </div>
       </div>
       <div class="center">
-        <div class="timer" id="btimer">99</div>
+        <div class="timer" id="btimer">90</div>
       </div>
       <div class="fighter right">
         <div class="name" id="bp2-name">Echo</div>
@@ -68,19 +68,22 @@
         <div class="bars">
           <div class="bar-row"><span id="bp2-hp-val">100</span><span>HP</span></div>
           <div class="bar hp"><i id="bp2-hp"></i></div>
-          <div class="bar-row"><span>KI</span></div>
+          <div class="bar-row"><span>ST</span></div>
           <div class="bar energy"><i id="bp2-en"></i></div>
         </div>
       </div>
     </section>
-    <p class="battle-hint" id="battle-hint" hidden>A D move · W jump · J punch · K kick · U upper · I dash · O/P specials · L guard</p>
+    <p class="battle-hint" id="battle-hint" hidden>A/D move · W/Space jump · J punch · K kick · I dash · O special · U/Shift guard</p>
 
     <div class="touch-controls" id="touch-controls" hidden aria-label="Touch explore controls">
       <div class="virtual-stick" id="virtual-stick" role="application" aria-label="Move">
         <span class="stick-knob"></span>
         <span class="stick-label">MOVE</span>
       </div>
-      <button type="button" class="touch-btn" id="touch-interact" aria-label="Interact">E</button>
+      <div class="touch-right-actions">
+        <button type="button" class="touch-btn" id="touch-jump" aria-label="Jump">JUMP</button>
+        <button type="button" class="touch-btn" id="touch-interact" aria-label="Interact">E</button>
+      </div>
     </div>
 
     <section id="welcome" class="overlay" aria-label="Welcome">
@@ -98,7 +101,8 @@
             <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
           </div>
           <p class="intro controls-note">
-            WASD move · Shift sprint · E interact · Boss fights use Arena Clash controls.
+            WASD move · Shift sprint · Space jump · Q/R or right-drag orbit · E interact.
+            Fights: J punch · K kick · I dash · O special · U/Shift guard.
           </p>
         </div>
         <div class="panel-actions">

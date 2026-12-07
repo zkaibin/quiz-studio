@@ -67,13 +67,17 @@ export async function loadRealmContent(base = 'data/realm') {
       ...p,
       visual: normalizeVisual(p.visual)
     }));
+    const bossList = (bosses.bosses || []).map((b) => ({
+      ...b,
+      visual: normalizeVisual(b.visual)
+    }));
 
     const pack = {
       manifest,
       world,
       missions: missions.missions || [],
       avatars: presets,
-      bosses: bosses.bosses || [],
+      bosses: bossList,
       fromFallback: false
     };
     cache = { base, pack };

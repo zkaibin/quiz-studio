@@ -277,11 +277,16 @@ button { font: inherit; cursor: pointer; }
   text-align: center; font-size: 9px; font-weight: 800; color: rgba(255,255,255,.7);
   letter-spacing: .08em; pointer-events: none;
 }
+.touch-right-actions {
+  display: flex; flex-direction: column; gap: 10px; align-items: flex-end;
+  pointer-events: none;
+}
 .touch-btn {
   pointer-events: auto; min-width: 72px; min-height: 72px; border-radius: 50%;
   border: 2px solid rgba(255,255,255,.4); background: rgba(14, 116, 144, .75);
   color: #fff; font-size: 12px; font-weight: 800;
 }
+#touch-jump { background: rgba(15, 118, 110, .8); }
 
 @media (pointer: coarse) {
   .touch-controls:not([hidden]) { display: flex; }
