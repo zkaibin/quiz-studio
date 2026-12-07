@@ -125,6 +125,8 @@ async function main() {
     assert(css.includes('@media (orientation: landscape)'), 'landscape waypoint placement media query');
     assert(/orientation:\s*landscape[\s\S]*?\.waypoint-hud[\s\S]*?bottom:\s*auto/.test(css),
       'landscape moves waypoint off mid-screen avatar');
+    assert(/\.explore-hud[\s\S]*?rgba\(\s*8,\s*18,\s*26,\s*\.28\s*\)/.test(css),
+      'explore hud uses transparent banner background');
   }
   {
     const fakeEl = { style: {}, draggable: true };
