@@ -183,6 +183,11 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .avatar-card strong { display: block; font-size: 14px; }
 .avatar-card span { display: block; margin-top: 4px; font-size: 11px; color: #667780; line-height: 1.35; }
+.avatar-card .avatar-figure {
+  display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: 999px;
+  font-size: 10px; font-style: normal; font-weight: 800; letter-spacing: .06em;
+  text-transform: uppercase; color: #0f766e; background: rgba(15, 118, 110, .12);
+}
 .avatar-card i {
   display: block; height: 8px; margin-top: 10px; border-radius: 99px;
 }

@@ -31,8 +31,14 @@ async function main() {
   assert(missions.getMission('battle_peak').kind === 'battle', 'final mission battle');
 
   assert(roster.AVATAR_PRESETS.length >= 5, 'avatar presets');
+  const males = roster.AVATAR_PRESETS.filter((p) => p.visual?.figure === 'masculine');
+  const females = roster.AVATAR_PRESETS.filter((p) => p.visual?.figure === 'feminine');
+  assert(males.length >= 2, 'at least two masculine avatar presets');
+  assert(females.length >= 2, 'at least two feminine avatar presets');
   const def = roster.buildPlayerDef({ presetId: 'ember', name: 'Test' });
   assert(def.visual && def.name === 'Test', 'player def visual');
+  assert(def.visual.figure === 'masculine', 'ember is masculine');
+  assert(roster.buildPlayerDef({ presetId: 'lotus' }).visual.figure === 'feminine', 'lotus is feminine');
   assert(roster.REALM_BOSSES.length === 3, 'three bosses');
   const bossDef = roster.getBossDef(roster.REALM_BOSSES[0]);
   assert(bossDef.visual && bossDef.name, 'native boss def');
@@ -189,7 +195,8 @@ async function main() {
       'minimap world mapping independent of avatar facing');
   }
 
-  const walker = character.buildRealmCharacter({ visual: { height: 1.7 } });
+  const walker = character.buildRealmCharacter({ visual: { height: 1.7, figure: 'masculine' } });
+  assert(walker.figure === 'masculine', 'builder records masculine figure');
   walker.animate(0.05, {
     moving: true, sprint: false, moveSpeed: 0.7, horizSpeed: 7.5,
     stridePhase: 1.2, airborne: false, flying: false
@@ -201,6 +208,16 @@ async function main() {
     stridePhase: 2.4, airborne: false, flying: false
   });
   assert(Math.abs(walker.bones.leftLeg.thigh.rotation.x) > 0.25, 'run gait larger swing');
+  const heroine = character.buildRealmCharacter({
+    visual: { figure: 'feminine', hairStyle: 'ponytail', height: 1.65 }
+  });
+  assert(heroine.figure === 'feminine', 'builder records feminine figure');
+  assert(heroine.root.getObjectByName('skirt') || heroine.root.getObjectByName('bust'),
+    'feminine kit has distinct silhouette meshes');
+  assert(walker.root.getObjectByName('vest') || walker.root.getObjectByName('collar'),
+    'masculine kit has distinct silhouette meshes');
+  assert(heroine.root.getObjectByName('eye_0') && walker.root.getObjectByName('nose'),
+    'faces include eyes and nose detail');
 
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
@@ -250,7 +267,11 @@ async function main() {
     assert((raw.schemaVersion | 0) >= 1 || (raw.manifest?.schemaVersion | 0) >= 1 || file === 'manifest.json', `${file} readable`);
     if (file === 'manifest.json') assert(raw.schemaVersion >= 1, 'manifest schema');
     if (file === 'missions.json') assert(raw.missions.length >= 7, 'missions json count');
-    if (file === 'avatars.json') assert(raw.presets.length >= 5, 'avatars json count');
+    if (file === 'avatars.json') {
+      assert(raw.presets.length >= 5, 'avatars json count');
+      assert(raw.presets.some((p) => p.visual?.figure === 'masculine'), 'json has masculine preset');
+      assert(raw.presets.some((p) => p.visual?.figure === 'feminine'), 'json has feminine preset');
+    }
     if (file === 'bosses.json') assert(raw.bosses.length === 3, 'bosses json count');
     if (file === 'world.json') {
       assert(raw.chunkSize > 0 && raw.markers.length >= 6, 'world json streaming fields');

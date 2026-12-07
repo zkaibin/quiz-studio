@@ -132,10 +132,12 @@ function buildAvatarCards() {
     btn.type = 'button';
     btn.className = 'avatar-card';
     btn.dataset.id = preset.id;
+    const figure = preset.visual?.figure === 'feminine' ? 'Female' : 'Male';
     btn.innerHTML = `
       <strong>${preset.name}</strong>
       <span>${preset.blurb}</span>
-      <i style="background:linear-gradient(135deg,#${preset.visual.outfit.toString(16).padStart(6,'0')},#${preset.visual.aura.toString(16).padStart(6,'0')})"></i>
+      <em class="avatar-figure">${figure}</em>
+      <i style="background:linear-gradient(135deg,${colorToCssHex(preset.visual.outfit)},${colorToCssHex(preset.visual.aura)})"></i>
     `;
     btn.addEventListener('click', () => selectPreset(preset.id));
     grid.appendChild(btn);
@@ -151,9 +153,9 @@ function selectPreset(id) {
     visual: { ...preset.visual }
   };
   $('avatar-name').value = preset.name;
-  $('hair-color').value = '#' + preset.visual.hair.toString(16).padStart(6, '0');
-  $('outfit-color').value = '#' + preset.visual.outfit.toString(16).padStart(6, '0');
-  $('aura-color').value = '#' + preset.visual.aura.toString(16).padStart(6, '0');
+  $('hair-color').value = colorToCssHex(preset.visual.hair);
+  $('outfit-color').value = colorToCssHex(preset.visual.outfit);
+  $('aura-color').value = colorToCssHex(preset.visual.aura);
   document.querySelectorAll('.avatar-card').forEach((c) => {
     c.classList.toggle('selected', c.dataset.id === id);
   });
@@ -162,6 +164,14 @@ function selectPreset(id) {
 function hexInputToNum(v) {
   const s = String(v || '#ffffff').replace('#', '');
   return parseInt(s, 16) >>> 0;
+}
+
+function colorToCssHex(v) {
+  if (typeof v === 'string' && /^#?[0-9a-fA-F]{6}$/.test(v.trim())) {
+    return '#' + v.trim().replace('#', '');
+  }
+  const n = typeof v === 'number' ? (v >>> 0) : hexInputToNum(v);
+  return `#${n.toString(16).padStart(6, '0')}`;
 }
 
 function readDraftFromForm() {
@@ -653,12 +663,9 @@ function openAvatarOverlay({ fromExplore = false } = {}) {
   if (progress.customAvatar) {
     draftAvatar = { ...progress.customAvatar, visual: { ...progress.customAvatar.visual } };
     $('avatar-name').value = draftAvatar.name;
-    const hair = draftAvatar.visual.hair;
-    const outfit = draftAvatar.visual.outfit;
-    const aura = draftAvatar.visual.aura;
-    $('hair-color').value = '#' + (typeof hair === 'number' ? hair.toString(16) : String(hair).replace('#', '')).padStart(6, '0');
-    $('outfit-color').value = '#' + (typeof outfit === 'number' ? outfit.toString(16) : String(outfit).replace('#', '')).padStart(6, '0');
-    $('aura-color').value = '#' + (typeof aura === 'number' ? aura.toString(16) : String(aura).replace('#', '')).padStart(6, '0');
+    $('hair-color').value = colorToCssHex(draftAvatar.visual.hair);
+    $('outfit-color').value = colorToCssHex(draftAvatar.visual.outfit);
+    $('aura-color').value = colorToCssHex(draftAvatar.visual.aura);
   }
   const saveBtn = $('save-avatar');
   if (saveBtn) {

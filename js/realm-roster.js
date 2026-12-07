@@ -4,52 +4,62 @@
 const FALLBACK_PRESETS = [
   {
     id: 'scout',
-    name: 'Sky Scout',
-    blurb: 'Light build, blue trail aura.',
+    name: 'Kai River',
+    blurb: 'Male · sharp blue explorer with neat hair.',
     visual: {
-      hairStyle: 'short', hair: 0x1e293b, skin: 0xe8b896,
-      outfit: 0x0284c7, pants: 0x0f172a, boots: 0x0369a1,
-      accent: 0x38bdf8, aura: 0x7dd3fc, eyeColor: 0x0f172a, height: 1.7, build: 'athletic'
+      figure: 'masculine', hairStyle: 'short', hair: 0x1e293b, skin: 0xe0b090,
+      outfit: 0x0369a1, pants: 0x0f172a, boots: 0x1e3a8a,
+      accent: 0x38bdf8, aura: 0x7dd3fc, eyeColor: 0x1d4ed8, height: 1.78, build: 'athletic'
     }
   },
   {
     id: 'ember',
-    name: 'Ember Blade',
-    blurb: 'Warm tones and sharp spikes.',
+    name: 'Riven Ash',
+    blurb: 'Male · bold undercut and warm armor tones.',
     visual: {
-      hairStyle: 'spiky', hair: 0x0f0d0c, skin: 0xe8b070,
-      outfit: 0xea580c, pants: 0xc2410c, boots: 0x1e3a8a,
-      accent: 0xfbbf24, aura: 0xfb923c, eyeColor: 0x0f172a, height: 1.72, build: 'athletic'
+      figure: 'masculine', hairStyle: 'undercut', hair: 0x1c1917, skin: 0xd9a066,
+      outfit: 0xea580c, pants: 0x7c2d12, boots: 0x1e293b,
+      accent: 0xfbbf24, aura: 0xfb923c, eyeColor: 0xb45309, height: 1.82, build: 'athletic'
     }
   },
   {
     id: 'lotus',
-    name: 'Lotus Spark',
-    blurb: 'Mythic reds with a high bun.',
+    name: 'Aria Sol',
+    blurb: 'Female · elegant bun, soft red dress silhouette.',
     visual: {
-      hairStyle: 'bun', hair: 0xfbbf24, skin: 0xf0c7a0,
-      outfit: 0xdc2626, pants: 0x7f1d1d, boots: 0xfbbf24,
-      accent: 0xfbbf24, aura: 0xff7043, eyeColor: 0x7f1d1d, height: 1.55, build: 'compact'
+      figure: 'feminine', hairStyle: 'bun', hair: 0xf59e0b, skin: 0xf2c7a8,
+      outfit: 0xe11d48, pants: 0x9f1239, boots: 0xfef3c7,
+      accent: 0xfbbf24, aura: 0xfb7185, eyeColor: 0xbe123c, height: 1.62, build: 'compact'
     }
   },
   {
     id: 'tide',
-    name: 'Tide Walker',
-    blurb: 'Cool seafoam kit for lake routes.',
+    name: 'Mira Tide',
+    blurb: 'Female · long seafoam hair and graceful build.',
     visual: {
-      hairStyle: 'long', hair: 0x5eead4, skin: 0xecc9a8,
-      outfit: 0x0d9488, pants: 0x134e4a, boots: 0xf0fdfa,
-      accent: 0x99f6e4, aura: 0x2dd4bf, eyeColor: 0x115e59, height: 1.74, build: 'athletic'
+      figure: 'feminine', hairStyle: 'wavy', hair: 0x2dd4bf, skin: 0xf0c9ae,
+      outfit: 0x0f766e, pants: 0x134e4a, boots: 0xecfdf5,
+      accent: 0x99f6e4, aura: 0x5eead4, eyeColor: 0x0f766e, height: 1.68, build: 'athletic'
+    }
+  },
+  {
+    id: 'nova',
+    name: 'Luna Nova',
+    blurb: 'Female · violet ponytail and luminous eyes.',
+    visual: {
+      figure: 'feminine', hairStyle: 'ponytail', hair: 0x6d28d9, skin: 0xe8b896,
+      outfit: 0x7c3aed, pants: 0x4c1d95, boots: 0xf5f3ff,
+      accent: 0xe9d5ff, aura: 0xc4b5fd, eyeColor: 0x7c3aed, height: 1.66, build: 'athletic'
     }
   },
   {
     id: 'grove',
-    name: 'Grove Warden',
-    blurb: 'Tall forest silhouette.',
+    name: 'Thorn Vale',
+    blurb: 'Male · tall forest guardian silhouette.',
     visual: {
-      hairStyle: 'bald', hair: 0x3f6212, skin: 0xc4a574,
+      figure: 'masculine', hairStyle: 'short', hair: 0x365314, skin: 0xc4a574,
       outfit: 0x166534, pants: 0x14532d, boots: 0xf8fafc,
-      accent: 0xa3e635, aura: 0xa3e635, eyeColor: 0x14532d, height: 1.9, build: 'tall'
+      accent: 0xa3e635, aura: 0xbef264, eyeColor: 0x3f6212, height: 1.9, build: 'tall'
     }
   }
 ];
