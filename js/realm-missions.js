@@ -44,8 +44,8 @@ const FALLBACK_MISSIONS = [
   },
   {
     id: 'battle_city',
-    title: 'City Echo Duel',
-    summary: 'Defeat the City Echo near the plaza towers.',
+    title: 'Street Phantom Duel',
+    summary: 'Defeat Street Phantom near the plaza towers.',
     kind: 'battle',
     bossId: 'city_echo',
     biome: 'city',
@@ -54,8 +54,8 @@ const FALLBACK_MISSIONS = [
   },
   {
     id: 'battle_forest',
-    title: 'Forest Echo Duel',
-    summary: 'Challenge the Forest Echo in the deep grove.',
+    title: 'Verdant Fist Duel',
+    summary: 'Challenge Verdant Fist in the deep grove.',
     kind: 'battle',
     bossId: 'forest_echo',
     biome: 'forest',
@@ -64,8 +64,8 @@ const FALLBACK_MISSIONS = [
   },
   {
     id: 'battle_peak',
-    title: 'Peak Echo Duel',
-    summary: 'Win the final mountain shrine battle to level the realm.',
+    title: 'Peak Sovereign Duel',
+    summary: 'Win the final mountain shrine battle against Peak Sovereign.',
     kind: 'battle',
     bossId: 'peak_echo',
     biome: 'mountain',

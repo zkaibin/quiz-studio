@@ -1,0 +1,392 @@
+// Native Realm Quest combat — simple, readable, independent from Arena Clash.
+import * as THREE from './vendor/three/three.module.min.js';
+import { buildRealmCharacter } from './realm-character.js';
+
+const MAX_HP = 100;
+const MAX_STAMINA = 100;
+
+export function createCombatant({ scene, def, side = 'p1', control = 'human' }) {
+  const model = buildRealmCharacter(def);
+  scene.add(model.root);
+
+  const combatant = {
+    id: side,
+    def,
+    control,
+    model,
+    x: side === 'p1' ? -4.5 : 4.5,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    facing: side === 'p1' ? 1 : -1,
+    hp: MAX_HP,
+    stamina: MAX_STAMINA,
+    maxHp: MAX_HP,
+    maxStamina: MAX_STAMINA,
+    guarding: false,
+    airborne: false,
+    attackTimer: 0,
+    attackId: null,
+    attackHit: false,
+    cooldown: {},
+    stun: 0,
+    invuln: 0,
+    alive: true,
+    input: {
+      left: false, right: false, up: false, down: false,
+      punch: false, kick: false, special: false, dash: false, guard: false
+    }
+  };
+
+  sync(combatant);
+  return combatant;
+}
+
+function sync(c) {
+  c.model.root.position.set(c.x, c.y, c.z);
+  // Face along +X / -X for side-view duel
+  c.model.root.rotation.y = c.facing >= 0 ? Math.PI / 2 : -Math.PI / 2;
+}
+
+export function disposeCombatant(c, scene) {
+  scene.remove(c.model.root);
+  c.model.dispose();
+}
+
+export function resetCombatant(c, side) {
+  c.x = side === 'p1' ? -4.5 : 4.5;
+  c.y = 0;
+  c.z = 0;
+  c.vx = 0;
+  c.vy = 0;
+  c.facing = side === 'p1' ? 1 : -1;
+  c.hp = c.maxHp;
+  c.stamina = c.maxStamina;
+  c.guarding = false;
+  c.airborne = false;
+  c.attackTimer = 0;
+  c.attackId = null;
+  c.attackHit = false;
+  c.cooldown = {};
+  c.stun = 0;
+  c.invuln = 0;
+  c.alive = true;
+  c.input = {
+    left: false, right: false, up: false, down: false,
+    punch: false, kick: false, special: false, dash: false, guard: false
+  };
+  sync(c);
+}
+
+function canAttack(c, id) {
+  if (!c.alive || c.stun > 0 || c.attackTimer > 0) return false;
+  if ((c.cooldown[id] || 0) > 0) return false;
+  return true;
+}
+
+function startAttack(c, id) {
+  if (!canAttack(c, id)) return false;
+  const table = {
+    punch: { duration: 0.28, cooldown: 0.32, stamina: 0 },
+    kick: { duration: 0.36, cooldown: 0.48, stamina: 8 },
+    dash: { duration: 0.3, cooldown: 0.85, stamina: 12 },
+    special: { duration: 0.55, cooldown: 1.8, stamina: 28 }
+  };
+  const skill = table[id];
+  if (!skill) return false;
+  if (c.stamina < skill.stamina) return false;
+  c.stamina -= skill.stamina;
+  c.attackId = id;
+  c.attackTimer = skill.duration;
+  c.attackHit = false;
+  c.cooldown[id] = skill.cooldown;
+  c.guarding = false;
+  c.model.setAnim(id);
+  if (id === 'dash') c.vx = c.facing * 16;
+  return true;
+}
+
+function applyHit(attacker, defender, dmg, knock, lift = 0) {
+  if (!defender.alive || defender.invuln > 0) return;
+  let damage = dmg;
+  if (defender.guarding) {
+    damage *= 0.28;
+    knock *= 0.35;
+  }
+  defender.hp = Math.max(0, defender.hp - damage);
+  defender.vx += Math.sign(defender.x - attacker.x || attacker.facing) * knock;
+  defender.vy += lift;
+  defender.stun = defender.guarding ? 0.12 : 0.32;
+  defender.invuln = 0.18;
+  defender.model.setAnim(defender.guarding ? 'guard' : 'hit');
+  if (defender.hp <= 0) {
+    defender.alive = false;
+    defender.model.setAnim('hit');
+  }
+}
+
+export function updateCombatant(c, dt, bounds) {
+  // Timers
+  c.attackTimer = Math.max(0, c.attackTimer - dt);
+  c.stun = Math.max(0, c.stun - dt);
+  c.invuln = Math.max(0, c.invuln - dt);
+  for (const k of Object.keys(c.cooldown)) {
+    c.cooldown[k] = Math.max(0, c.cooldown[k] - dt);
+  }
+  c.stamina = Math.min(c.maxStamina, c.stamina + dt * 12);
+
+  if (!c.alive) {
+    sync(c);
+    c.model.animate(dt, {});
+    return;
+  }
+
+  c.guarding = !!(c.input.guard && c.attackTimer <= 0 && c.stun <= 0);
+
+  if (c.stun <= 0 && c.attackTimer <= 0) {
+    if (c.input.punch) startAttack(c, 'punch');
+    else if (c.input.kick) startAttack(c, 'kick');
+    else if (c.input.special) startAttack(c, 'special');
+    else if (c.input.dash) startAttack(c, 'dash');
+  }
+
+  const move = (c.input.right ? 1 : 0) - (c.input.left ? 1 : 0);
+  if (c.stun <= 0 && c.attackTimer <= 0 && !c.guarding) {
+    c.vx += move * 55 * dt;
+    c.vx = THREE.MathUtils.clamp(c.vx, -9, 9);
+    if (move) c.facing = move;
+  } else if (c.attackId !== 'dash') {
+    c.vx *= Math.max(0, 1 - 8 * dt);
+  }
+
+  if (c.input.up && !c.airborne && c.stun <= 0) {
+    c.vy = 8.5;
+    c.airborne = true;
+  }
+
+  c.vy -= 22 * dt;
+  c.x += c.vx * dt;
+  c.y += c.vy * dt;
+  if (c.y <= 0) {
+    c.y = 0;
+    c.vy = 0;
+    c.airborne = false;
+  }
+
+  const radius = bounds?.radius || 9;
+  c.x = THREE.MathUtils.clamp(c.x, -radius, radius);
+
+  const moving = Math.abs(c.vx) > 0.4 && c.attackTimer <= 0;
+  c.model.animate(dt, {
+    moving,
+    sprint: Math.abs(c.vx) > 6,
+    moveSpeed: Math.min(1, Math.abs(c.vx) / 9),
+    airborne: c.airborne,
+    guarding: c.guarding
+  });
+  if (c.guarding) c.model.setAnim('guard');
+  sync(c);
+}
+
+export function resolveRealmCombat(a, b, fx, dt) {
+  // Melee windows
+  for (const [atk, def] of [[a, b], [b, a]]) {
+    if (!atk.attackId || atk.attackTimer <= 0 || atk.attackHit) continue;
+    const id = atk.attackId;
+    const progress = 1 - atk.attackTimer / (id === 'kick' ? 0.36 : id === 'special' ? 0.55 : id === 'dash' ? 0.3 : 0.28);
+    if (progress < 0.25 || progress > 0.8) continue;
+    const dx = def.x - atk.x;
+    const dy = def.y - atk.y;
+    const reach = id === 'kick' ? 2.4 : id === 'dash' ? 2.6 : id === 'special' ? 3.2 : 2.0;
+    if (Math.sign(dx || atk.facing) !== atk.facing && Math.abs(dx) > 0.5) continue;
+    if (Math.abs(dx) > reach || Math.abs(dy) > 1.6) continue;
+    atk.attackHit = true;
+    const dmg = id === 'kick' ? 14 : id === 'dash' ? 16 : id === 'special' ? 22 : 9;
+    const knock = id === 'special' ? 8 : id === 'dash' ? 7 : 4.5;
+    const lift = id === 'kick' ? 5 : id === 'special' ? 3 : 1.5;
+    applyHit(atk, def, dmg, knock, lift);
+    fx?.flash?.(def.x, def.y + 1.1, atk.def?.visual?.aura || 0x38bdf8);
+    fx?.spark?.(def.x, def.y + 1.1);
+  }
+
+  // Face each other lightly
+  if (a.alive && b.alive) {
+    a.facing = b.x >= a.x ? 1 : -1;
+    b.facing = a.x >= b.x ? 1 : -1;
+  }
+}
+
+export function updateCombatCpu(cpu, foe, difficulty = 'normal') {
+  if (!cpu.alive || cpu.stun > 0) return;
+  const dx = foe.x - cpu.x;
+  const dist = Math.abs(dx);
+  cpu.facing = dx >= 0 ? 1 : -1;
+  cpu.input.left = false;
+  cpu.input.right = false;
+  cpu.input.up = false;
+  cpu.input.punch = false;
+  cpu.input.kick = false;
+  cpu.input.special = false;
+  cpu.input.dash = false;
+  cpu.input.guard = false;
+
+  const aggro = difficulty === 'hard' ? 1.25 : difficulty === 'easy' ? 0.65 : 1;
+  if (dist > 3.2) {
+    if (dx > 0) cpu.input.right = true;
+    else cpu.input.left = true;
+    if (dist > 5 && Math.random() < 0.02 * aggro) cpu.input.dash = true;
+  } else if (dist < 1.4) {
+    if (dx > 0) cpu.input.left = Math.random() < 0.4;
+    else cpu.input.right = Math.random() < 0.4;
+  }
+
+  if (foe.attackTimer > 0 && dist < 2.8 && Math.random() < 0.04 * aggro) {
+    cpu.input.guard = true;
+  } else if (dist < 2.3 && Math.random() < 0.035 * aggro) {
+    const r = Math.random();
+    if (r < 0.45) cpu.input.punch = true;
+    else if (r < 0.75) cpu.input.kick = true;
+    else if (cpu.stamina > 30) cpu.input.special = true;
+  }
+
+  if (foe.y > 0.8 && dist < 3 && Math.random() < 0.02) cpu.input.up = true;
+}
+
+export function createBattleFx(scene) {
+  const flashes = [];
+  const sparks = [];
+
+  function flash(x, y, color = 0xffe08a) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 8, 6),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 })
+    );
+    mesh.position.set(x, y, 0);
+    scene.add(mesh);
+    flashes.push({ mesh, life: 0.18 });
+  }
+
+  function spark(x, y) {
+    for (let i = 0; i < 6; i++) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 4, 4),
+        new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
+      );
+      mesh.position.set(x, y, 0);
+      scene.add(mesh);
+      sparks.push({
+        mesh,
+        vx: (Math.random() - 0.5) * 6,
+        vy: Math.random() * 5,
+        life: 0.35 + Math.random() * 0.2
+      });
+    }
+  }
+
+  function update(dt) {
+    for (let i = flashes.length - 1; i >= 0; i--) {
+      const f = flashes[i];
+      f.life -= dt;
+      f.mesh.material.opacity = Math.max(0, f.life * 4);
+      f.mesh.scale.multiplyScalar(1 + dt * 4);
+      if (f.life <= 0) {
+        scene.remove(f.mesh);
+        f.mesh.geometry.dispose();
+        f.mesh.material.dispose();
+        flashes.splice(i, 1);
+      }
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.life -= dt;
+      s.vy -= 12 * dt;
+      s.mesh.position.x += s.vx * dt;
+      s.mesh.position.y += s.vy * dt;
+      if (s.life <= 0) {
+        scene.remove(s.mesh);
+        s.mesh.geometry.dispose();
+        s.mesh.material.dispose();
+        sparks.splice(i, 1);
+      }
+    }
+  }
+
+  function dispose() {
+    for (const f of flashes) {
+      scene.remove(f.mesh);
+      f.mesh.geometry.dispose();
+      f.mesh.material.dispose();
+    }
+    for (const s of sparks) {
+      scene.remove(s.mesh);
+      s.mesh.geometry.dispose();
+      s.mesh.material.dispose();
+    }
+    flashes.length = 0;
+    sparks.length = 0;
+  }
+
+  return { flash, spark, update, dispose };
+}
+
+export function createBattleStage(scene, biome = 'city') {
+  const root = new THREE.Group();
+  scene.add(root);
+  scene.background = new THREE.Color(
+    biome === 'forest' ? 0x87a878 : biome === 'mountain' ? 0x9aa7b5 : 0x87b7d9
+  );
+  scene.fog = new THREE.Fog(scene.background.getHex(), 24, 70);
+
+  root.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.1);
+  sun.position.set(8, 18, 10);
+  sun.castShadow = true;
+  root.add(sun);
+
+  const floorColor = biome === 'forest' ? 0x3f6b3a : biome === 'mountain' ? 0x6b7280 : 0xb8c0c8;
+  const floor = new THREE.Mesh(
+    new THREE.CylinderGeometry(10, 10, 0.4, 40),
+    new THREE.MeshStandardMaterial({ color: floorColor, roughness: 0.9 })
+  );
+  floor.position.y = -0.2;
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(9.6, 0.08, 8, 48),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x334155, emissiveIntensity: 0.2 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.02;
+  root.add(ring);
+
+  // Simple backdrop props
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const prop = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 2 + (i % 3), 1.4),
+      new THREE.MeshStandardMaterial({ color: biome === 'forest' ? 0x2f4f2f : 0x64748b, roughness: 0.85 })
+    );
+    prop.position.set(Math.cos(a) * 14, 1, Math.sin(a) * 14);
+    prop.castShadow = true;
+    root.add(prop);
+  }
+
+  return {
+    root,
+    bounds: { radius: 9, floorY: 0 },
+    dispose() {
+      scene.remove(root);
+      root.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+    }
+  };
+}
+
+export const REALM_MATCH = { ROUND_TIME: 90 };

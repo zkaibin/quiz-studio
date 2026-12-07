@@ -1,15 +1,10 @@
-// Embedded boss battles for Realm Quest — reuses Arena Clash combat stack.
+// Embedded boss battles for Realm Quest — native characters + combat.
 import * as THREE from './vendor/three/three.module.min.js';
 import {
-  createFighter, disposeFighter, updateFighter, resolveCombat, updateCpu, resetFighter, MATCH, setArenaSfx
-} from './arena-combat.js';
-import { createArenaWorld } from './arena-world.js';
-import { createArenaFx } from './arena-fx.js';
-import { createArenaAudio } from './arena-audio.js';
-import { preloadArenaVrm } from './arena-vrm.js';
-import {
-  buildPlayerFighterDef, playerUnlockedIds, bossFighter, bossUnlockedIds, getBoss
-} from './realm-roster.js';
+  createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
+  updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH
+} from './realm-combat.js';
+import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js';
 
 /**
  * Run a one-shot boss fight inside `hostEl`.
@@ -25,10 +20,8 @@ export async function runRealmBattle({
   const boss = getBoss(bossId);
   if (!boss) throw new Error(`Unknown boss ${bossId}`);
 
-  await preloadArenaVrm();
-
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -37,62 +30,41 @@ export async function runRealmBattle({
   hostEl.innerHTML = '';
   hostEl.appendChild(renderer.domElement);
 
-  const stageId = boss.biome === 'forest' ? 'dojo'
-    : boss.biome === 'mountain' ? 'crater'
-      : 'budokai';
-  const world = createArenaWorld({ scene, renderer, stageId });
-  const fx = createArenaFx({ scene });
-  const audio = createArenaAudio();
-  setArenaSfx(audio);
-  audio.resume();
-  audio.startCrowd();
+  const stage = createBattleStage(scene, boss.biome || 'city');
+  const fx = createBattleFx(scene);
 
-  const playerDef = buildPlayerFighterDef(avatar);
-  const foeDef = bossFighter(boss);
+  const playerDef = buildPlayerDef(avatar);
+  const foeDef = getBossDef(boss);
 
-  const p1 = await createFighter({
-    scene,
-    fighterDef: playerDef,
-    side: 'p1',
-    unlockedIds: playerUnlockedIds(playerDef),
-    control: 'human'
-  });
-  const p2 = await createFighter({
-    scene,
-    fighterId: foeDef.id,
-    side: 'p2',
-    unlockedIds: bossUnlockedIds(foeDef),
-    control: 'cpu'
-  });
-  resetFighter(p1, 'p1');
-  resetFighter(p2, 'p2');
+  const p1 = createCombatant({ scene, def: playerDef, side: 'p1', control: 'human' });
+  const p2 = createCombatant({ scene, def: foeDef, side: 'p2', control: 'cpu' });
+  resetCombatant(p1, 'p1');
+  resetCombatant(p2, 'p2');
 
-  // Scale bosses from content (hpMul / difficulty) for live-ops tuning
   const hpMul = Number(boss.hpMul) > 0 ? Number(boss.hpMul) : 1;
   p2.maxHp = Math.round(p2.maxHp * hpMul);
   p2.hp = p2.maxHp;
-  const cpuDifficulty = boss.difficulty || (boss.id === 'peak_echo' ? 'hard' : 'normal');
+  const cpuDifficulty = boss.difficulty || 'normal';
 
   const keys = Object.create(null);
-  const onKeyDown = (e) => { keys[e.code] = true; };
+  const onKeyDown = (e) => {
+    keys[e.code] = true;
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  };
   const onKeyUp = (e) => { keys[e.code] = false; };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 
-  function syncHumanInput(f) {
+  function syncHuman(f) {
     f.input.left = !!(keys.KeyA || keys.ArrowLeft);
     f.input.right = !!(keys.KeyD || keys.ArrowRight);
-    f.input.up = !!(keys.KeyW || keys.ArrowUp);
+    f.input.up = !!(keys.KeyW || keys.ArrowUp || keys.Space);
     f.input.down = !!(keys.KeyS || keys.ArrowDown);
     f.input.punch = !!keys.KeyJ;
     f.input.kick = !!keys.KeyK;
-    f.input.skill1 = !!keys.KeyU;
-    f.input.skill2 = !!keys.KeyI;
-    f.input.special1 = !!keys.KeyO;
-    f.input.special2 = !!keys.KeyP;
-    f.input.guard = !!keys.KeyL || !!keys.ShiftLeft;
-    f.input.axisX = (f.input.right ? 1 : 0) - (f.input.left ? 1 : 0);
-    f.input.axisZ = (f.input.down ? 1 : 0) - (f.input.up ? 1 : 0);
+    f.input.dash = !!keys.KeyI || !!keys.KeyL;
+    f.input.special = !!keys.KeyO || !!keys.KeyP;
+    f.input.guard = !!keys.KeyU || !!keys.ShiftLeft || !!keys.ShiftRight;
   }
 
   function resize() {
@@ -108,29 +80,24 @@ export async function runRealmBattle({
   if (hud) {
     hud.p1Name.textContent = playerDef.name;
     hud.p2Name.textContent = foeDef.name;
-    hud.sub1.textContent = playerDef.specials?.[0] || 'Fighter';
-    hud.sub2.textContent = foeDef.specials?.[0] || 'Boss';
+    hud.sub1.textContent = playerDef.blurb || 'Traveler';
+    hud.sub2.textContent = foeDef.blurb || 'Boss';
     hud.root.hidden = false;
   }
 
   onStatus?.(`Fight! ${playerDef.name} vs ${foeDef.name}`);
-  audio.fight();
 
-  let timeLeft = MATCH.ROUND_TIME;
+  let timeLeft = REALM_MATCH.ROUND_TIME;
   let ended = null;
   let raf = 0;
   let last = performance.now();
 
   function paintHud() {
     if (!hud) return;
-    const p1hp = Math.max(0, p1.hp / p1.maxHp);
-    const p2hp = Math.max(0, p2.hp / p2.maxHp);
-    const p1en = Math.max(0, p1.energy / p1.maxEnergy);
-    const p2en = Math.max(0, p2.energy / p2.maxEnergy);
-    hud.p1Hp.style.transform = `scaleX(${p1hp})`;
-    hud.p2Hp.style.transform = `scaleX(${p2hp})`;
-    hud.p1En.style.transform = `scaleX(${p1en})`;
-    hud.p2En.style.transform = `scaleX(${p2en})`;
+    hud.p1Hp.style.transform = `scaleX(${Math.max(0, p1.hp / p1.maxHp)})`;
+    hud.p2Hp.style.transform = `scaleX(${Math.max(0, p2.hp / p2.maxHp)})`;
+    hud.p1En.style.transform = `scaleX(${Math.max(0, p1.stamina / p1.maxStamina)})`;
+    hud.p2En.style.transform = `scaleX(${Math.max(0, p2.stamina / p2.maxStamina)})`;
     hud.p1HpVal.textContent = Math.ceil(p1.hp);
     hud.p2HpVal.textContent = Math.ceil(p2.hp);
     hud.timer.textContent = String(Math.ceil(timeLeft));
@@ -139,12 +106,8 @@ export async function runRealmBattle({
   function finish(result) {
     if (ended) return;
     ended = result;
-    if (result === 'win') audio.victory();
-    else if (result === 'loss') audio.defeat();
-    else audio.ko();
+    if (result === 'win') p1.model.setAnim('victory');
   }
-
-  const camMode = { dist: 14, height: 5.2 };
 
   function frame(now) {
     if (ended) return;
@@ -152,22 +115,16 @@ export async function runRealmBattle({
     last = now;
     timeLeft -= dt;
 
-    syncHumanInput(p1);
-    updateCpu(p2, p1, cpuDifficulty);
-    updateFighter(p1, dt, world.bounds, true);
-    updateFighter(p2, dt, world.bounds, true);
-    resolveCombat(p1, p2, fx, dt);
-    if (p1.alive && p2.alive) {
-      p1.facing = p2.x >= p1.x ? 1 : -1;
-      p2.facing = p1.x >= p2.x ? 1 : -1;
-      p1.model?.setFacing?.(p1.facing);
-      p2.model?.setFacing?.(p2.facing);
-    }
-    world.update?.(dt, performance.now() * 0.001);
+    syncHuman(p1);
+    updateCombatCpu(p2, p1, cpuDifficulty);
+    updateCombatant(p1, dt, stage.bounds);
+    updateCombatant(p2, dt, stage.bounds);
+    resolveRealmCombat(p1, p2, fx, dt);
+    fx.update(dt);
 
     const midX = (p1.x + p2.x) * 0.5;
-    const midY = (p1.y + p2.y) * 0.5 + 1.2;
-    camera.position.set(midX, midY + camMode.height, camMode.dist);
+    const midY = Math.max(p1.y, p2.y) * 0.5 + 1.3;
+    camera.position.set(midX, midY + 4.8, 13.5);
     camera.lookAt(midX, midY, 0);
 
     paintHud();
@@ -186,7 +143,6 @@ export async function runRealmBattle({
 
   raf = requestAnimationFrame(frame);
 
-  // Wait until ended
   await new Promise((resolve) => {
     const check = () => {
       if (ended) resolve();
@@ -199,13 +155,10 @@ export async function runRealmBattle({
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('resize', resize);
-  disposeFighter(p1, scene);
-  disposeFighter(p2, scene);
-  world.dispose?.();
-  fx.dispose?.();
-  audio.stopCrowd();
-  audio.dispose();
-  setArenaSfx(null);
+  disposeCombatant(p1, scene);
+  disposeCombatant(p2, scene);
+  stage.dispose();
+  fx.dispose();
   if (hud) hud.root.hidden = true;
   hostEl.innerHTML = '';
   renderer.dispose();

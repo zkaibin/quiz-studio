@@ -10,9 +10,9 @@
     { "id": "guide", "x": 2, "z": 4, "color": "#38bdf8", "label": "Realm Guide", "kind": "npc" },
     { "id": "lake_dock", "x": -58, "z": 6, "color": "#2dd4bf", "label": "Lake Dock", "kind": "landmark" },
     { "id": "mountain_shrine", "x": 10, "z": 88, "color": "#fbbf24", "label": "Mountain Shrine", "kind": "landmark" },
-    { "id": "boss_city", "x": 18, "z": 8, "color": "#f472b6", "label": "City Echo", "kind": "boss", "bossId": "city_echo" },
-    { "id": "boss_forest", "x": 78, "z": 12, "color": "#4ade80", "label": "Forest Echo", "kind": "boss", "bossId": "forest_echo" },
-    { "id": "boss_peak", "x": 12, "z": 92, "color": "#f97316", "label": "Peak Echo", "kind": "boss", "bossId": "peak_echo" }
+    { "id": "boss_city", "x": 18, "z": 8, "color": "#f472b6", "label": "Street Phantom", "kind": "boss", "bossId": "city_echo" },
+    { "id": "boss_forest", "x": 78, "z": 12, "color": "#4ade80", "label": "Verdant Fist", "kind": "boss", "bossId": "forest_echo" },
+    { "id": "boss_peak", "x": 12, "z": 92, "color": "#f97316", "label": "Peak Sovereign", "kind": "boss", "bossId": "peak_echo" }
   ],
   "relics": [
     { "id": "relic_0", "x": 52, "z": 8 },

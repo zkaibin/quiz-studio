@@ -4,38 +4,77 @@
     {
       "id": "city_echo",
       "missionId": "battle_city",
-      "title": "City Echo",
-      "fighterId": "android18",
+      "title": "Street Phantom",
+      "characterId": "street_phantom",
       "biome": "city",
       "position": { "x": 18, "z": 8 },
       "blurb": "A precise street champion waits near the plaza towers.",
       "xpReward": 80,
       "difficulty": "normal",
-      "hpMul": 1
+      "hpMul": 1,
+      "visual": {
+        "hairStyle": "short",
+        "hair": "#fde68a",
+        "skin": "#f0c7a0",
+        "outfit": "#2563eb",
+        "pants": "#1e293b",
+        "boots": "#ea580c",
+        "accent": "#ea580c",
+        "aura": "#f472b6",
+        "eyeColor": "#1d4ed8",
+        "height": 1.66,
+        "build": "athletic"
+      }
     },
     {
       "id": "forest_echo",
       "missionId": "battle_forest",
-      "title": "Forest Echo",
-      "fighterId": "piccolo",
+      "title": "Verdant Fist",
+      "characterId": "verdant_fist",
       "biome": "forest",
       "position": { "x": 78, "z": 12 },
       "blurb": "A green mentor spirit guards the deep grove.",
       "xpReward": 100,
       "difficulty": "normal",
-      "hpMul": 1.1
+      "hpMul": 1.1,
+      "visual": {
+        "hairStyle": "bald",
+        "hair": "#3f6212",
+        "skin": "#4d7c0f",
+        "outfit": "#5b21b6",
+        "pants": "#4c1d95",
+        "boots": "#f8fafc",
+        "accent": "#f8fafc",
+        "aura": "#a3e635",
+        "eyeColor": "#14532d",
+        "height": 1.92,
+        "build": "tall"
+      }
     },
     {
       "id": "peak_echo",
       "missionId": "battle_peak",
-      "title": "Peak Echo",
-      "fighterId": "goku",
+      "title": "Peak Sovereign",
+      "characterId": "peak_sovereign",
       "biome": "mountain",
       "position": { "x": 12, "z": 92 },
       "blurb": "The mountain shrine answers only to a true challenger.",
       "xpReward": 140,
       "difficulty": "hard",
-      "hpMul": 1.25
+      "hpMul": 1.25,
+      "visual": {
+        "hairStyle": "spiky",
+        "hair": "#0f0d0c",
+        "skin": "#e8b070",
+        "outfit": "#f97316",
+        "pants": "#ea580c",
+        "boots": "#1e3a8a",
+        "accent": "#1e3a8a",
+        "aura": "#38bdf8",
+        "eyeColor": "#0f172a",
+        "height": 1.78,
+        "build": "athletic"
+      }
     }
   ]
 }

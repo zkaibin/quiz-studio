@@ -339,9 +339,9 @@ export function createRealmWorld({ scene, worldConfig = null }) {
       { id: 'guide', x: 2, z: 4, color: '#38bdf8', label: 'Realm Guide' },
       { id: 'lake_dock', x: -58, z: 6, color: '#2dd4bf', label: 'Lake Dock' },
       { id: 'mountain_shrine', x: 10, z: 88, color: '#fbbf24', label: 'Mountain Shrine' },
-      { id: 'boss_city', x: 18, z: 8, color: '#f472b6', label: 'City Echo', bossId: 'city_echo' },
-      { id: 'boss_forest', x: 78, z: 12, color: '#4ade80', label: 'Forest Echo', bossId: 'forest_echo' },
-      { id: 'boss_peak', x: 12, z: 92, color: '#f97316', label: 'Peak Echo', bossId: 'peak_echo' }
+      { id: 'boss_city', x: 18, z: 8, color: '#f472b6', label: 'Street Phantom', bossId: 'city_echo' },
+      { id: 'boss_forest', x: 78, z: 12, color: '#4ade80', label: 'Verdant Fist', bossId: 'forest_echo' },
+      { id: 'boss_peak', x: 12, z: 92, color: '#f97316', label: 'Peak Sovereign', bossId: 'peak_echo' }
     ];
   for (const m of markerDefs) {
     const group = addMarker(m.id, m.x, m.z, parseColor(m.color, 0x38bdf8), m.label || m.id);
