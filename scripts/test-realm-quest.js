@@ -111,6 +111,7 @@ async function main() {
   const zoomLock = await import('../js/realm-browser-zoom.js');
   assert(typeof zoomLock.lockBrowserZoom === 'function', 'browser zoom lock export');
   assert(typeof zoomLock.hardenPlaySurface === 'function', 'play surface harden export');
+  assert(typeof zoomLock.resetLayoutScale === 'function', 'zoom reset export');
   {
     const css = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'css', 'realm-adventure.css'), 'utf8');
     assert(css.includes('-webkit-touch-callout: none'), 'css disables iOS touch callout');
@@ -128,9 +129,21 @@ async function main() {
   // Camera-view-up: map matches 3D screen left/right (default yaw=π looks +Z)
   {
     assert(typeof minimap.viewBasis === 'function', 'viewBasis export');
+    assert(typeof minimap.viewBearing === 'function', 'viewBearing export');
     const basis = minimap.viewBasis(Math.PI);
     assert(Math.abs(basis.fz - 1) < 1e-9 && Math.abs(basis.fx) < 1e-9, 'default view forward is +Z');
     assert(Math.abs(basis.rx + 1) < 1e-9 && Math.abs(basis.rz) < 1e-9, 'default view right is -X');
+
+    // Facing world +X is SCREEN LEFT when looking +Z — chevron must point left (not right)
+    const faceEast = minimap.viewBearing(Math.sin(Math.PI / 2), Math.cos(Math.PI / 2), Math.PI);
+    assert(faceEast < -1, 'avatar facing +X chevron points screen-left');
+    const faceWest = minimap.viewBearing(Math.sin(-Math.PI / 2), Math.cos(-Math.PI / 2), Math.PI);
+    assert(faceWest > 1, 'avatar facing -X chevron points screen-right');
+    // Goal to the screen-left of the player (+X) → arrow left, independent of avatar facing
+    const goalLeft = minimap.viewBearing(40, 0, Math.PI);
+    assert(goalLeft < -1, 'goal to +X bears screen-left');
+    const goalAhead = minimap.viewBearing(0, 40, Math.PI);
+    assert(Math.abs(goalAhead) < 0.05, 'goal ahead bears ~0');
 
     const fakeCanvas = {
       getContext: () => ({

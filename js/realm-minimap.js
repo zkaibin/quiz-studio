@@ -12,9 +12,12 @@ function wrapAngle(a) {
 }
 
 /**
- * Camera orbit yaw → view axes matching realm-explore movement:
+ * Camera orbit yaw → view axes matching realm-explore movement / Three.js lookAt:
  * camForward = (-sin yaw, -cos yaw), camRight = (cos yaw, -sin yaw).
  * Map up = camera forward (into the screen); map right = screen right.
+ *
+ * Note: with the default third-person rig (yaw=π looking +Z), screen-right is
+ * world -X — so geographic east is on the LEFT of both the 3D view and the map.
  */
 export function viewBasis(cameraYaw) {
   const y = Number.isFinite(cameraYaw) ? cameraYaw : Math.PI;
@@ -23,9 +26,27 @@ export function viewBasis(cameraYaw) {
     fz: -Math.cos(y),
     rx: Math.cos(y),
     rz: -Math.sin(y),
-    // World yaw the camera is looking toward (avatar face=0 aligns when yaw=π)
     lookYaw: wrapAngle(y + Math.PI)
   };
+}
+
+/** Project a world XZ offset into camera view space (right, forward). */
+export function viewProject(dx, dz, cameraYaw) {
+  const b = viewBasis(cameraYaw);
+  return {
+    right: dx * b.rx + dz * b.rz,
+    forward: dx * b.fx + dz * b.fz,
+    ...b
+  };
+}
+
+/**
+ * Bearing in the camera view: 0 = ahead (into screen), +π/2 = screen-right.
+ * Use for minimap chevron and the on-screen goal arrow so they match what you see.
+ */
+export function viewBearing(dx, dz, cameraYaw) {
+  const { right, forward } = viewProject(dx, dz, cameraYaw);
+  return Math.atan2(right, forward);
 }
 
 /**
@@ -103,8 +124,8 @@ export function createMinimap(canvas, {
 
   function cameraYaw() {
     const y = getYaw?.();
+    // Default must match createExplorer init (behind avatar facing +Z), not 0
     if (Number.isFinite(y)) return y;
-    // Default: behind an avatar facing +Z (see createExplorer init)
     return Math.PI;
   }
 
@@ -165,12 +186,13 @@ export function createMinimap(canvas, {
       { x: 80, z: -160, rx: 45, rz: 40, c: '#457a52' }
     ];
     const scale = mapScale(w, h);
-    const { lookYaw } = viewBasis(yaw);
+    // Ellipse rotation: angle of world +X in canvas space (from +canvas-x)
+    const { rx, fx } = viewBasis(yaw);
+    const ellipseRot = Math.atan2(-fx, rx);
     for (const b of blobs) {
       const p = worldToMap(b.x, b.z, w, h, px, pz, yaw);
       ctx.beginPath();
-      // Rotate ellipses with the view so land silhouette matches the 3D orientation
-      ctx.ellipse(p.x, p.y, b.rx * scale, b.rz * scale, -lookYaw, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y, b.rx * scale, b.rz * scale, ellipseRot, 0, Math.PI * 2);
       ctx.fillStyle = b.c;
       ctx.globalAlpha = 0.55;
       ctx.fill();
@@ -201,7 +223,6 @@ export function createMinimap(canvas, {
     const player = getPlayer?.();
     const yaw = cameraYaw();
     const face = avatarFacing();
-    const { lookYaw } = viewBasis(yaw);
     const px = player ? clamp(player.x, -half, half) : 0;
     const pz = player ? clamp(player.z, -half, half) : 0;
     lastPlayer = { x: px, z: pz };
@@ -253,8 +274,11 @@ export function createMinimap(canvas, {
       ctx.setLineDash([]);
     }
 
-    // Chevron: avatar facing relative to camera look (map up = into the screen)
-    const chevron = wrapAngle(face - lookYaw);
+    // Chevron: avatar forward projected into camera view (NOT face-lookYaw —
+    // that geographic formula mirrors left/right vs the Three.js camera).
+    const faceFwdX = Math.sin(face);
+    const faceFwdZ = Math.cos(face);
+    const chevron = viewBearing(faceFwdX, faceFwdZ, yaw);
     ctx.save();
     ctx.translate(pMap.x, pMap.y);
     ctx.rotate(chevron);

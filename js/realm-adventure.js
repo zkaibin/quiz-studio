@@ -15,7 +15,7 @@ import {
 } from './realm-roster.js';
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
-import { createMinimap, resolveMissionDestination } from './realm-minimap.js';
+import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
 import { lockBrowserZoom } from './realm-browser-zoom.js';
 
 const $ = (id) => document.getElementById(id);
@@ -241,7 +241,7 @@ async function startExplore() {
       getPlayer: () => playerRoot
         ? { x: playerRoot.position.x, z: playerRoot.position.z }
         : null,
-      getYaw: () => explorer?.getYaw?.() ?? 0,
+      getYaw: () => explorer?.getYaw?.() ?? Math.PI,
       getFacing: () => explorer?.getFacing?.() ?? playerRoot?.rotation.y ?? 0,
       getDestination: () => {
         const mission = getMission(progress.activeMissionId || nextMissionId(progress));
@@ -464,10 +464,9 @@ function exploreFrame(now) {
     const dx = dest.x - playerRoot.position.x;
     const dz = dest.z - playerRoot.position.z;
     const destDist = Math.hypot(dx, dz);
-    // Bearing in avatar space: +Z forward at rotation.y = 0
-    const faceYaw = explorer.getFacing?.() ?? playerRoot.rotation.y ?? 0;
-    const bearing = Math.atan2(dx, dz);
-    let rel = bearing - faceYaw;
+    // Point at the goal in CAMERA / screen space — independent of avatar facing
+    const camYaw = explorer.getYaw?.() ?? Math.PI;
+    let rel = viewBearing(dx, dz, camYaw);
     while (rel > Math.PI) rel -= Math.PI * 2;
     while (rel < -Math.PI) rel += Math.PI * 2;
     els.waypointHud.hidden = false;
@@ -476,7 +475,6 @@ function exploreFrame(now) {
     }
     if (els.waypointName) els.waypointName.textContent = dest.label || 'Goal';
     if (els.waypointDist) {
-      const ahead = Math.sin(faceYaw) * dx + Math.cos(faceYaw) * dz >= 0;
       if (destDist < 12) {
         els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E';
       } else {
