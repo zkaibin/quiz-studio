@@ -8,24 +8,40 @@ html, body {
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   -ms-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
   zoom: 1;
 }
 button { font: inherit; cursor: pointer; touch-action: manipulation; }
 .realm-game {
   position: relative; width: 100%; height: 100%; min-height: 420px; overflow: hidden;
   touch-action: none; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
 }
 .scene {
   position: absolute; inset: 0; z-index: 0;
   touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 .scene canvas {
   display: block; width: 100%; height: 100%;
   touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
-.realm-minimap canvas {
-  touch-action: none;
-  cursor: crosshair;
+.overlay input,
+.overlay textarea,
+.panel input,
+.panel textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 #battle-scene { z-index: 2; background: #142028; }
 
@@ -190,9 +206,17 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   backdrop-filter: blur(12px);
   pointer-events: auto;
   box-shadow: 0 10px 28px rgba(0,0,0,.28);
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
 }
 .realm-minimap canvas {
+  display: block; width: 116px; height: 116px; border-radius: 14px;
   pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 .realm-minimap[hidden] { display: none !important; }
 
@@ -255,9 +279,6 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 .waypoint-meta span {
   font-size: 10px; font-weight: 700; color: rgba(255,255,255,.72);
   letter-spacing: .04em; text-transform: uppercase;
-}
-.realm-minimap canvas {
-  display: block; width: 116px; height: 116px; border-radius: 14px;
 }
 .minimap-legend {
   display: flex; gap: 10px; margin-top: 6px;
@@ -371,6 +392,9 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   position: absolute; z-index: 6; inset: auto 12px 12px 12px;
   display: none; justify-content: space-between; align-items: flex-end;
   pointer-events: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
 }
 .touch-controls[hidden] { display: none !important; }
 .touch-controls:not([hidden]) { display: flex; }
