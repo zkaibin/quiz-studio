@@ -1,12 +1,36 @@
-// Procedural Realm Quest characters — polished male/female kits + pose animation.
-// Intentionally independent from Arena Clash / VRM so both can merge later.
+// Procedural Realm Quest characters — cartoon toon shading, clear neck, male/female kits.
 import * as THREE from './vendor/three/three.module.min.js';
 
+/** Shared 3-step cel shade ramp (black / mid / lit) for MeshToonMaterial. */
+let sharedGradientMap = null;
+function toonGradientMap() {
+  if (sharedGradientMap) return sharedGradientMap;
+  const data = new Uint8Array([
+    90, 90, 95, 255,
+    170, 170, 175, 255,
+    255, 255, 255, 255
+  ]);
+  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  sharedGradientMap = tex;
+  return sharedGradientMap;
+}
+
 function mat(color, opts = {}) {
-  return new THREE.MeshStandardMaterial({
+  if (opts.basic) {
+    return new THREE.MeshBasicMaterial({
+      color,
+      transparent: !!opts.transparent,
+      opacity: opts.opacity ?? 1,
+      depthWrite: opts.depthWrite !== false
+    });
+  }
+  // Cartoon look via Three.js MeshToonMaterial + stepped gradientMap
+  return new THREE.MeshToonMaterial({
     color,
-    roughness: opts.roughness ?? 0.62,
-    metalness: opts.metalness ?? 0.06,
+    gradientMap: toonGradientMap(),
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0
   });
@@ -17,6 +41,24 @@ function limb(geo, material, name) {
   mesh.name = name;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Soft black outline (inverted hull) for cartoon edges. */
+function withOutline(mesh, scale = 1.06) {
+  if (!mesh?.geometry) return mesh;
+  const outline = new THREE.Mesh(
+    mesh.geometry,
+    new THREE.MeshBasicMaterial({
+      color: 0x1a1520,
+      side: THREE.BackSide
+    })
+  );
+  outline.name = `${mesh.name || 'mesh'}_outline`;
+  outline.scale.setScalar(scale);
+  outline.castShadow = false;
+  outline.receiveShadow = false;
+  mesh.add(outline);
   return mesh;
 }
 
@@ -40,30 +82,32 @@ function resolveFigure(v = {}) {
   const raw = String(v.figure || v.bodyStyle || v.gender || '').toLowerCase();
   if (raw === 'feminine' || raw === 'female' || raw === 'f') return 'feminine';
   if (raw === 'masculine' || raw === 'male' || raw === 'm') return 'masculine';
-  // Infer from hair when older presets omit figure
   if (['long', 'bun', 'ponytail', 'bob', 'wavy'].includes(v.hairStyle)) return 'feminine';
   return 'masculine';
 }
 
 const HAIR_BUILDERS = {
+  // Hair sits on the CROWN — leaves forehead/face open so the head reads clearly
   short(color, figure) {
     const g = new THREE.Group();
-    const m = mat(color, { roughness: 0.78 });
-    const dark = mat(shade(color, 0.72), { roughness: 0.82 });
-    const cap = limb(new THREE.SphereGeometry(0.23, 16, 12), m, 'hair_cap');
-    cap.scale.set(1.02, 0.78, 1.08);
-    cap.position.y = 0.05;
+    const m = mat(color);
+    const dark = mat(shade(color, 0.7));
+    // Full scalp bowl — covers crown + back so rear camera isn't bald
+    const cap = withOutline(limb(new THREE.SphereGeometry(0.205, 16, 12), m, 'hair_cap'), 1.05);
+    cap.scale.set(1.08, 0.78, 1.12);
+    cap.position.set(0, 0.06, -0.02);
     g.add(cap);
-    // Neat fringe
-    const fringe = limb(new THREE.BoxGeometry(0.34, 0.08, 0.12), m, 'fringe');
-    fringe.position.set(0, 0.06, 0.16);
+    const back = withOutline(limb(new THREE.SphereGeometry(0.16, 12, 10), dark, 'hair_back'), 1.04);
+    back.scale.set(1.15, 0.85, 0.7);
+    back.position.set(0, -0.02, -0.12);
+    g.add(back);
+    const fringe = withOutline(limb(new THREE.BoxGeometry(0.24, 0.045, 0.07), m, 'fringe'), 1.04);
+    fringe.position.set(0, 0.1, 0.14);
     fringe.rotation.x = -0.35;
     g.add(fringe);
     if (figure === 'masculine') {
-      const side = limb(new THREE.BoxGeometry(0.08, 0.14, 0.18), dark, 'sideburn');
-      [[-0.18, -0.02, 0.05], [0.18, -0.02, 0.05]].forEach(([x, y, z], i) => {
-        const s = side.clone();
-        s.name = `sideburn_${i}`;
+      [[-0.17, 0.0, 0.04], [0.17, 0.0, 0.04]].forEach(([x, y, z], i) => {
+        const s = withOutline(limb(new THREE.BoxGeometry(0.055, 0.09, 0.1), dark, `sideburn_${i}`), 1.04);
         s.position.set(x, y, z);
         g.add(s);
       });
@@ -72,92 +116,105 @@ const HAIR_BUILDERS = {
   },
   undercut(color) {
     const g = new THREE.Group();
-    const m = mat(color, { roughness: 0.75 });
-    const top = limb(new THREE.SphereGeometry(0.2, 14, 10), m, 'hair_top');
-    top.scale.set(0.95, 0.55, 1.05);
-    top.position.set(0, 0.1, 0.02);
+    const m = mat(color);
+    const dark = mat(shade(color, 0.75));
+    const top = withOutline(limb(new THREE.SphereGeometry(0.19, 14, 10), m, 'hair_top'), 1.05);
+    top.scale.set(1.0, 0.55, 1.05);
+    top.position.set(0, 0.1, 0);
     g.add(top);
-    const sweep = limb(new THREE.BoxGeometry(0.28, 0.1, 0.22), m, 'sweep');
-    sweep.position.set(0.04, 0.12, 0.08);
-    sweep.rotation.set(-0.4, 0.15, 0.2);
+    const back = withOutline(limb(new THREE.SphereGeometry(0.14, 10, 8), dark, 'hair_back'), 1.04);
+    back.scale.set(1.1, 0.7, 0.65);
+    back.position.set(0, 0.0, -0.12);
+    g.add(back);
+    const sweep = withOutline(limb(new THREE.BoxGeometry(0.24, 0.08, 0.16), m, 'sweep'), 1.04);
+    sweep.position.set(0.05, 0.14, 0.05);
+    sweep.rotation.set(-0.35, 0.2, 0.25);
     g.add(sweep);
     return g;
   },
   spiky(color) {
     const g = new THREE.Group();
-    const m = mat(color, { roughness: 0.8 });
-    g.add(limb(new THREE.SphereGeometry(0.2, 12, 10), m, 'hair_base'));
+    const m = mat(color);
+    const base = withOutline(limb(new THREE.SphereGeometry(0.18, 12, 10), m, 'hair_base'), 1.04);
+    base.position.set(0, 0.06, -0.02);
+    base.scale.set(1.05, 0.65, 1.05);
+    g.add(base);
     for (let i = 0; i < 7; i++) {
-      const spike = limb(new THREE.ConeGeometry(0.055, 0.26, 6), m, `spike_${i}`);
+      const spike = withOutline(limb(new THREE.ConeGeometry(0.05, 0.22, 6), m, `spike_${i}`), 1.05);
       const a = (i / 7) * Math.PI * 2;
-      spike.position.set(Math.cos(a) * 0.11, 0.16 + (i % 2) * 0.04, Math.sin(a) * 0.1);
-      spike.rotation.z = Math.cos(a) * 0.55;
-      spike.rotation.x = -0.55;
+      spike.position.set(Math.cos(a) * 0.1, 0.18 + (i % 2) * 0.03, Math.sin(a) * 0.08 - 0.02);
+      spike.rotation.z = Math.cos(a) * 0.5;
+      spike.rotation.x = -0.5;
       g.add(spike);
     }
     return g;
   },
   long(color) {
     const g = new THREE.Group();
-    const m = mat(color, { roughness: 0.8 });
-    const soft = mat(shade(color, 1.08), { roughness: 0.86 });
-    const top = limb(new THREE.SphereGeometry(0.235, 16, 12), m, 'hair_top');
-    top.scale.set(1.05, 0.85, 1.1);
-    top.position.y = 0.04;
+    const m = mat(color);
+    const soft = mat(shade(color, 1.06));
+    const top = withOutline(limb(new THREE.SphereGeometry(0.2, 16, 12), m, 'hair_top'), 1.05);
+    top.scale.set(1.08, 0.7, 1.1);
+    top.position.y = 0.12;
     g.add(top);
-    const curtain = limb(new THREE.CapsuleGeometry(0.13, 0.42, 6, 10), soft, 'curtain');
-    curtain.position.set(0, -0.18, -0.1);
-    curtain.scale.set(1.35, 1, 0.75);
+    // Back fall — behind the neck, not swallowing the torso front
+    const curtain = withOutline(limb(new THREE.CapsuleGeometry(0.11, 0.38, 6, 10), soft, 'curtain'), 1.04);
+    curtain.position.set(0, -0.08, -0.14);
+    curtain.scale.set(1.25, 1, 0.7);
     g.add(curtain);
-    [[-0.14, -0.12, 0.1], [0.14, -0.12, 0.1]].forEach(([x, y, z], i) => {
-      const lock = limb(new THREE.CapsuleGeometry(0.045, 0.28, 4, 8), m, `front_lock_${i}`);
+    [[-0.12, 0.02, 0.12], [0.12, 0.02, 0.12]].forEach(([x, y, z], i) => {
+      const lock = withOutline(limb(new THREE.CapsuleGeometry(0.035, 0.2, 4, 8), m, `front_lock_${i}`), 1.04);
       lock.position.set(x, y, z);
-      lock.rotation.x = 0.25;
+      lock.rotation.x = 0.35;
       g.add(lock);
     });
     return g;
   },
   wavy(color) {
     const g = HAIR_BUILDERS.long(color);
-    const m = mat(color, { roughness: 0.84 });
+    const m = mat(color);
     for (let i = 0; i < 4; i++) {
-      const wave = limb(new THREE.SphereGeometry(0.07, 10, 8), m, `wave_${i}`);
-      wave.position.set((i % 2 ? 1 : -1) * 0.16, -0.22 - i * 0.05, -0.12);
+      const wave = withOutline(limb(new THREE.SphereGeometry(0.06, 10, 8), m, `wave_${i}`), 1.04);
+      wave.position.set((i % 2 ? 1 : -1) * 0.15, -0.12 - i * 0.05, -0.14);
       g.add(wave);
     }
     return g;
   },
   ponytail(color) {
     const g = new THREE.Group();
-    const m = mat(color, { roughness: 0.8 });
-    const top = limb(new THREE.SphereGeometry(0.22, 14, 12), m, 'hair_top');
-    top.scale.set(1.05, 0.8, 1.05);
-    top.position.y = 0.04;
+    const m = mat(color);
+    const top = withOutline(limb(new THREE.SphereGeometry(0.19, 14, 12), m, 'hair_top'), 1.05);
+    top.scale.set(1.08, 0.65, 1.05);
+    top.position.y = 0.12;
     g.add(top);
-    const fringe = limb(new THREE.BoxGeometry(0.3, 0.07, 0.1), m, 'fringe');
-    fringe.position.set(0, 0.04, 0.17);
-    fringe.rotation.x = -0.4;
+    const fringe = withOutline(limb(new THREE.BoxGeometry(0.26, 0.055, 0.08), m, 'fringe'), 1.04);
+    fringe.position.set(0, 0.1, 0.15);
+    fringe.rotation.x = -0.5;
     g.add(fringe);
-    const tie = limb(new THREE.SphereGeometry(0.06, 10, 8), mat(shade(color, 0.65)), 'tie');
-    tie.position.set(0, 0.08, -0.16);
+    const tie = withOutline(limb(new THREE.SphereGeometry(0.055, 10, 8), mat(shade(color, 0.65)), 'tie'), 1.04);
+    tie.position.set(0, 0.12, -0.15);
     g.add(tie);
-    const tail = limb(new THREE.CapsuleGeometry(0.07, 0.4, 5, 8), m, 'tail');
-    tail.position.set(0, -0.14, -0.2);
+    const tail = withOutline(limb(new THREE.CapsuleGeometry(0.06, 0.36, 5, 8), m, 'tail'), 1.04);
+    tail.position.set(0, -0.08, -0.2);
     tail.rotation.x = 0.55;
     g.add(tail);
     return g;
   },
   bun(color) {
     const g = new THREE.Group();
-    const m = mat(color, { roughness: 0.8 });
-    const top = limb(new THREE.SphereGeometry(0.215, 14, 12), m, 'hair_top');
-    top.scale.set(1.05, 0.78, 1.05);
-    top.position.y = 0.03;
+    const m = mat(color);
+    const top = withOutline(limb(new THREE.SphereGeometry(0.185, 14, 12), m, 'hair_top'), 1.05);
+    top.scale.set(1.08, 0.62, 1.05);
+    top.position.y = 0.11;
     g.add(top);
-    const bun = limb(new THREE.SphereGeometry(0.11, 12, 10), m, 'bun');
-    bun.position.set(0, 0.18, -0.1);
+    const bun = withOutline(limb(new THREE.SphereGeometry(0.1, 12, 10), m, 'bun'), 1.05);
+    bun.position.set(0, 0.22, -0.1);
     g.add(bun);
-    const stick = limb(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 6), mat(0xf8fafc, { metalness: 0.4 }), 'hair_stick');
+    const stick = limb(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6),
+      mat(0xf8fafc),
+      'hair_stick'
+    );
     stick.position.copy(bun.position);
     stick.rotation.z = Math.PI / 2;
     stick.rotation.y = 0.4;
@@ -166,14 +223,14 @@ const HAIR_BUILDERS = {
   },
   bob(color) {
     const g = new THREE.Group();
-    const m = mat(color, { roughness: 0.8 });
-    const bowl = limb(new THREE.SphereGeometry(0.24, 16, 12), m, 'bob');
-    bowl.scale.set(1.08, 0.95, 1.1);
-    bowl.position.y = -0.02;
+    const m = mat(color);
+    const bowl = withOutline(limb(new THREE.SphereGeometry(0.21, 16, 12), m, 'bob'), 1.05);
+    bowl.scale.set(1.1, 0.85, 1.1);
+    bowl.position.y = 0.04;
     g.add(bowl);
-    const fringe = limb(new THREE.BoxGeometry(0.32, 0.08, 0.1), m, 'fringe');
-    fringe.position.set(0, 0.05, 0.17);
-    fringe.rotation.x = -0.25;
+    const fringe = withOutline(limb(new THREE.BoxGeometry(0.28, 0.06, 0.08), m, 'fringe'), 1.04);
+    fringe.position.set(0, 0.1, 0.15);
+    fringe.rotation.x = -0.35;
     g.add(fringe);
     return g;
   },
@@ -185,35 +242,35 @@ const HAIR_BUILDERS = {
 function figureMetrics(figure, build) {
   const base = figure === 'feminine'
     ? {
-      shoulder: 0.86,
-      chestR: 0.19,
-      chestLen: 0.34,
+      shoulder: 0.9,
+      chestR: 0.15,
+      chestLen: 0.18,
       waist: 0.78,
-      hip: 1.18,
-      legSpread: 1.12,
-      armSpread: 0.9,
-      head: 0.96,
-      jaw: 0.9,
-      neck: 0.85,
+      hip: 1.16,
+      legSpread: 1.1,
+      armSpread: 0.92,
+      head: 1.04,
+      jaw: 0.92,
+      neck: 0.95,
       limbThin: 0.9
     }
     : {
-      shoulder: 1.12,
-      chestR: 0.24,
-      chestLen: 0.4,
+      shoulder: 1.08,
+      chestR: 0.17,
+      chestLen: 0.2,
       waist: 1.0,
-      hip: 0.92,
-      legSpread: 0.95,
-      armSpread: 1.08,
+      hip: 0.94,
+      legSpread: 0.96,
+      armSpread: 1.06,
       head: 1.02,
-      jaw: 1.12,
-      neck: 1.1,
-      limbThin: 1.05
+      jaw: 1.06,
+      neck: 1.02,
+      limbThin: 1.04
     };
 
   const buildMul = build === 'compact' ? 0.92
     : build === 'tall' ? 1.08
-      : build === 'bulky' ? 1.14
+      : build === 'bulky' ? 1.12
         : 1;
   return { ...base, buildMul };
 }
@@ -221,126 +278,114 @@ function figureMetrics(figure, build) {
 function buildFace(head, {
   skin, eyeColor, figure, buildScale, metrics
 }) {
-  const skinMat = mat(skin, { roughness: 0.55 });
-  const blushMat = mat(shade(skin, 1.05), { roughness: 0.7 });
+  const skinMat = mat(skin);
 
-  // Soft jaw / cheek difference
-  const jaw = limb(
-    new THREE.SphereGeometry(0.16 * buildScale * metrics.jaw, 12, 10),
-    skinMat,
-    'jaw'
+  const jaw = withOutline(
+    limb(
+      new THREE.SphereGeometry(0.145 * buildScale * metrics.jaw, 12, 10),
+      skinMat,
+      'jaw'
+    ),
+    1.04
   );
-  jaw.scale.set(1.05, figure === 'feminine' ? 0.72 : 0.85, 0.9);
-  jaw.position.set(0, figure === 'feminine' ? -0.06 : -0.08, 0.02);
+  jaw.scale.set(1.02, figure === 'feminine' ? 0.68 : 0.8, 0.88);
+  jaw.position.set(0, -0.07 * buildScale, 0.015);
   head.add(jaw);
 
-  const neck = limb(
-    new THREE.CylinderGeometry(
-      0.07 * buildScale * metrics.neck,
-      0.09 * buildScale * metrics.neck,
-      0.12 * buildScale,
-      10
-    ),
-    skinMat,
-    'neck'
-  );
-  neck.position.y = -0.2 * buildScale;
-  head.add(neck);
-
-  // Ears
+  // Ears clear of hair bowl
   [-1, 1].forEach((side) => {
-    const ear = limb(new THREE.SphereGeometry(0.045 * buildScale, 8, 6), skinMat, side < 0 ? 'ear_l' : 'ear_r');
-    ear.scale.set(0.55, 1.1, 0.7);
-    ear.position.set(side * 0.19 * buildScale * metrics.head, 0, 0);
+    const ear = withOutline(
+      limb(new THREE.SphereGeometry(0.042 * buildScale, 8, 6), skinMat, side < 0 ? 'ear_l' : 'ear_r'),
+      1.05
+    );
+    ear.scale.set(0.5, 1.15, 0.65);
+    ear.position.set(side * 0.195 * buildScale * metrics.head, -0.01, 0);
     head.add(ear);
   });
 
-  // Brows
-  const browMat = mat(shade(skin, 0.55), { roughness: 0.85 });
+  // Cartoon brows
+  const browMat = mat(shade(skin, 0.45));
   [-1, 1].forEach((side) => {
-    const brow = limb(new THREE.BoxGeometry(0.09 * buildScale, 0.018 * buildScale, 0.03 * buildScale), browMat, `brow_${side}`);
-    brow.position.set(side * 0.075 * buildScale, 0.07 * buildScale, 0.16 * buildScale);
-    brow.rotation.z = side * (figure === 'feminine' ? 0.18 : 0.05);
+    const brow = limb(
+      new THREE.CapsuleGeometry(0.012 * buildScale, 0.07 * buildScale, 3, 6),
+      browMat,
+      `brow_${side}`
+    );
+    brow.rotation.z = Math.PI / 2 + side * (figure === 'feminine' ? 0.25 : 0.08);
+    brow.position.set(side * 0.075 * buildScale, 0.08 * buildScale, 0.155 * buildScale);
     head.add(brow);
   });
 
-  // Eyes: sclera + iris + highlight
-  const sclera = mat(0xf8fafc, { roughness: 0.35 });
-  const iris = mat(eyeColor, { roughness: 0.28, metalness: 0.1 });
-  const pupil = mat(0x0f172a, { roughness: 0.4 });
-  const shine = mat(0xffffff, { roughness: 0.2 });
+  // Big cartoon eyes
+  const sclera = mat(0xfffaf5);
+  const iris = mat(eyeColor);
+  const pupil = mat(0x111827);
+  const shine = mat(0xffffff, { basic: true });
   [-1, 1].forEach((side, i) => {
     const eye = new THREE.Group();
     eye.name = `eye_${i}`;
-    eye.position.set(side * 0.07 * buildScale, 0.025 * buildScale, 0.17 * buildScale);
-    const white = new THREE.Mesh(new THREE.SphereGeometry(0.038 * buildScale, 10, 8), sclera);
-    white.scale.set(1, figure === 'feminine' ? 1.15 : 1.05, 0.55);
+    eye.position.set(side * 0.072 * buildScale, 0.02 * buildScale, 0.168 * buildScale);
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.048 * buildScale, 12, 10), sclera);
+    white.scale.set(1, figure === 'feminine' ? 1.25 : 1.12, 0.55);
     eye.add(white);
-    const ir = new THREE.Mesh(new THREE.SphereGeometry(0.022 * buildScale, 10, 8), iris);
-    ir.position.z = 0.012 * buildScale;
+    const ir = new THREE.Mesh(new THREE.SphereGeometry(0.028 * buildScale, 12, 10), iris);
+    ir.position.z = 0.014 * buildScale;
     eye.add(ir);
-    const pu = new THREE.Mesh(new THREE.SphereGeometry(0.01 * buildScale, 8, 6), pupil);
-    pu.position.z = 0.02 * buildScale;
+    const pu = new THREE.Mesh(new THREE.SphereGeometry(0.013 * buildScale, 8, 6), pupil);
+    pu.position.z = 0.024 * buildScale;
     eye.add(pu);
-    const hi = new THREE.Mesh(new THREE.SphereGeometry(0.006 * buildScale, 6, 6), shine);
-    hi.position.set(0.008 * buildScale, 0.008 * buildScale, 0.026 * buildScale);
+    const hi = new THREE.Mesh(new THREE.SphereGeometry(0.008 * buildScale, 6, 6), shine);
+    hi.position.set(0.01 * buildScale, 0.012 * buildScale, 0.03 * buildScale);
     eye.add(hi);
     if (figure === 'feminine') {
-      const lash = limb(new THREE.BoxGeometry(0.07 * buildScale, 0.01 * buildScale, 0.02 * buildScale), mat(0x1e293b), 'lash');
-      lash.position.set(0, 0.03 * buildScale, 0.01 * buildScale);
+      const lash = limb(
+        new THREE.BoxGeometry(0.08 * buildScale, 0.012 * buildScale, 0.02 * buildScale),
+        mat(0x1e293b),
+        'lash'
+      );
+      lash.position.set(0, 0.04 * buildScale, 0.01 * buildScale);
       eye.add(lash);
     }
     head.add(eye);
   });
 
-  // Nose
-  const nose = limb(
-    new THREE.ConeGeometry(0.025 * buildScale, 0.07 * buildScale, 6),
-    mat(shade(skin, 0.92), { roughness: 0.55 }),
-    'nose'
+  const nose = withOutline(
+    limb(
+      new THREE.SphereGeometry(0.028 * buildScale, 8, 6),
+      mat(shade(skin, 0.9)),
+      'nose'
+    ),
+    1.05
   );
-  nose.rotation.x = Math.PI;
-  nose.position.set(0, -0.01 * buildScale, 0.19 * buildScale);
+  nose.scale.set(0.85, 1.1, 1.2);
+  nose.position.set(0, -0.02 * buildScale, 0.195 * buildScale);
   head.add(nose);
 
-  // Lips
-  const lipColor = figure === 'feminine' ? shade(0xe11d48, 1.1) : shade(skin, 0.82);
+  const lipColor = figure === 'feminine' ? 0xe11d48 : shade(skin, 0.8);
   const lips = limb(
-    new THREE.SphereGeometry(0.035 * buildScale, 10, 8),
-    mat(lipColor, { roughness: 0.45 }),
+    new THREE.SphereGeometry(0.038 * buildScale, 10, 8),
+    mat(lipColor),
     'lips'
   );
-  lips.scale.set(1.3, figure === 'feminine' ? 0.45 : 0.35, 0.7);
-  lips.position.set(0, -0.08 * buildScale, 0.16 * buildScale);
+  lips.scale.set(1.25, figure === 'feminine' ? 0.42 : 0.32, 0.65);
+  lips.position.set(0, -0.095 * buildScale, 0.165 * buildScale);
   head.add(lips);
 
   if (figure === 'feminine') {
     [-1, 1].forEach((side) => {
       const blush = new THREE.Mesh(
-        new THREE.CircleGeometry(0.035 * buildScale, 10),
-        new THREE.MeshBasicMaterial({ color: 0xf9a8d4, transparent: true, opacity: 0.28, depthWrite: false })
+        new THREE.CircleGeometry(0.04 * buildScale, 12),
+        new THREE.MeshBasicMaterial({ color: 0xf9a8d4, transparent: true, opacity: 0.32, depthWrite: false })
       );
-      blush.position.set(side * 0.11 * buildScale, -0.02 * buildScale, 0.175 * buildScale);
+      blush.position.set(side * 0.11 * buildScale, -0.03 * buildScale, 0.178 * buildScale);
       head.add(blush);
     });
   }
-
-  // Soft cheek plates for femininity / stronger cheeks for masculinity
-  [-1, 1].forEach((side) => {
-    const cheek = limb(
-      new THREE.SphereGeometry(0.05 * buildScale, 8, 6),
-      blushMat,
-      `cheek_${side}`
-    );
-    cheek.scale.set(0.8, 0.7, 0.5);
-    cheek.position.set(side * 0.12 * buildScale, -0.02 * buildScale, 0.1 * buildScale);
-    head.add(cheek);
-  });
 }
 
 /**
- * Build a stylized humanoid from a visual kit.
- * @returns {{ root, setAnim, animate, setFacing, dispose, height, kind }}
+ * Build a stylized cartoon humanoid from a visual kit.
+ * @returns {{ root, setAnim, animate, setFacing, dispose, height, kind, figure }}
  */
 export function buildRealmCharacter(def = {}) {
   const v = def.visual || {};
@@ -363,14 +408,16 @@ export function buildRealmCharacter(def = {}) {
   root.userData.figure = figure;
 
   const hips = new THREE.Group();
-  hips.position.y = 0.95 * buildScale;
+  hips.position.y = 0.92 * buildScale;
   root.add(hips);
 
-  // Hip volume — wider for feminine
-  const hipMesh = limb(
-    new THREE.SphereGeometry(0.2 * buildScale * metrics.hip, 12, 10),
-    mat(pants, { roughness: 0.85 }),
-    'hips'
+  const hipMesh = withOutline(
+    limb(
+      new THREE.SphereGeometry(0.19 * buildScale * metrics.hip, 12, 10),
+      mat(pants),
+      'hips'
+    ),
+    1.04
   );
   hipMesh.scale.set(1.15, 0.55, 0.85);
   hipMesh.position.y = -0.02;
@@ -379,173 +426,277 @@ export function buildRealmCharacter(def = {}) {
   const torso = new THREE.Group();
   hips.add(torso);
 
-  // Waist taper
-  const waist = limb(
-    new THREE.CylinderGeometry(
-      0.14 * buildScale * metrics.waist,
-      0.18 * buildScale * metrics.hip,
-      0.16 * buildScale,
-      12
+  const waist = withOutline(
+    limb(
+      new THREE.CylinderGeometry(
+        0.13 * buildScale * metrics.waist,
+        0.17 * buildScale * metrics.hip,
+        0.14 * buildScale,
+        12
+      ),
+      mat(shade(outfit, 0.92)),
+      'waist'
     ),
-    mat(shade(outfit, 0.9), { roughness: 0.7 }),
-    'waist'
+    1.04
   );
   waist.position.y = 0.08;
   torso.add(waist);
 
-  const chest = limb(
-    new THREE.CapsuleGeometry(metrics.chestR * buildScale, metrics.chestLen * buildScale, 6, 12),
-    mat(outfit, { roughness: 0.58, metalness: 0.08 }),
-    'chest'
+  // Chest high enough that the collar meets the neck (no floating-head gap)
+  const chest = withOutline(
+    limb(
+      new THREE.CapsuleGeometry(metrics.chestR * buildScale, metrics.chestLen * buildScale, 6, 12),
+      mat(outfit),
+      'chest'
+    ),
+    1.04
   );
-  chest.position.y = 0.3;
-  chest.scale.set(metrics.shoulder, 1, 0.95);
+  chest.position.y = 0.28 * buildScale;
+  chest.scale.set(metrics.shoulder, 1, 0.88);
   torso.add(chest);
 
-  if (figure === 'feminine') {
-    // Soft bust hint + sash
-    const bust = limb(
-      new THREE.SphereGeometry(0.11 * buildScale, 10, 8),
-      mat(shade(outfit, 1.05), { roughness: 0.6 }),
-      'bust'
+  const chestTopY = chest.position.y
+    + (metrics.chestLen * 0.5 + metrics.chestR) * buildScale * 0.88;
+  const collarRing = withOutline(
+    limb(
+      new THREE.TorusGeometry(0.085 * buildScale * metrics.neck, 0.015 * buildScale, 6, 18),
+      mat(shade(outfit, 0.78)),
+      'collar_ring'
+    ),
+    1.04
+  );
+  collarRing.rotation.x = Math.PI / 2;
+  // Slightly below chest crown to reduce z-fight sparkle against the neck base
+  collarRing.position.y = chestTopY - 0.008 * buildScale;
+  collarRing.renderOrder = 1;
+  torso.add(collarRing);
+
+  [-1, 1].forEach((side) => {
+    const pad = withOutline(
+      limb(
+        new THREE.SphereGeometry(0.075 * buildScale, 10, 8),
+        mat(shade(outfit, 0.95)),
+        side < 0 ? 'shoulder_l' : 'shoulder_r'
+      ),
+      1.05
     );
-    bust.scale.set(1.55, 0.7, 0.85);
-    bust.position.set(0, 0.34, 0.08 * buildScale);
+    pad.scale.set(1.1, 0.65, 0.9);
+    pad.position.set(
+      side * 0.19 * buildScale * metrics.shoulder,
+      chestTopY - 0.05 * buildScale,
+      0
+    );
+    torso.add(pad);
+  });
+
+  if (figure === 'feminine') {
+    const bust = withOutline(
+      limb(
+        new THREE.SphereGeometry(0.1 * buildScale, 10, 8),
+        mat(shade(outfit, 1.05)),
+        'bust'
+      ),
+      1.04
+    );
+    bust.scale.set(1.5, 0.65, 0.8);
+    bust.position.set(0, 0.3 * buildScale, 0.07 * buildScale);
     torso.add(bust);
 
-    const skirt = limb(
-      new THREE.CylinderGeometry(0.16 * buildScale, 0.28 * buildScale, 0.28 * buildScale, 12),
-      mat(shade(outfit, 0.85), { roughness: 0.75 }),
-      'skirt'
+    const skirt = withOutline(
+      limb(
+        new THREE.CylinderGeometry(0.15 * buildScale, 0.26 * buildScale, 0.26 * buildScale, 12),
+        mat(shade(outfit, 0.88)),
+        'skirt'
+      ),
+      1.03
     );
     skirt.position.y = -0.02;
     hips.add(skirt);
   } else {
-    // Collar / vest plate for masculine polish
-    const collar = limb(
-      new THREE.TorusGeometry(0.17 * buildScale, 0.03, 6, 14),
-      mat(accent, { metalness: 0.25, roughness: 0.45 }),
-      'collar'
+    const vest = withOutline(
+      limb(
+        new THREE.BoxGeometry(0.26 * buildScale * metrics.shoulder, 0.24 * buildScale, 0.07 * buildScale),
+        mat(shade(outfit, 0.78)),
+        'vest'
+      ),
+      1.04
     );
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.48;
-    torso.add(collar);
-
-    const vest = limb(
-      new THREE.BoxGeometry(0.28 * buildScale * metrics.shoulder, 0.28 * buildScale, 0.08 * buildScale),
-      mat(shade(outfit, 0.75), { roughness: 0.55, metalness: 0.12 }),
-      'vest'
-    );
-    vest.position.set(0, 0.32, 0.12 * buildScale);
+    vest.position.set(0, 0.28 * buildScale, 0.1 * buildScale);
     torso.add(vest);
   }
 
-  const belt = limb(
-    new THREE.TorusGeometry(0.2 * buildScale * metrics.waist, 0.03, 6, 16),
-    mat(accent, { metalness: 0.35, roughness: 0.45 }),
-    'belt'
+  const belt = withOutline(
+    limb(
+      new THREE.TorusGeometry(0.18 * buildScale * metrics.waist, 0.028, 6, 16),
+      mat(accent),
+      'belt'
+    ),
+    1.05
   );
   belt.rotation.x = Math.PI / 2;
   belt.position.y = 0.02;
   torso.add(belt);
 
+  // Head above collar; neck column overlaps collar so it never floats
   const head = new THREE.Group();
-  head.position.y = 0.62 * buildScale;
+  head.position.y = 0.8 * buildScale;
   torso.add(head);
-  const skull = limb(
-    new THREE.SphereGeometry(0.2 * buildScale * metrics.head, 16, 14),
-    mat(skin, { roughness: 0.52 }),
-    'skull'
+
+  const neckLen = 0.16 * buildScale;
+  const neck = withOutline(
+    limb(
+      new THREE.CylinderGeometry(
+        0.078 * buildScale * metrics.neck,
+        0.1 * buildScale * metrics.neck,
+        neckLen,
+        14
+      ),
+      mat(skin),
+      'neck'
+    ),
+    1.05
   );
-  if (figure === 'feminine') skull.scale.set(0.98, 1.02, 0.98);
-  else skull.scale.set(1.02, 0.98, 1.04);
+  neck.position.y = -0.215 * buildScale;
+  head.add(neck);
+  // Soft base so the neck doesn't show a flat cut above the shirt
+  const neckBase = withOutline(
+    limb(
+      new THREE.SphereGeometry(0.095 * buildScale * metrics.neck, 12, 10),
+      mat(skin),
+      'neck_base'
+    ),
+    1.04
+  );
+  neckBase.scale.set(1, 0.55, 1);
+  neckBase.position.y = neck.position.y - neckLen * 0.42;
+  head.add(neckBase);
+
+  const skull = withOutline(
+    limb(
+      new THREE.SphereGeometry(0.195 * buildScale * metrics.head, 18, 14),
+      mat(skin),
+      'skull'
+    ),
+    1.04
+  );
+  if (figure === 'feminine') skull.scale.set(0.98, 1.04, 0.98);
+  else skull.scale.set(1.02, 1.0, 1.03);
   head.add(skull);
   buildFace(head, { skin, eyeColor, figure, buildScale, metrics });
 
-  const hairStyle = (v.hairStyle && HAIR_BUILDERS[v.hairStyle]) ? v.hairStyle : (figure === 'feminine' ? 'long' : 'short');
+  const hairStyle = (v.hairStyle && HAIR_BUILDERS[v.hairStyle])
+    ? v.hairStyle
+    : (figure === 'feminine' ? 'long' : 'short');
   const hairMesh = HAIR_BUILDERS[hairStyle](hair, figure);
-  hairMesh.position.y = 0.08 * buildScale;
+  hairMesh.name = 'hair';
+  // Crown placement — do not bury the face
+  hairMesh.position.y = 0.02 * buildScale;
   hairMesh.scale.setScalar(buildScale * metrics.head);
   head.add(hairMesh);
 
   function makeArm(side) {
     const arm = new THREE.Group();
-    arm.position.set(side * 0.3 * buildScale * metrics.armSpread * metrics.shoulder, 0.42 * buildScale, 0);
+    arm.position.set(
+      side * 0.28 * buildScale * metrics.armSpread * metrics.shoulder,
+      0.42 * buildScale,
+      0
+    );
     torso.add(arm);
     const upper = new THREE.Group();
     arm.add(upper);
-    const sleeve = limb(
-      new THREE.CapsuleGeometry(0.075 * buildScale * metrics.limbThin, 0.14 * buildScale, 4, 8),
-      mat(shade(outfit, 0.95)),
-      'sleeve'
+    const sleeve = withOutline(
+      limb(
+        new THREE.CapsuleGeometry(0.07 * buildScale * metrics.limbThin, 0.12 * buildScale, 4, 8),
+        mat(shade(outfit, 0.95)),
+        'sleeve'
+      ),
+      1.05
     );
-    sleeve.position.y = -0.08 * buildScale;
+    sleeve.position.y = -0.07 * buildScale;
     upper.add(sleeve);
-    const upperMesh = limb(
-      new THREE.CapsuleGeometry(0.065 * buildScale * metrics.limbThin, 0.24 * buildScale, 4, 8),
-      mat(skin, { roughness: 0.55 }),
-      'upper'
+    const upperMesh = withOutline(
+      limb(
+        new THREE.CapsuleGeometry(0.06 * buildScale * metrics.limbThin, 0.22 * buildScale, 4, 8),
+        mat(skin),
+        'upper'
+      ),
+      1.05
     );
     upperMesh.position.y = -0.18 * buildScale;
     upper.add(upperMesh);
     const forearm = new THREE.Group();
-    forearm.position.y = -0.32 * buildScale;
+    forearm.position.y = -0.3 * buildScale;
     upper.add(forearm);
-    const foreMesh = limb(
-      new THREE.CapsuleGeometry(0.055 * buildScale * metrics.limbThin, 0.22 * buildScale, 4, 8),
-      mat(skin, { roughness: 0.55 }),
-      'fore'
+    const foreMesh = withOutline(
+      limb(
+        new THREE.CapsuleGeometry(0.05 * buildScale * metrics.limbThin, 0.2 * buildScale, 4, 8),
+        mat(skin),
+        'fore'
+      ),
+      1.05
     );
-    foreMesh.position.y = -0.14 * buildScale;
+    foreMesh.position.y = -0.12 * buildScale;
     forearm.add(foreMesh);
-    const fist = limb(
-      new THREE.SphereGeometry(0.065 * buildScale, 10, 8),
-      mat(accent, { metalness: 0.15 }),
-      'fist'
+    const fist = withOutline(
+      limb(
+        new THREE.SphereGeometry(0.06 * buildScale, 10, 8),
+        mat(accent),
+        'fist'
+      ),
+      1.06
     );
-    fist.position.y = -0.28 * buildScale;
+    fist.position.y = -0.26 * buildScale;
     forearm.add(fist);
     return { arm, upper, forearm, fist };
   }
 
   function makeLeg(side) {
     const leg = new THREE.Group();
-    leg.position.set(side * 0.14 * buildScale * metrics.legSpread, 0, 0);
+    leg.position.set(side * 0.13 * buildScale * metrics.legSpread, 0, 0);
     hips.add(leg);
     const thigh = new THREE.Group();
     leg.add(thigh);
-    const thighMesh = limb(
-      new THREE.CapsuleGeometry(
-        (figure === 'feminine' ? 0.1 : 0.115) * buildScale * metrics.limbThin,
-        0.36 * buildScale,
-        4,
-        10
+    const thighMesh = withOutline(
+      limb(
+        new THREE.CapsuleGeometry(
+          (figure === 'feminine' ? 0.095 : 0.11) * buildScale * metrics.limbThin,
+          0.34 * buildScale,
+          4,
+          10
+        ),
+        mat(pants),
+        'thigh'
       ),
-      mat(pants, { roughness: 0.88 }),
-      'thigh'
+      1.04
     );
-    thighMesh.position.y = -0.24 * buildScale;
+    thighMesh.position.y = -0.22 * buildScale;
     thigh.add(thighMesh);
     const shin = new THREE.Group();
-    shin.position.y = -0.46 * buildScale;
+    shin.position.y = -0.44 * buildScale;
     thigh.add(shin);
-    const shinMesh = limb(
-      new THREE.CapsuleGeometry(0.085 * buildScale * metrics.limbThin, 0.32 * buildScale, 4, 10),
-      mat(pants, { roughness: 0.9 }),
-      'shin'
-    );
-    shinMesh.position.y = -0.2 * buildScale;
-    shin.add(shinMesh);
-    const foot = limb(
-      new THREE.BoxGeometry(
-        (figure === 'feminine' ? 0.13 : 0.16) * buildScale,
-        0.08 * buildScale,
-        (figure === 'feminine' ? 0.26 : 0.3) * buildScale
+    const shinMesh = withOutline(
+      limb(
+        new THREE.CapsuleGeometry(0.08 * buildScale * metrics.limbThin, 0.3 * buildScale, 4, 10),
+        mat(pants),
+        'shin'
       ),
-      mat(boots, { roughness: 0.7, metalness: 0.12 }),
-      'foot'
+      1.04
     );
-    foot.position.set(0, -0.38 * buildScale, 0.05 * buildScale);
+    shinMesh.position.y = -0.18 * buildScale;
+    shin.add(shinMesh);
+    const foot = withOutline(
+      limb(
+        new THREE.BoxGeometry(
+          (figure === 'feminine' ? 0.12 : 0.15) * buildScale,
+          0.075 * buildScale,
+          (figure === 'feminine' ? 0.24 : 0.28) * buildScale
+        ),
+        mat(boots),
+        'foot'
+      ),
+      1.05
+    );
+    foot.position.set(0, -0.36 * buildScale, 0.05 * buildScale);
     shin.add(foot);
     return { leg, thigh, shin, foot };
   }
@@ -602,7 +753,7 @@ export function buildRealmCharacter(def = {}) {
 
   function resetPose() {
     hips.rotation.set(0, 0, 0);
-    hips.position.y = 0.95 * buildScale;
+    hips.position.y = 0.92 * buildScale;
     torso.rotation.set(0, 0, 0);
     torso.position.y = 0;
     head.rotation.set(0, 0, 0);
@@ -689,7 +840,7 @@ export function buildRealmCharacter(def = {}) {
       torso.rotation.x = isRun ? 0.22 : 0.08;
       head.rotation.y = -torso.rotation.y * 0.55;
       const bob = Math.abs(Math.sin(phase)) * (isRun ? 0.11 : 0.06);
-      hips.position.y = 0.95 * buildScale + bob;
+      hips.position.y = 0.92 * buildScale + bob;
       aura.material.opacity = isRun ? 0.16 : 0.07;
     }
 
@@ -790,7 +941,7 @@ export function buildRealmCharacter(def = {}) {
     if (pose === 'victory') {
       leftArm.upper.rotation.set(-2.2, 0, 0.3);
       rightArm.upper.rotation.set(-2.2, 0, -0.3);
-      hips.position.y = 0.95 * buildScale + Math.sin(animT * 4) * 0.03;
+      hips.position.y = 0.92 * buildScale + Math.sin(animT * 4) * 0.03;
       aura.material.opacity = 0.3;
     }
 
