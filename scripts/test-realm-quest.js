@@ -111,6 +111,35 @@ async function main() {
   const zoomLock = await import('../js/realm-browser-zoom.js');
   assert(typeof zoomLock.lockBrowserZoom === 'function', 'browser zoom lock export');
 
+  // Heading-up: a point directly ahead of yaw=0 (+Z) must map above center
+  {
+    const fakeCanvas = {
+      getContext: () => ({
+        setTransform() {}, clearRect() {}, beginPath() {}, fill() {}, stroke() {},
+        moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, roundRect() {}, rect() {},
+        save() {}, restore() {}, translate() {}, rotate() {}, closePath() {},
+        fillText() {}, setLineDash() {}
+      }),
+      clientWidth: 100, clientHeight: 100, width: 100, height: 100,
+      style: {},
+      addEventListener() {}, removeEventListener() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 })
+    };
+    let mapped = null;
+    const mm = minimap.createMinimap(fakeCanvas, {
+      worldSize: 800,
+      viewRadius: 100,
+      getPlayer: () => ({ x: 0, z: 0 }),
+      getFacing: () => 0,
+      getDestination: () => ({ x: 0, z: 40, label: 'ahead' })
+    });
+    // Monkey-patch by reading through a draw: use worldFromEvent inverse check instead
+    const ahead = mm.worldFromEvent({ clientX: 50, clientY: 20 }); // tap above center = forward
+    assert(ahead && ahead.z > 5, 'minimap tap above center goes forward (+Z) at facing 0');
+    const right = mm.worldFromEvent({ clientX: 80, clientY: 50 });
+    assert(right && right.x > 5, 'minimap tap right of center goes +X at facing 0');
+  }
+
   const walker = character.buildRealmCharacter({ visual: { height: 1.7 } });
   walker.animate(0.05, {
     moving: true, sprint: false, moveSpeed: 0.7, horizSpeed: 7.5,

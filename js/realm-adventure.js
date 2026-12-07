@@ -231,12 +231,13 @@ async function startExplore() {
       zoomOutBtn: $('zoom-out'),
       labelEl: $('zoom-label')
     });
-    explorer.setYaw(0);
+    explorer.syncCameraToFacing?.();
+    explorer.bindNavSurface?.(renderer.domElement);
     if (!unlockBrowserZoom) unlockBrowserZoom = lockBrowserZoom();
 
     minimap = createMinimap(els.minimapCanvas, {
       worldSize: world.size || 800,
-      viewRadius: 130,
+      viewRadius: 120,
       getPlayer: () => playerRoot
         ? { x: playerRoot.position.x, z: playerRoot.position.z }
         : null,
@@ -252,7 +253,7 @@ async function startExplore() {
       }
     });
 
-    // Whole minimap chrome is tappable (legend/padding included)
+    // Whole minimap chrome is tappable (canvas + padding)
     els.minimapWrap?.addEventListener('pointerdown', (e) => {
       if (!explorer || mode !== 'explore') return;
       if (e.target?.closest?.('button')) return;
@@ -263,7 +264,7 @@ async function startExplore() {
         explorer.setNavTarget(worldPt.x, worldPt.z);
         toast('Moving to map pin…');
       }
-    }, { passive: false });
+    }, { passive: false, capture: true });
 
     // Optional Google Photorealistic 3D Tiles preview (API key required)
     tryCreateGoogleTilesLayer({
@@ -468,21 +469,27 @@ function exploreFrame(now) {
     const dx = dest.x - playerRoot.position.x;
     const dz = dest.z - playerRoot.position.z;
     const destDist = Math.hypot(dx, dz);
-    const bearing = Math.atan2(dx, dz);
-    // Compass relative to avatar facing so "ahead" matches what they see
+    // Bearing in avatar space: +Z forward at rotation.y = 0
     const faceYaw = explorer.getFacing?.() ?? playerRoot.rotation.y ?? 0;
-    const rel = bearing - faceYaw;
+    const bearing = Math.atan2(dx, dz);
+    let rel = bearing - faceYaw;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
     els.waypointHud.hidden = false;
-    if (els.waypointArrow) els.waypointArrow.style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
+    if (els.waypointArrow) {
+      els.waypointArrow.style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
+    }
     if (els.waypointName) els.waypointName.textContent = dest.label || 'Goal';
     if (els.waypointDist) {
-      const fdx = Math.sin(faceYaw);
-      const fdz = Math.cos(faceYaw);
-      const ahead = fdx * dx + fdz * dz >= 0;
+      const ahead = Math.sin(faceYaw) * dx + Math.cos(faceYaw) * dz >= 0;
       if (destDist < 12) {
         els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E';
       } else {
-        els.waypointDist.textContent = `${destDist.toFixed(0)} u ${ahead ? 'ahead' : 'behind'}`;
+        const dir =
+          Math.abs(rel) < 0.4 ? 'ahead'
+            : Math.abs(rel) > 2.6 ? 'behind'
+              : rel > 0 ? 'right' : 'left';
+        els.waypointDist.textContent = `${destDist.toFixed(0)} u · ${dir}`;
       }
     }
     // Auto-complete reach missions when close enough
