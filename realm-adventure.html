@@ -85,66 +85,83 @@
 
     <section id="welcome" class="overlay" aria-label="Welcome">
       <div class="panel">
-        <p class="eyebrow">Open Virtual World</p>
-        <h1>Realm <span>Quest</span></h1>
-        <p class="intro">
-          Create an avatar, roam one contiguous world of cities, forests, lakes, rivers, mountains, and sea,
-          then complete missions that culminate in arena-style boss duels against legend echoes.
-          Built on a modular runtime (content packs, chunk interest, net session) ready for larger maps and multiplayer shards.
-        </p>
-        <div class="meta-row">
-          <div class="meta-chip">Level <b id="welcome-level">1</b></div>
-          <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
+        <div class="panel-scroll">
+          <p class="eyebrow">Open Virtual World</p>
+          <h1>Realm <span>Quest</span></h1>
+          <p class="intro">
+            Create an avatar, roam one contiguous world of cities, forests, lakes, rivers, mountains, and sea,
+            then complete missions that culminate in arena-style boss duels against legend echoes.
+            Built on a modular runtime (content packs, chunk interest, net session) ready for larger maps and multiplayer shards.
+          </p>
+          <div class="meta-row">
+            <div class="meta-chip">Level <b id="welcome-level">1</b></div>
+            <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
+          </div>
+          <p class="intro controls-note">
+            WASD move · Shift sprint · E interact · Boss fights use Arena Clash controls.
+          </p>
         </div>
-        <button type="button" class="primary-button" id="enter-avatar">Choose / create avatar</button>
-        <button type="button" class="secondary-button" id="open-missions-welcome">View missions</button>
-        <button type="button" class="danger-button" id="reset-progress">Reset progress</button>
-        <p class="intro" style="margin-bottom:0;margin-top:14px;font-size:12px;">
-          WASD move · Shift sprint · E interact · Boss fights use Arena Clash controls.
-        </p>
+        <div class="panel-actions">
+          <button type="button" class="primary-button" id="enter-avatar">Choose / create avatar</button>
+          <button type="button" class="secondary-button" id="open-missions-welcome">View missions</button>
+          <button type="button" class="danger-button" id="reset-progress">Reset progress</button>
+        </div>
       </div>
     </section>
 
     <section id="avatar-overlay" class="overlay hidden" aria-label="Avatar creator">
-      <div class="panel">
-        <p class="eyebrow">Avatar</p>
-        <h2>Choose or customize</h2>
-        <p class="intro">Pick a preset, then tune colors. Your fighter kit powers world exploration and boss battles.</p>
-        <div class="avatar-grid" id="avatar-grid"></div>
-        <div class="form-grid">
-          <label class="full">Display name
-            <input id="avatar-name" type="text" maxlength="24" placeholder="Traveler">
-          </label>
-          <label>Hair
-            <input id="hair-color" type="color" value="#1e293b">
-          </label>
-          <label>Outfit
-            <input id="outfit-color" type="color" value="#0284c7">
-          </label>
-          <label class="full">Aura
-            <input id="aura-color" type="color" value="#7dd3fc">
-          </label>
+      <div class="panel panel-avatar">
+        <div class="panel-scroll">
+          <p class="eyebrow">Avatar</p>
+          <h2>Choose or customize</h2>
+          <p class="intro">Pick a preset, then tune colors. Your fighter kit powers world exploration and boss battles.</p>
+          <div class="avatar-grid" id="avatar-grid"></div>
+          <div class="form-grid">
+            <label class="full">Display name
+              <input id="avatar-name" type="text" maxlength="24" placeholder="Traveler">
+            </label>
+            <label>Hair
+              <input id="hair-color" type="color" value="#1e293b">
+            </label>
+            <label>Outfit
+              <input id="outfit-color" type="color" value="#0284c7">
+            </label>
+            <label class="full">Aura
+              <input id="aura-color" type="color" value="#7dd3fc">
+            </label>
+          </div>
         </div>
-        <button type="button" class="primary-button" id="save-avatar">Enter the realm</button>
+        <div class="panel-actions">
+          <button type="button" class="primary-button" id="save-avatar">Save &amp; enter realm</button>
+          <button type="button" class="secondary-button" id="cancel-avatar">Cancel</button>
+        </div>
       </div>
     </section>
 
     <section id="mission-overlay" class="overlay hidden" aria-label="Missions">
       <div class="panel">
-        <p class="eyebrow">Campaign</p>
-        <h2>Mission path</h2>
-        <p class="intro">Explore biomes, collect relics, then duel City, Forest, and Peak echoes.</p>
-        <ul id="mission-list"></ul>
-        <button type="button" class="secondary-button" id="close-missions">Close</button>
+        <div class="panel-scroll">
+          <p class="eyebrow">Campaign</p>
+          <h2>Mission path</h2>
+          <p class="intro">Explore biomes, collect relics, then duel City, Forest, and Peak echoes.</p>
+          <ul id="mission-list"></ul>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="secondary-button" id="close-missions">Close</button>
+        </div>
       </div>
     </section>
 
     <section id="result-overlay" class="overlay hidden" aria-label="Battle result">
       <div class="panel">
-        <p class="eyebrow">Battle</p>
-        <h2 id="result-title">Result</h2>
-        <p class="intro" id="result-body"></p>
-        <button type="button" class="primary-button" id="resume-explore">Return to realm</button>
+        <div class="panel-scroll">
+          <p class="eyebrow">Battle</p>
+          <h2 id="result-title">Result</h2>
+          <p class="intro" id="result-body"></p>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="primary-button" id="resume-explore">Return to realm</button>
+        </div>
       </div>
     </section>
   </main>
