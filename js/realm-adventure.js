@@ -247,9 +247,17 @@ async function startExplore() {
         const mission = getMission(progress.activeMissionId || nextMissionId(progress));
         return resolveMissionDestination(mission, world);
       },
-      onTapWorld: (x, z) => {
-        // Toast comes from explorer navSet → exploreFrame (single message)
-        explorer?.setNavTarget?.(x, z);
+      onHoldWorld: (x, z, meta = {}) => {
+        if (!explorer) return;
+        if (meta.phase === 'end') {
+          explorer.endPointSteer?.(meta.pointerId);
+          return;
+        }
+        if (meta.phase === 'start') {
+          explorer.beginPointSteer?.(x, z, { pointerId: meta.pointerId, announce: true });
+        } else {
+          explorer.updatePointSteer?.(x, z);
+        }
       }
     });
 
@@ -417,8 +425,8 @@ function exploreFrame(now) {
   if (input.zoomChanged) {
     toast(`Camera · ${input.zoomLabel || explorer.getZoom?.()?.label || 'view'}`);
   }
-  if (input.navSet) {
-    toast('Moving to destination…');
+  if (input.steerStarted) {
+    toast('Hold to steer · release to stop');
   }
   const flyTag = $('fly-tag');
   if (flyTag) flyTag.hidden = !explorer.isFlying?.();
