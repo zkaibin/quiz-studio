@@ -172,19 +172,28 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     if (navMarker) return navMarker;
     const g = new THREE.Group();
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.9, 1.35, 28),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.RingGeometry(1.2, 1.9, 32),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
     );
     ring.rotation.x = -Math.PI / 2;
     g.add(ring);
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.2, 3.2, 10),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.45, depthWrite: false })
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(1.15, 28),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })
     );
-    beam.position.y = 1.6;
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.02;
+    g.add(disc);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.35, 5.5, 12),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55, depthWrite: false })
+    );
+    beam.position.y = 2.75;
     g.add(beam);
     g.visible = false;
-    playerRoot.parent?.add(g);
+    const parent = playerRoot.parent;
+    if (parent) parent.add(g);
+    else playerRoot.add(g);
     navMarker = g;
     return g;
   }

@@ -270,14 +270,15 @@ export function createMinimap(canvas, {
   }
 
   canvas.style.touchAction = 'none';
-  canvas.addEventListener('pointerdown', onPointer, { passive: false });
+  // Capture phase so explore window handlers never steal the map tap
+  canvas.addEventListener('pointerdown', onPointer, { passive: false, capture: true });
 
   return {
     update,
     resize() { update(0); },
     worldFromEvent,
     dispose() {
-      canvas.removeEventListener('pointerdown', onPointer);
+      canvas.removeEventListener('pointerdown', onPointer, { capture: true });
     }
   };
 }

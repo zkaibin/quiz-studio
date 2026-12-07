@@ -252,6 +252,19 @@ async function startExplore() {
       }
     });
 
+    // Whole minimap chrome is tappable (legend/padding included)
+    els.minimapWrap?.addEventListener('pointerdown', (e) => {
+      if (!explorer || mode !== 'explore') return;
+      if (e.target?.closest?.('button')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const worldPt = minimap?.worldFromEvent?.(e);
+      if (worldPt) {
+        explorer.setNavTarget(worldPt.x, worldPt.z);
+        toast('Moving to map pin…');
+      }
+    }, { passive: false });
+
     // Optional Google Photorealistic 3D Tiles preview (API key required)
     tryCreateGoogleTilesLayer({
       scene,
@@ -463,9 +476,14 @@ function exploreFrame(now) {
     if (els.waypointArrow) els.waypointArrow.style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
     if (els.waypointName) els.waypointName.textContent = dest.label || 'Goal';
     if (els.waypointDist) {
-      els.waypointDist.textContent = destDist < 14
-        ? (mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E')
-        : `${destDist.toFixed(0)} u ahead`;
+      const fdx = Math.sin(faceYaw);
+      const fdz = Math.cos(faceYaw);
+      const ahead = fdx * dx + fdz * dz >= 0;
+      if (destDist < 12) {
+        els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E';
+      } else {
+        els.waypointDist.textContent = `${destDist.toFixed(0)} u ${ahead ? 'ahead' : 'behind'}`;
+      }
     }
     // Auto-complete reach missions when close enough
     if (
