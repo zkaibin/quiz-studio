@@ -116,6 +116,9 @@ async function main() {
     const css = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'css', 'realm-adventure.css'), 'utf8');
     assert(css.includes('-webkit-touch-callout: none'), 'css disables iOS touch callout');
     assert(css.includes('-webkit-user-select: none'), 'css disables selection on play surface');
+    assert(css.includes('@media (orientation: landscape)'), 'landscape waypoint placement media query');
+    assert(/orientation:\s*landscape[\s\S]*?\.waypoint-hud[\s\S]*?bottom:\s*auto/.test(css),
+      'landscape moves waypoint off mid-screen avatar');
   }
   {
     const fakeEl = { style: {}, draggable: true };
