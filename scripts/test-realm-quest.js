@@ -74,6 +74,27 @@ async function main() {
   assert(sampleBld && sampleBld.children.length >= 5, 'kit building assembly');
   assert(threeLive.buildIndustrialYard()?.children.length >= 3, 'industrial yard assembly');
 
+  const minimap = await import('../js/realm-minimap.js');
+  assert(typeof minimap.createMinimap === 'function', 'minimap factory');
+  const destGuide = minimap.resolveMissionDestination(
+    { targetId: 'guide', title: 'Plaza Briefing' },
+    {
+      markers: {
+        guide: { position: { x: 2, z: 4 }, userData: { label: 'Realm Guide' } }
+      }
+    }
+  );
+  assert(destGuide && destGuide.x === 2 && destGuide.label === 'Realm Guide', 'mission dest from marker');
+  const destBoss = minimap.resolveMissionDestination(
+    { bossId: 'city_echo', kind: 'battle' },
+    {
+      markers: {
+        boss_city: { position: { x: 24, z: 12 }, userData: { bossId: 'city_echo', label: 'Street Phantom' } }
+      }
+    }
+  );
+  assert(destBoss && destBoss.x === 24, 'boss mission dest');
+
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
   assert(cfg.features.chunkStreaming === true, 'chunk streaming flagged');

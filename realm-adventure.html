@@ -28,6 +28,15 @@
 
     <div id="toast" role="status" aria-live="polite"></div>
 
+    <aside class="realm-minimap" id="realm-minimap-wrap" hidden aria-label="Realm map">
+      <canvas id="realm-minimap" width="160" height="160"></canvas>
+      <div class="minimap-legend">
+        <span class="you">You</span>
+        <span class="dest">Goal</span>
+      </div>
+      <p class="minimap-dest" id="minimap-dest-label">—</p>
+    </aside>
+
     <section class="explore-hud" id="explore-hud" hidden>
       <div class="row">
         <div>Level <strong id="hud-level">1</strong></div>
@@ -82,8 +91,8 @@
         <span class="stick-label">MOVE</span>
       </div>
       <div class="touch-right-actions">
-        <button type="button" class="touch-btn" id="touch-fly" aria-label="Toggle fly">FLY</button>
-        <button type="button" class="touch-btn" id="touch-jump" aria-label="Jump">JUMP</button>
+        <button type="button" class="touch-btn touch-descend" id="touch-descend" aria-label="Descend" hidden>↓</button>
+        <button type="button" class="touch-btn touch-jump" id="touch-jump" aria-label="Jump, hold to fly">JUMP</button>
         <button type="button" class="touch-btn" id="touch-interact" aria-label="Interact">E</button>
       </div>
     </div>
@@ -103,9 +112,9 @@
             <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
           </div>
           <p class="intro controls-note">
-            Mini Terra (~1/100 Earth): WASD · Shift run · Space jump · F fly · Q/R orbit · E interact.
+            Mini Terra (~1/100 Earth): WASD · Shift run · Space jump · hold Space to fly (tap Space to land) · Ctrl/C descend · Q/R orbit · E interact.
+            Touch: hold JUMP to fly, tap JUMP to land, ↓ to descend.
             Fights: J/K punch/kick · I dash · O special · U/Shift guard.
-            Optional Google 3D Tiles: ?googleMapsKey=…
           </p>
         </div>
         <div class="panel-actions">

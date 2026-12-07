@@ -15,6 +15,7 @@ import {
 } from './realm-roster.js';
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
+import { createMinimap, resolveMissionDestination } from './realm-minimap.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,7 +38,10 @@ const els = {
   toast: $('toast'),
   touchStick: $('virtual-stick'),
   touchInteract: $('touch-interact'),
-  touchControls: $('touch-controls')
+  touchControls: $('touch-controls'),
+  minimapWrap: $('realm-minimap-wrap'),
+  minimapCanvas: $('realm-minimap'),
+  minimapDestLabel: $('minimap-dest-label')
 };
 
 let progress = loadProgress();
@@ -56,6 +60,7 @@ let runtime = null;
 let remoteRoots = new Map(); // net entity id -> THREE.Group
 let positionSaveAcc = 0;
 let googleTiles = null;
+let minimap = null;
 
 function toast(msg) {
   if (!els.toast) return;
@@ -101,6 +106,7 @@ function showOverlay(which) {
   const exploring = which == null && mode === 'explore';
   els.hud.hidden = !exploring;
   els.touchControls.hidden = !exploring;
+  if (els.minimapWrap) els.minimapWrap.hidden = !exploring;
   const hudActions = $('hud-actions');
   if (hudActions) hudActions.hidden = !exploring;
   if (els.battleHud) els.battleHud.hidden = mode !== 'battle';
@@ -210,8 +216,20 @@ async function startExplore() {
     explorer.bindStick(els.touchStick);
     explorer.bindInteract(els.touchInteract);
     explorer.bindJump?.($('touch-jump'));
-    explorer.bindFly?.($('touch-fly'));
+    explorer.bindDescend?.($('touch-descend'));
     explorer.setYaw(0);
+
+    minimap = createMinimap(els.minimapCanvas, {
+      worldSize: world.size || 800,
+      getPlayer: () => playerRoot
+        ? { x: playerRoot.position.x, z: playerRoot.position.z }
+        : null,
+      getYaw: () => explorer?.getYaw?.() ?? playerRoot?.rotation.y ?? 0,
+      getDestination: () => {
+        const mission = getMission(progress.activeMissionId || nextMissionId(progress));
+        return resolveMissionDestination(mission, world);
+      }
+    });
 
     // Optional Google Photorealistic 3D Tiles preview (API key required)
     tryCreateGoogleTilesLayer({
@@ -370,10 +388,22 @@ function exploreFrame(now) {
   googleTiles?.update?.();
 
   if (input.flyToggled) {
-    toast(explorer.isFlying?.() ? 'Flight mode — Space up · Ctrl down · Shift boost · F land' : 'Landed — walking');
+    toast(explorer.isFlying?.()
+      ? 'Flying — hold Jump/Space to climb · ↓/Ctrl descend · tap Jump to land'
+      : 'Landed — walking');
   }
   const flyTag = $('fly-tag');
   if (flyTag) flyTag.hidden = !explorer.isFlying?.();
+
+  // Minimap: player + mission destination
+  const dest = resolveMissionDestination(
+    getMission(progress.activeMissionId || nextMissionId(progress)),
+    world
+  );
+  if (els.minimapDestLabel) {
+    els.minimapDestLabel.textContent = dest?.label || 'Free roam';
+  }
+  minimap?.update?.(dt);
 
   // Publish move intents + chunk interest for future multiplayer AoI
   runtime?.publishLocalMove(
@@ -385,7 +415,9 @@ function exploreFrame(now) {
     },
     {
       moving: !!playerRoot.userData.moving,
-      anim: playerRoot.userData.moving ? 'walk' : 'idle'
+      anim: playerRoot.userData.flying
+        ? 'fly'
+        : (playerRoot.userData.sprint ? 'run' : (playerRoot.userData.moving ? 'walk' : 'idle'))
     }
   );
   syncRemotePresence();
@@ -434,6 +466,7 @@ async function beginBattle(bossId) {
   els.battleScene.hidden = false;
   els.hud.hidden = true;
   els.touchControls.hidden = true;
+  if (els.minimapWrap) els.minimapWrap.hidden = true;
   if (els.prompt) els.prompt.hidden = true;
   const hudActions = $('hud-actions');
   if (hudActions) hudActions.hidden = true;
