@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "missions": [
+    {
+      "id": "plaza_briefing",
+      "title": "Plaza Briefing",
+      "summary": "Meet the realm guide in the city plaza and accept your first path.",
+      "kind": "talk",
+      "targetId": "guide",
+      "biome": "city",
+      "xp": 25,
+      "unlocks": "forest_relics"
+    },
+    {
+      "id": "forest_relics",
+      "title": "Forest Relics",
+      "summary": "Find 3 glowing relics hidden among the eastern trees.",
+      "kind": "collect",
+      "collectKey": "relics",
+      "collectNeed": 3,
+      "biome": "forest",
+      "xp": 45,
+      "unlocks": "lake_crossing"
+    },
+    {
+      "id": "lake_crossing",
+      "title": "Lake Crossing",
+      "summary": "Reach the western lake dock and ring the ferry bell.",
+      "kind": "reach",
+      "targetId": "lake_dock",
+      "biome": "lake",
+      "xp": 40,
+      "unlocks": "mountain_ascent"
+    },
+    {
+      "id": "mountain_ascent",
+      "title": "Mountain Ascent",
+      "summary": "Climb the northern ridge to the shrine gate.",
+      "kind": "reach",
+      "targetId": "mountain_shrine",
+      "biome": "mountain",
+      "xp": 55,
+      "unlocks": "battle_city"
+    },
+    {
+      "id": "battle_city",
+      "title": "City Echo Duel",
+      "summary": "Defeat the City Echo near the plaza towers.",
+      "kind": "battle",
+      "bossId": "city_echo",
+      "biome": "city",
+      "xp": 80,
+      "unlocks": "battle_forest"
+    },
+    {
+      "id": "battle_forest",
+      "title": "Forest Echo Duel",
+      "summary": "Challenge the Forest Echo in the deep grove.",
+      "kind": "battle",
+      "bossId": "forest_echo",
+      "biome": "forest",
+      "xp": 100,
+      "unlocks": "battle_peak"
+    },
+    {
+      "id": "battle_peak",
+      "title": "Peak Echo Duel",
+      "summary": "Win the final mountain shrine battle to level the realm.",
+      "kind": "battle",
+      "bossId": "peak_echo",
+      "biome": "mountain",
+      "xp": 140,
+      "unlocks": null
+    }
+  ]
+}
