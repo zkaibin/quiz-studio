@@ -56,8 +56,9 @@ async function main() {
   assert(hSea < h0, 'deep ocean lower than plaza');
   assert(world.dominantBiome(0, 0) === 'city', 'plaza is city');
   assert(world.dominantBiome(120, 30) === 'forest', 'forest belt near relics');
-  assert(world.dominantBiome(25, 220) === 'mountain', 'northern range');
-  assert(world.dominantBiome(-40, 50) === 'lake', 'lake basin');
+  assert(world.dominantBiome(18, 92) === 'mountain', 'northern range');
+  assert(world.dominantBiome(-32, 42) === 'lake', 'lake basin');
+  assert(world.dominantBiome(72, 28) === 'forest' || world.sampleBiomes(72, 28).forest > 0.2, 'forest near relics');
   const { PLANET_META } = world;
   assert(PLANET_META.earthScale === 0.01, 'mini terra is 1/100 earth');
   assert(PLANET_META.size >= 600, 'large playable planet surface');
@@ -158,7 +159,13 @@ async function main() {
     if (file === 'missions.json') assert(raw.missions.length >= 7, 'missions json count');
     if (file === 'avatars.json') assert(raw.presets.length >= 5, 'avatars json count');
     if (file === 'bosses.json') assert(raw.bosses.length === 3, 'bosses json count');
-    if (file === 'world.json') assert(raw.chunkSize > 0 && raw.markers.length >= 6, 'world json streaming fields');
+    if (file === 'world.json') {
+      assert(raw.chunkSize > 0 && raw.markers.length >= 6, 'world json streaming fields');
+      const lakeDock = raw.markers.find((m) => m.id === 'lake_dock');
+      const shrine = raw.markers.find((m) => m.id === 'mountain_shrine');
+      assert(lakeDock && Math.hypot(lakeDock.x, lakeDock.z) < 60, 'lake dock within easy reach of spawn');
+      assert(shrine && Math.hypot(shrine.x, shrine.z) < 120, 'mountain shrine within easier reach');
+    }
   }
 
   // Hydration path

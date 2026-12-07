@@ -4,11 +4,23 @@ html, body {
   background: #0f1c24;
   color: #e8eef2;
   font-family: "Sora", "Segoe UI", sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 button { font: inherit; cursor: pointer; }
-.realm-game { position: relative; width: 100%; height: 100%; min-height: 420px; overflow: hidden; }
-.scene { position: absolute; inset: 0; z-index: 0; }
-.scene canvas { display: block; width: 100%; height: 100%; }
+.realm-game {
+  position: relative; width: 100%; height: 100%; min-height: 420px; overflow: hidden;
+  touch-action: none; overscroll-behavior: none;
+}
+.scene {
+  position: absolute; inset: 0; z-index: 0;
+  touch-action: none;
+}
+.scene canvas {
+  display: block; width: 100%; height: 100%;
+  touch-action: none;
+}
 #battle-scene { z-index: 2; background: #142028; }
 
 .back-link {
@@ -193,6 +205,34 @@ button { font: inherit; cursor: pointer; }
   font-size: 10px; font-weight: 800; letter-spacing: .08em;
   text-transform: uppercase; color: rgba(255,255,255,.85);
 }
+
+.waypoint-hud {
+  position: absolute; z-index: 6; left: 50%; bottom: 118px;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px 8px 10px; border-radius: 999px;
+  background: rgba(8, 20, 28, .78); border: 1px solid rgba(251, 191, 36, .55);
+  backdrop-filter: blur(12px); color: #fff;
+  pointer-events: none; box-shadow: 0 10px 28px rgba(0,0,0,.28);
+}
+.waypoint-hud[hidden] { display: none !important; }
+.waypoint-arrow {
+  width: 0; height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: 16px solid #fbbf24;
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, .65));
+  transform-origin: 50% 70%;
+}
+.waypoint-meta { display: grid; gap: 1px; min-width: 88px; }
+.waypoint-meta strong {
+  font-size: 12px; font-weight: 800; letter-spacing: .01em;
+  white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+}
+.waypoint-meta span {
+  font-size: 10px; font-weight: 700; color: rgba(255,255,255,.72);
+  letter-spacing: .04em; text-transform: uppercase;
+}
 .realm-minimap canvas {
   display: block; width: 116px; height: 116px; border-radius: 14px;
 }
@@ -367,6 +407,7 @@ button { font: inherit; cursor: pointer; }
   .realm-minimap { top: 52px; left: 10px; width: 112px; padding: 6px; }
   .realm-minimap canvas { width: 100px; height: 100px; }
   .zoom-controls { top: auto; bottom: 132px; left: 12px; }
+  .waypoint-hud { bottom: 150px; }
   .explore-hud { top: 186px; left: 12px; width: min(280px, calc(100% - 24px)); padding: 10px 12px; }
   .hud-actions { top: 52px; }
   .panel { max-height: min(94vh, 920px); border-radius: 18px; }
