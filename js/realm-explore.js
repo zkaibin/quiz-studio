@@ -1,5 +1,6 @@
 // Third-person explore — walk, run, hold-to-fly, pinch zoom, hold-to-steer.
 import * as THREE from './vendor/three/three.module.min.js';
+import { hardenPlaySurface } from './realm-browser-zoom.js';
 
 const WALK_SPEED = 8.5;
 const RUN_SPEED = 17.5;
@@ -405,12 +406,19 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     yaw -= dx * 0.005;
   }
   function onPointerUp(e) {
-    if (holdSteer.active && holdSteer.id === e.pointerId) endPointSteer(e.pointerId);
+    // pointerup only — iOS long-press cancels are handled separately so hold-steer can continue
+    if (e.type !== 'pointercancel' && holdSteer.active && holdSteer.id === e.pointerId) {
+      endPointSteer(e.pointerId);
+    }
     activePointers.delete(e.pointerId);
     if (activePointers.size < 2) {
       pinchStartDist = 0;
     }
     if (orbitDrag && e.pointerId === orbitDrag.id) orbitDrag = null;
+  }
+  function onWindowTouchEnd(e) {
+    if (!holdSteer.active || holdSteer.source !== 'screen') return;
+    if (!e.touches || e.touches.length === 0) endPointSteer(holdSteer.id);
   }
 
   /** Hold anywhere on the scene: walk toward the point while pressed, stop on release. */
@@ -439,24 +447,63 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     if (holdSteer.id === e.pointerId) endPointSteer(e.pointerId);
     try { navSurfaceEl?.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
   }
+  // iOS long-press often fires pointercancel / lostpointercapture while the finger
+  // is still down. Keep steering alive and stop only when touches actually end.
+  function onNavPointerCancel(e) {
+    if (!holdSteer.active || holdSteer.source !== 'screen') return;
+    if (e.pointerId != null && holdSteer.id != null && e.pointerId !== holdSteer.id) return;
+    // Do not endPointSteer — touchend/touchcancel below handles real lifts.
+  }
+  function onNavTouchMove(e) {
+    if (!holdSteer.active || holdSteer.source !== 'screen') return;
+    if (!e.touches || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    updateHoldSteerFromScreen(t.clientX, t.clientY);
+  }
+  function onNavTouchEnd(e) {
+    if (!holdSteer.active || holdSteer.source !== 'screen') return;
+    if (!e.touches || e.touches.length === 0) {
+      endPointSteer(holdSteer.id);
+      return;
+    }
+    // Multi-touch still down (e.g. pinch) — leave steer to existing pinch logic.
+  }
+  function onNavSelectStart(e) {
+    const t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault();
+  }
+
+  function unbindNavSurfaceListeners(el) {
+    if (!el) return;
+    el.removeEventListener('pointerdown', onNavPointerDown);
+    el.removeEventListener('pointermove', onNavPointerMove);
+    el.removeEventListener('pointerup', onNavPointerUp);
+    el.removeEventListener('pointercancel', onNavPointerCancel);
+    el.removeEventListener('lostpointercapture', onNavPointerCancel);
+    el.removeEventListener('touchmove', onNavTouchMove);
+    el.removeEventListener('touchend', onNavTouchEnd);
+    el.removeEventListener('touchcancel', onNavTouchEnd);
+    el.removeEventListener('contextmenu', onContext);
+    el.removeEventListener('selectstart', onNavSelectStart);
+  }
 
   function bindNavSurface(el) {
     if (!el) return;
-    if (navSurfaceEl) {
-      navSurfaceEl.removeEventListener('pointerdown', onNavPointerDown);
-      navSurfaceEl.removeEventListener('pointermove', onNavPointerMove);
-      navSurfaceEl.removeEventListener('pointerup', onNavPointerUp);
-      navSurfaceEl.removeEventListener('pointercancel', onNavPointerUp);
-      navSurfaceEl.removeEventListener('lostpointercapture', onNavPointerUp);
-    }
+    if (navSurfaceEl) unbindNavSurfaceListeners(navSurfaceEl);
     navSurfaceEl = el;
-    el.style.touchAction = 'none';
+    hardenPlaySurface(el);
     el.style.cursor = 'crosshair';
     el.addEventListener('pointerdown', onNavPointerDown, { passive: false });
     el.addEventListener('pointermove', onNavPointerMove, { passive: true });
     el.addEventListener('pointerup', onNavPointerUp, { passive: true });
-    el.addEventListener('pointercancel', onNavPointerUp, { passive: true });
-    el.addEventListener('lostpointercapture', onNavPointerUp);
+    el.addEventListener('pointercancel', onNavPointerCancel, { passive: true });
+    el.addEventListener('lostpointercapture', onNavPointerCancel);
+    el.addEventListener('touchmove', onNavTouchMove, { passive: true });
+    el.addEventListener('touchend', onNavTouchEnd, { passive: false });
+    el.addEventListener('touchcancel', onNavTouchEnd, { passive: false });
+    el.addEventListener('contextmenu', onContext);
+    el.addEventListener('selectstart', onNavSelectStart);
   }
   function onContext(e) { e.preventDefault(); }
   function onWheel(e) {
@@ -475,7 +522,10 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   window.addEventListener('pointermove', onPointerMove, { passive: false });
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerUp);
+  window.addEventListener('touchend', onWindowTouchEnd, { passive: false });
+  window.addEventListener('touchcancel', onWindowTouchEnd, { passive: false });
   window.addEventListener('contextmenu', onContext);
+  window.addEventListener('selectstart', onNavSelectStart);
   window.addEventListener('wheel', onWheel, { passive: false });
 
   function bindZoomControls({ zoomInBtn, zoomOutBtn, labelEl } = {}) {
@@ -955,17 +1005,16 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
+    window.removeEventListener('touchend', onWindowTouchEnd);
+    window.removeEventListener('touchcancel', onWindowTouchEnd);
     window.removeEventListener('contextmenu', onContext);
+    window.removeEventListener('selectstart', onNavSelectStart);
     window.removeEventListener('wheel', onWheel);
     document.removeEventListener('gesturestart', onGesture);
     document.removeEventListener('gesturechange', onGesture);
     document.removeEventListener('gestureend', onGesture);
     if (navSurfaceEl) {
-      navSurfaceEl.removeEventListener('pointerdown', onNavPointerDown);
-      navSurfaceEl.removeEventListener('pointermove', onNavPointerMove);
-      navSurfaceEl.removeEventListener('pointerup', onNavPointerUp);
-      navSurfaceEl.removeEventListener('pointercancel', onNavPointerUp);
-      navSurfaceEl.removeEventListener('lostpointercapture', onNavPointerUp);
+      unbindNavSurfaceListeners(navSurfaceEl);
       navSurfaceEl = null;
     }
     endPointSteer();

@@ -110,6 +110,20 @@ async function main() {
 
   const zoomLock = await import('../js/realm-browser-zoom.js');
   assert(typeof zoomLock.lockBrowserZoom === 'function', 'browser zoom lock export');
+  assert(typeof zoomLock.hardenPlaySurface === 'function', 'play surface harden export');
+  {
+    const css = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'css', 'realm-adventure.css'), 'utf8');
+    assert(css.includes('-webkit-touch-callout: none'), 'css disables iOS touch callout');
+    assert(css.includes('-webkit-user-select: none'), 'css disables selection on play surface');
+  }
+  {
+    const fakeEl = { style: {}, draggable: true };
+    zoomLock.hardenPlaySurface(fakeEl);
+    assert(fakeEl.style.touchAction === 'none', 'harden sets touch-action');
+    assert(fakeEl.style.webkitTouchCallout === 'none', 'harden disables touch callout');
+    assert(fakeEl.style.userSelect === 'none', 'harden disables user-select');
+    assert(fakeEl.draggable === false, 'harden clears draggable');
+  }
 
   // Fixed north-up: +Z is up on map, +X is right (map does not spin with facing)
   {

@@ -1,4 +1,5 @@
 // Explore minimap — fixed orientation (north-up), player-centered, hold-to-steer.
+import { hardenPlaySurface } from './realm-browser-zoom.js';
 
 function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
@@ -250,6 +251,7 @@ export function createMinimap(canvas, {
   }
 
   let holdId = null;
+  let holdActive = false;
 
   function fireHold(e, phase) {
     if (e.pointerType === 'mouse' && e.button !== 0 && phase === 'start') return;
@@ -264,30 +266,61 @@ export function createMinimap(canvas, {
     else if (phase === 'start' && onTapWorld) onTapWorld(world.x, world.z, { source: 'minimap' });
   }
 
+  function endHold(e) {
+    if (!holdActive) return;
+    if (e?.pointerId != null && holdId != null && e.pointerId !== holdId) return;
+    fireHold(e || { pointerId: holdId, preventDefault() {}, stopPropagation() {} }, 'end');
+    holdActive = false;
+    holdId = null;
+    try { canvas.releasePointerCapture?.(e?.pointerId); } catch { /* ignore */ }
+  }
+
   function onDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     holdId = e.pointerId;
+    holdActive = true;
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
     fireHold(e, 'start');
   }
   function onMove(e) {
-    if (holdId == null || e.pointerId !== holdId) return;
+    if (!holdActive || holdId == null || e.pointerId !== holdId) return;
     fireHold(e, 'move');
   }
   function onUp(e) {
-    if (holdId == null || (e.pointerId != null && e.pointerId !== holdId)) return;
-    fireHold(e, 'end');
-    holdId = null;
-    try { canvas.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    endHold(e);
   }
+  // Ignore iOS long-press pointercancel; stop only when the finger actually lifts.
+  function onCancel() { /* keep hold active */ }
+  function onTouchMove(e) {
+    if (!holdActive || !e.touches || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    fireHold({
+      pointerId: holdId,
+      clientX: t.clientX,
+      clientY: t.clientY,
+      preventDefault() {},
+      stopPropagation() {}
+    }, 'move');
+  }
+  function onTouchEnd(e) {
+    if (!holdActive) return;
+    if (!e.touches || e.touches.length === 0) endHold({ pointerId: holdId, preventDefault() {}, stopPropagation() {} });
+  }
+  function onContext(e) { e.preventDefault(); }
+  function onSelectStart(e) { e.preventDefault(); }
 
-  canvas.style.touchAction = 'none';
+  hardenPlaySurface(canvas);
   canvas.style.cursor = 'crosshair';
   canvas.addEventListener('pointerdown', onDown, { passive: false, capture: true });
   canvas.addEventListener('pointermove', onMove, { passive: false, capture: true });
   canvas.addEventListener('pointerup', onUp, { passive: false, capture: true });
-  canvas.addEventListener('pointercancel', onUp, { passive: false, capture: true });
-  canvas.addEventListener('lostpointercapture', onUp);
+  canvas.addEventListener('pointercancel', onCancel, { passive: false, capture: true });
+  canvas.addEventListener('lostpointercapture', onCancel);
+  canvas.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
+  canvas.addEventListener('touchend', onTouchEnd, { passive: false, capture: true });
+  canvas.addEventListener('touchcancel', onTouchEnd, { passive: false, capture: true });
+  canvas.addEventListener('contextmenu', onContext, { capture: true });
+  canvas.addEventListener('selectstart', onSelectStart, { capture: true });
 
   return {
     update,
@@ -297,8 +330,13 @@ export function createMinimap(canvas, {
       canvas.removeEventListener('pointerdown', onDown, { capture: true });
       canvas.removeEventListener('pointermove', onMove, { capture: true });
       canvas.removeEventListener('pointerup', onUp, { capture: true });
-      canvas.removeEventListener('pointercancel', onUp, { capture: true });
-      canvas.removeEventListener('lostpointercapture', onUp);
+      canvas.removeEventListener('pointercancel', onCancel, { capture: true });
+      canvas.removeEventListener('lostpointercapture', onCancel);
+      canvas.removeEventListener('touchmove', onTouchMove, { capture: true });
+      canvas.removeEventListener('touchend', onTouchEnd, { capture: true });
+      canvas.removeEventListener('touchcancel', onTouchEnd, { capture: true });
+      canvas.removeEventListener('contextmenu', onContext, { capture: true });
+      canvas.removeEventListener('selectstart', onSelectStart, { capture: true });
     }
   };
 }
