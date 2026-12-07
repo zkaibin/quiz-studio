@@ -162,8 +162,39 @@ button { font: inherit; cursor: pointer; }
 #mission-list li.done strong::after { content: " ✓"; color: #0f766e; }
 #mission-list li.locked { opacity: .45; }
 
+.realm-minimap {
+  position: absolute; z-index: 6; top: 56px; left: 12px;
+  width: 132px; padding: 8px;
+  border-radius: 18px;
+  background: rgba(8, 20, 28, .72);
+  border: 1px solid rgba(255,255,255,.28);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+  box-shadow: 0 10px 28px rgba(0,0,0,.28);
+}
+.realm-minimap[hidden] { display: none !important; }
+.realm-minimap canvas {
+  display: block; width: 116px; height: 116px; border-radius: 14px;
+}
+.minimap-legend {
+  display: flex; gap: 10px; margin-top: 6px;
+  font-size: 9px; font-weight: 800; letter-spacing: .06em;
+  color: rgba(255,255,255,.78); text-transform: uppercase;
+}
+.minimap-legend .you::before,
+.minimap-legend .dest::before {
+  content: ''; display: inline-block; width: 7px; height: 7px;
+  border-radius: 50%; margin-right: 4px; vertical-align: middle;
+}
+.minimap-legend .you::before { background: #38bdf8; }
+.minimap-legend .dest::before { background: #fbbf24; }
+.minimap-dest {
+  margin: 4px 0 0; font-size: 10px; line-height: 1.3;
+  color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
 .explore-hud {
-  position: absolute; z-index: 5; top: 64px; left: 16px;
+  position: absolute; z-index: 5; top: 210px; left: 16px;
   width: min(340px, calc(100% - 32px));
   padding: 14px 16px; border-radius: 16px;
   background: rgba(10, 22, 30, .62); border: 1px solid rgba(255,255,255,.22);
@@ -182,7 +213,6 @@ button { font: inherit; cursor: pointer; }
   background: rgba(56, 189, 248, .28); color: #e0f2fe;
 }
 .explore-hud .biome[hidden] { display: none !important; }
-#touch-fly { background: rgba(14, 165, 233, .82); }
 .explore-hud h3 { margin: 10px 0 4px; font-size: 15px; font-family: Fraunces, serif; }
 .explore-hud p { margin: 0; font-size: 12px; color: rgba(255,255,255,.78); line-height: 1.4; }
 .xp-wrap { margin-top: 10px; }
@@ -290,16 +320,34 @@ button { font: inherit; cursor: pointer; }
   pointer-events: auto; min-width: 72px; min-height: 72px; border-radius: 50%;
   border: 2px solid rgba(255,255,255,.4); background: rgba(14, 116, 144, .75);
   color: #fff; font-size: 12px; font-weight: 800;
+  touch-action: none; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
 }
-#touch-jump { background: rgba(15, 118, 110, .8); }
+.touch-btn.held { transform: scale(0.94); filter: brightness(1.12); }
+#touch-jump, .touch-jump {
+  background: rgba(15, 118, 110, .88);
+  font-size: 11px; letter-spacing: .04em;
+}
+#touch-jump.flying {
+  background: rgba(14, 165, 233, .9);
+  box-shadow: 0 0 0 3px rgba(125, 211, 252, .35);
+}
+.touch-descend {
+  min-width: 58px; min-height: 58px;
+  background: rgba(30, 64, 175, .85);
+  font-size: 18px;
+}
+.touch-descend[hidden] { display: none !important; }
 
 @media (pointer: coarse) {
   .touch-controls:not([hidden]) { display: flex; }
 }
 @media (max-width: 720px) {
   .form-grid { grid-template-columns: 1fr; }
-  .explore-hud { top: 58px; }
-  .hud-actions { top: 58px; }
+  .realm-minimap { top: 52px; left: 10px; width: 112px; padding: 6px; }
+  .realm-minimap canvas { width: 100px; height: 100px; }
+  .explore-hud { top: 186px; left: 12px; width: min(280px, calc(100% - 24px)); padding: 10px 12px; }
+  .hud-actions { top: 52px; }
   .panel { max-height: min(94vh, 920px); border-radius: 18px; }
   .panel-scroll { padding: 18px 16px 10px; }
   .panel-actions { padding: 10px 16px 16px; }

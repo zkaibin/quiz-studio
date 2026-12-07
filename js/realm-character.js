@@ -265,7 +265,9 @@ export function buildRealmCharacter(def = {}) {
 
   function resetPose() {
     hips.rotation.set(0, 0, 0);
+    hips.position.y = 0.95 * buildScale;
     torso.rotation.set(0, 0, 0);
+    torso.position.y = 0;
     head.rotation.set(0, 0, 0);
     leftArm.arm.rotation.set(0, 0, 0.12);
     rightArm.arm.rotation.set(0, 0, -0.12);
@@ -273,10 +275,14 @@ export function buildRealmCharacter(def = {}) {
     rightArm.upper.rotation.set(0, 0, 0);
     leftArm.forearm.rotation.set(0, 0, 0);
     rightArm.forearm.rotation.set(0, 0, 0);
+    leftLeg.leg.rotation.set(0, 0, 0);
+    rightLeg.leg.rotation.set(0, 0, 0);
     leftLeg.thigh.rotation.set(0, 0, 0);
     rightLeg.thigh.rotation.set(0, 0, 0);
     leftLeg.shin.rotation.set(0, 0, 0);
     rightLeg.shin.rotation.set(0, 0, 0);
+    leftLeg.foot.rotation.set(0, 0, 0);
+    rightLeg.foot.rotation.set(0, 0, 0);
   }
 
   function animate(dt, state = {}) {
@@ -297,8 +303,9 @@ export function buildRealmCharacter(def = {}) {
       if (flying) pose = 'fly';
       else if (airborne) pose = 'jump';
       else if (guarding) pose = 'guard';
+      else if (sprint && moving && speed > 0.15) pose = 'run';
       else if (speed > 0.85) pose = 'run';
-      else if (speed > 0.05) pose = 'walk';
+      else if (moving || speed > 0.05) pose = 'walk';
       else pose = 'idle';
     }
 
@@ -311,19 +318,40 @@ export function buildRealmCharacter(def = {}) {
     }
 
     if (pose === 'walk' || pose === 'run') {
-      const cadence = pose === 'run' ? 11 : 7.2;
-      const amp = pose === 'run' ? 0.7 : 0.45;
-      const swing = Math.sin(animT * cadence) * amp;
-      leftLeg.thigh.rotation.x = swing;
-      rightLeg.thigh.rotation.x = -swing;
-      leftLeg.shin.rotation.x = Math.max(0, -swing) * 0.8;
-      rightLeg.shin.rotation.x = Math.max(0, swing) * 0.8;
-      leftArm.upper.rotation.x = -swing * 0.85;
-      rightArm.upper.rotation.x = swing * 0.85;
-      hips.rotation.y = Math.sin(animT * cadence) * 0.08;
-      torso.rotation.z = Math.sin(animT * cadence) * 0.04;
-      hips.position.y = 0.95 * buildScale + Math.abs(Math.sin(animT * cadence)) * (pose === 'run' ? 0.06 : 0.03);
-      aura.material.opacity = pose === 'run' ? 0.12 : 0.05;
+      // Real gait: opposite legs, knee flex on recovery, heel strike, arm counter-swing
+      const isRun = pose === 'run';
+      const cadence = isRun ? 12.5 : 7.6;
+      const phase = animT * cadence;
+      const amp = isRun ? 0.95 : 0.62;
+      const leftSwing = Math.sin(phase) * amp;
+      const rightSwing = Math.sin(phase + Math.PI) * amp;
+      // Thigh pitch (forward = negative X in our bind)
+      leftLeg.thigh.rotation.x = leftSwing;
+      rightLeg.thigh.rotation.x = rightSwing;
+      // Knee bends when leg swings back (recovery), straighter on forward stride
+      leftLeg.shin.rotation.x = Math.max(0.05, -leftSwing) * (isRun ? 1.15 : 0.95);
+      rightLeg.shin.rotation.x = Math.max(0.05, -rightSwing) * (isRun ? 1.15 : 0.95);
+      // Foot plant / toe lift
+      leftLeg.foot.rotation.x = Math.sin(phase + 0.4) * (isRun ? 0.35 : 0.22);
+      rightLeg.foot.rotation.x = Math.sin(phase + Math.PI + 0.4) * (isRun ? 0.35 : 0.22);
+      // Slight hip yaw + lateral roll
+      leftLeg.leg.rotation.y = Math.sin(phase) * 0.06;
+      rightLeg.leg.rotation.y = Math.sin(phase + Math.PI) * 0.06;
+      // Arms counter-swing
+      leftArm.upper.rotation.x = -leftSwing * (isRun ? 1.05 : 0.9);
+      rightArm.upper.rotation.x = -rightSwing * (isRun ? 1.05 : 0.9);
+      leftArm.forearm.rotation.x = Math.max(0, leftSwing) * 0.35;
+      rightArm.forearm.rotation.x = Math.max(0, rightSwing) * 0.35;
+      hips.rotation.y = Math.sin(phase) * (isRun ? 0.14 : 0.1);
+      hips.rotation.z = Math.sin(phase) * 0.04;
+      torso.rotation.y = -hips.rotation.y * 0.65;
+      torso.rotation.z = Math.sin(phase) * (isRun ? 0.07 : 0.045);
+      torso.rotation.x = isRun ? 0.18 : 0.06;
+      head.rotation.y = -torso.rotation.y * 0.5;
+      // Bob
+      const bob = Math.abs(Math.sin(phase)) * (isRun ? 0.09 : 0.045);
+      hips.position.y = 0.95 * buildScale + bob;
+      aura.material.opacity = isRun ? 0.14 : 0.06;
     }
 
     if (pose === 'fly') {
