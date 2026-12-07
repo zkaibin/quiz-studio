@@ -389,6 +389,9 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 .stick-knob {
   position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px;
   border-radius: 50%; background: rgba(255,255,255,.55);
+  transform: translate(0, 0);
+  will-change: transform;
+  transition: transform 140ms ease-out;
 }
 .stick-label {
   position: absolute; left: 0; right: 0; bottom: 8px;

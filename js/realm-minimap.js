@@ -78,7 +78,8 @@ export function createMinimap(canvas, {
   getDestination,
   getYaw,
   getFacing,
-  onTapWorld
+  onTapWorld,
+  onHoldWorld
 } = {}) {
   if (!canvas) {
     return { update() {}, resize() {}, dispose() {}, worldFromEvent() { return null; } };
@@ -265,25 +266,56 @@ export function createMinimap(canvas, {
     ctx.stroke();
   }
 
-  function fireTap(e) {
-    if (!onTapWorld) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+  let holdId = null;
+
+  function fireHold(e, phase) {
+    if (e.pointerType === 'mouse' && e.button !== 0 && phase === 'start') return;
     e.preventDefault();
     e.stopPropagation();
     const world = worldFromEvent(e);
-    if (world) onTapWorld(world.x, world.z, { source: 'minimap' });
+    if (!world) {
+      if (phase === 'end') onHoldWorld?.(0, 0, { phase: 'end', source: 'minimap' });
+      return;
+    }
+    if (onHoldWorld) onHoldWorld(world.x, world.z, { phase, source: 'minimap', pointerId: e.pointerId });
+    else if (phase === 'start' && onTapWorld) onTapWorld(world.x, world.z, { source: 'minimap' });
+  }
+
+  function onDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    holdId = e.pointerId;
+    try { canvas.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    fireHold(e, 'start');
+  }
+  function onMove(e) {
+    if (holdId == null || e.pointerId !== holdId) return;
+    fireHold(e, 'move');
+  }
+  function onUp(e) {
+    if (holdId == null || (e.pointerId != null && e.pointerId !== holdId)) return;
+    fireHold(e, 'end');
+    holdId = null;
+    try { canvas.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
   }
 
   canvas.style.touchAction = 'none';
   canvas.style.cursor = 'crosshair';
-  canvas.addEventListener('pointerdown', fireTap, { passive: false, capture: true });
+  canvas.addEventListener('pointerdown', onDown, { passive: false, capture: true });
+  canvas.addEventListener('pointermove', onMove, { passive: false, capture: true });
+  canvas.addEventListener('pointerup', onUp, { passive: false, capture: true });
+  canvas.addEventListener('pointercancel', onUp, { passive: false, capture: true });
+  canvas.addEventListener('lostpointercapture', onUp);
 
   return {
     update,
     resize() { update(0); },
     worldFromEvent,
     dispose() {
-      canvas.removeEventListener('pointerdown', fireTap, { capture: true });
+      canvas.removeEventListener('pointerdown', onDown, { capture: true });
+      canvas.removeEventListener('pointermove', onMove, { capture: true });
+      canvas.removeEventListener('pointerup', onUp, { capture: true });
+      canvas.removeEventListener('pointercancel', onUp, { capture: true });
+      canvas.removeEventListener('lostpointercapture', onUp);
     }
   };
 }

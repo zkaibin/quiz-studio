@@ -1,22 +1,21 @@
-// Third-person explore — walk, run, hold-to-fly (release lands), pinch zoom, tap-to-move.
+// Third-person explore — walk, run, hold-to-fly, pinch zoom, hold-to-steer.
 import * as THREE from './vendor/three/three.module.min.js';
 
-const WALK_SPEED = 7.5;
-const RUN_SPEED = 16.5;
+const WALK_SPEED = 8.5;
+const RUN_SPEED = 17.5;
 const FLY_SPEED = 32;
 const FLY_BOOST = 52;
-const ACCEL = 30;
-const DECEL = 34;
+const ACCEL = 42;
+const DECEL = 40;
 const FLY_ACCEL = 22;
-const TURN_SMOOTH = 12;
+const TURN_SMOOTH = 16;
 const JUMP_V = 11.5;
 const GRAVITY = 26;
 const HOLD_FLY_MS = 260;
 const FLY_ENTRY_ALT = 12;
 const FLY_FOV = 68;
 const BASE_FOV = 54;
-const NAV_ARRIVE = 1.35;
-const CAM_FOLLOW_RATE = 7.5;
+const CAM_FOLLOW_RATE = 9;
 
 // Continuous Apple-style zoom: lower scale = closer camera (pinch-out zooms in)
 const ZOOM_MIN = 0.52;
@@ -35,7 +34,8 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   const input = {
     x: 0, z: 0, sprint: false, jump: false, jumpPressed: false,
     interact: false, interactPressed: false, fly: false, flyToggled: false,
-    jumpHeld: false, zoomChanged: false, zoomLabel: 'close', navSet: false
+    jumpHeld: false, zoomChanged: false, zoomLabel: 'close',
+    steerStarted: false, steerActive: false
   };
   let yaw = 0;
   let interactLatch = false;
@@ -62,15 +62,29 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   let stridePhase = 0;
   const activePointers = new Map();
   let gesturePinned = false;
-  let navTarget = null; // { x, z }
   let navMarker = null;
-  let tapCandidate = null;
   let freeLookUntil = 0;
   let navSurfaceEl = null;
-  let navSetPending = false;
+  let steerStartedPending = false;
+  const holdSteer = {
+    active: false,
+    id: null,
+    source: 'screen', // 'screen' | 'map'
+    wx: 0,
+    wz: 0,
+    strength: 1,
+    sprint: false,
+    aimX: 0,
+    aimZ: 0,
+    hasAim: false,
+    lastX: 0,
+    lastY: 0
+  };
   const raycaster = new THREE.Raycaster();
   const groundHit = new THREE.Vector3();
   const ndc = new THREE.Vector2();
+  const tmpV = new THREE.Vector3();
+  const tmpV2 = new THREE.Vector3();
   // Avatar model faces +Z at rotation.y = 0
   const faceForward = (rotY) => new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));
   const faceRight = (rotY) => new THREE.Vector3(Math.cos(rotY), 0, -Math.sin(rotY));
@@ -203,24 +217,19 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     return g;
   }
 
-  function setNavTarget(x, z, { toast = true } = {}) {
-    const clamped = world.clampToWorld(x, z);
-    navTarget = { x: clamped.x, z: clamped.z };
+  function showSteerMarker(x, z) {
     const marker = ensureNavMarker();
+    const clamped = world.clampToWorld(x, z);
     const gy = world.sampleHeight(clamped.x, clamped.z);
     marker.position.set(clamped.x, gy + 0.05, clamped.z);
     marker.visible = true;
-    if (toast) navSetPending = true;
-    return navTarget;
+    holdSteer.aimX = clamped.x;
+    holdSteer.aimZ = clamped.z;
   }
 
-  function clearNavTarget() {
-    if (!navTarget) return;
-    navTarget = null;
+  function hideSteerMarker() {
     if (navMarker) navMarker.visible = false;
   }
-
-  function getNavTarget() { return navTarget; }
 
   function screenToGround(clientX, clientY) {
     const canvas = navSurfaceEl
@@ -232,30 +241,117 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
-    // Intersect a ground plane near the player, then snap to terrain height
     const planeY = playerRoot.position.y;
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
     if (!raycaster.ray.intersectPlane(plane, groundHit)) {
-      // Fallback: project far along the ray onto y≈ground under feet
       const dir = raycaster.ray.direction;
       if (Math.abs(dir.y) < 1e-4) return null;
       const t = (planeY - raycaster.ray.origin.y) / dir.y;
-      if (t < 0) return null;
+      if (!(t > 0)) return null;
       groundHit.copy(raycaster.ray.origin).addScaledVector(dir, t);
     }
     const clamped = world.clampToWorld(groundHit.x, groundHit.z);
     return { x: clamped.x, z: clamped.z, y: world.sampleHeight(clamped.x, clamped.z) };
   }
 
-  function tryNavFromTap(clientX, clientY) {
+  /** Screen-space fallback: point relative to avatar on screen → camera-horizontal direction. */
+  function screenSteerDirection(clientX, clientY) {
+    const canvas = navSurfaceEl
+      || document.querySelector('#realm-scene canvas')
+      || document.getElementById('realm-scene');
+    if (!canvas?.getBoundingClientRect) return null;
+    const rect = canvas.getBoundingClientRect();
+    tmpV.set(playerRoot.position.x, playerRoot.position.y + 1.1, playerRoot.position.z);
+    tmpV.project(camera);
+    const ax = (tmpV.x * 0.5 + 0.5) * rect.width + rect.left;
+    const ay = (-tmpV.y * 0.5 + 0.5) * rect.height + rect.top;
+    let sx = clientX - ax;
+    let sy = clientY - ay;
+    const len = Math.hypot(sx, sy);
+    if (len < 10) return null;
+    sx /= len;
+    sy /= len;
+    // Camera horizontal basis
+    camera.getWorldDirection(tmpV);
+    tmpV.y = 0;
+    if (tmpV.lengthSq() < 1e-6) tmpV.set(0, 0, -1);
+    else tmpV.normalize();
+    tmpV2.set(tmpV.z, 0, -tmpV.x); // right = cross(up, forward) roughly
+    // Screen +x → right, screen -y (up) → forward
+    const wx = tmpV2.x * sx + tmpV.x * (-sy);
+    const wz = tmpV2.z * sx + tmpV.z * (-sy);
+    const wlen = Math.hypot(wx, wz) || 1;
+    return { wx: wx / wlen, wz: wz / wlen, strength: clamp(len / 90, 0.55, 1), sprint: len > 140 };
+  }
+
+  function applySteerDirection(wx, wz, strength = 1, sprint = false, aimX = null, aimZ = null) {
+    holdSteer.wx = wx;
+    holdSteer.wz = wz;
+    holdSteer.strength = strength;
+    holdSteer.sprint = sprint;
+    if (aimX != null && aimZ != null) {
+      holdSteer.hasAim = true;
+      showSteerMarker(aimX, aimZ);
+    } else {
+      holdSteer.hasAim = false;
+      hideSteerMarker();
+    }
+  }
+
+  function updateHoldSteerFromScreen(clientX, clientY) {
+    holdSteer.lastX = clientX;
+    holdSteer.lastY = clientY;
     const hit = screenToGround(clientX, clientY);
-    if (!hit) return false;
-    // Ignore taps extremely close under the avatar (likely UI misfires)
-    const d = Math.hypot(hit.x - playerRoot.position.x, hit.z - playerRoot.position.z);
-    if (d < 1.5) return false;
-    setNavTarget(hit.x, hit.z);
+    if (hit) {
+      const dx = hit.x - playerRoot.position.x;
+      const dz = hit.z - playerRoot.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist >= 0.6) {
+        applySteerDirection(dx / dist, dz / dist, clamp(dist / 10, 0.5, 1), dist > 22, hit.x, hit.z);
+        return true;
+      }
+    }
+    const fallback = screenSteerDirection(clientX, clientY);
+    if (!fallback) return false;
+    applySteerDirection(fallback.wx, fallback.wz, fallback.strength, fallback.sprint);
     return true;
   }
+
+  function beginPointSteer(x, z, { pointerId = null, announce = true, source = 'map' } = {}) {
+    const clamped = world.clampToWorld(x, z);
+    const dx = clamped.x - playerRoot.position.x;
+    const dz = clamped.z - playerRoot.position.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    holdSteer.active = true;
+    holdSteer.id = pointerId;
+    holdSteer.source = source;
+    applySteerDirection(dx / dist, dz / dist, clamp(dist / 10, 0.5, 1), dist > 22, clamped.x, clamped.z);
+    if (announce) steerStartedPending = true;
+  }
+
+  function updatePointSteer(x, z) {
+    if (!holdSteer.active) return;
+    const clamped = world.clampToWorld(x, z);
+    const dx = clamped.x - playerRoot.position.x;
+    const dz = clamped.z - playerRoot.position.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    applySteerDirection(dx / dist, dz / dist, clamp(dist / 10, 0.5, 1), dist > 22, clamped.x, clamped.z);
+  }
+
+  function endPointSteer(pointerId = null) {
+    if (pointerId != null && holdSteer.id != null && holdSteer.id !== pointerId) return;
+    holdSteer.active = false;
+    holdSteer.id = null;
+    holdSteer.source = 'screen';
+    holdSteer.wx = 0;
+    holdSteer.wz = 0;
+    holdSteer.strength = 1;
+    holdSteer.sprint = false;
+    holdSteer.hasAim = false;
+    hideSteerMarker();
+  }
+
+  function isHoldSteering() { return !!holdSteer.active; }
 
   // Camera pinch (page zoom is blocked separately in realm-browser-zoom.js)
   function onGesture(e) {
@@ -276,7 +372,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   function onPointerDown(e) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
     if (activePointers.size === 2) {
-      tapCandidate = null;
+      endPointSteer();
       const pts = [...activePointers.values()];
       pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
       pinchStartZoom = zoomScale;
@@ -294,9 +390,13 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     if (activePointers.has(e.pointerId)) {
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
     }
-    if (tapCandidate && e.pointerId === tapCandidate.id) {
-      const moved = Math.hypot(e.clientX - tapCandidate.x, e.clientY - tapCandidate.y);
-      if (moved > 18) tapCandidate = null;
+    if (
+      holdSteer.active
+      && holdSteer.source === 'screen'
+      && holdSteer.id === e.pointerId
+      && activePointers.size < 2
+    ) {
+      updateHoldSteerFromScreen(e.clientX, e.clientY);
     }
     if (activePointers.size >= 2 && pinchStartDist > 0) {
       const pts = [...activePointers.values()];
@@ -304,7 +404,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       const ratio = dist / pinchStartDist;
       applyZoomScale(pinchStartZoom / Math.max(0.2, ratio));
       e.preventDefault();
-      tapCandidate = null;
+      endPointSteer();
     }
     if (!orbitDrag || e.pointerId !== orbitDrag.id) return;
     const dx = e.clientX - orbitDrag.x;
@@ -314,6 +414,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     freeLookUntil = performance.now() + 2500;
   }
   function onPointerUp(e) {
+    if (holdSteer.active && holdSteer.id === e.pointerId) endPointSteer(e.pointerId);
     activePointers.delete(e.pointerId);
     if (activePointers.size < 2) {
       pinchStartDist = 0;
@@ -321,48 +422,50 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     if (orbitDrag && e.pointerId === orbitDrag.id) orbitDrag = null;
   }
 
-  /** Dedicated scene-canvas tap-to-move (more reliable than window-level taps). */
+  /** Hold anywhere on the scene: walk toward the point while pressed, stop on release. */
   function onNavPointerDown(e) {
-    if (isUiTarget(e.target)) {
-      tapCandidate = null;
-      return;
-    }
+    if (isUiTarget(e.target)) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (activePointers.size > 1) {
-      tapCandidate = null;
+    if (activePointers.size > 1 || gesturePinned) return;
+    e.preventDefault?.();
+    try { navSurfaceEl?.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    holdSteer.active = true;
+    holdSteer.id = e.pointerId;
+    holdSteer.source = 'screen';
+    const ok = updateHoldSteerFromScreen(e.clientX, e.clientY);
+    if (ok) steerStartedPending = true;
+    else endPointSteer(e.pointerId);
+  }
+  function onNavPointerMove(e) {
+    if (!holdSteer.active || holdSteer.source !== 'screen' || holdSteer.id !== e.pointerId) return;
+    if (activePointers.size > 1 || gesturePinned) {
+      endPointSteer(e.pointerId);
       return;
     }
-    tapCandidate = {
-      id: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      t: performance.now()
-    };
+    updateHoldSteerFromScreen(e.clientX, e.clientY);
   }
   function onNavPointerUp(e) {
-    const tap = tapCandidate;
-    if (!tap || tap.id !== e.pointerId) return;
-    tapCandidate = null;
-    if (activePointers.size > 1 || gesturePinned || pinchStartDist > 0) return;
-    const held = performance.now() - tap.t;
-    const moved = Math.hypot((e.clientX ?? tap.x) - tap.x, (e.clientY ?? tap.y) - tap.y);
-    if (held <= 550 && moved <= 18) {
-      tryNavFromTap(tap.x, tap.y);
-    }
+    if (holdSteer.id === e.pointerId) endPointSteer(e.pointerId);
+    try { navSurfaceEl?.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
   }
 
   function bindNavSurface(el) {
     if (!el) return;
     if (navSurfaceEl) {
       navSurfaceEl.removeEventListener('pointerdown', onNavPointerDown);
+      navSurfaceEl.removeEventListener('pointermove', onNavPointerMove);
       navSurfaceEl.removeEventListener('pointerup', onNavPointerUp);
       navSurfaceEl.removeEventListener('pointercancel', onNavPointerUp);
+      navSurfaceEl.removeEventListener('lostpointercapture', onNavPointerUp);
     }
     navSurfaceEl = el;
     el.style.touchAction = 'none';
-    el.addEventListener('pointerdown', onNavPointerDown, { passive: true });
+    el.style.cursor = 'crosshair';
+    el.addEventListener('pointerdown', onNavPointerDown, { passive: false });
+    el.addEventListener('pointermove', onNavPointerMove, { passive: true });
     el.addEventListener('pointerup', onNavPointerUp, { passive: true });
     el.addEventListener('pointercancel', onNavPointerUp, { passive: true });
+    el.addEventListener('lostpointercapture', onNavPointerUp);
   }
   function onContext(e) { e.preventDefault(); }
   function onWheel(e) {
@@ -391,7 +494,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     applyZoomScale(zoomScale, { toastChange: false });
   }
 
-  const stickState = { active: false, dx: 0, dy: 0 };
+  const stickState = { active: false, dx: 0, dy: 0, pointerId: null };
   function bindStick(el) {
     if (!el) return;
     const knob = el.querySelector('.stick-knob');
@@ -402,21 +505,45 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       let dy = (clientY - (r.top + r.height / 2)) / (r.height * 0.42);
       const len = Math.hypot(dx, dy) || 1;
       if (len > 1) { dx /= len; dy /= len; }
-      stickState.dx = dx; stickState.dy = dy;
-      if (knob) knob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
+      // Deadzone so near-center releases feel clean
+      if (len < 0.12) { dx = 0; dy = 0; }
+      stickState.dx = dx;
+      stickState.dy = dy;
+      if (knob) {
+        knob.style.transition = 'none';
+        knob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+      }
     };
-    const end = () => {
-      stickState.active = false; stickState.dx = 0; stickState.dy = 0;
-      if (knob) knob.style.transform = 'translate(0,0)';
+    const end = (e) => {
+      if (e?.pointerId != null && stickState.pointerId != null && e.pointerId !== stickState.pointerId) {
+        return;
+      }
+      stickState.active = false;
+      stickState.dx = 0;
+      stickState.dy = 0;
+      stickState.pointerId = null;
+      if (knob) {
+        knob.style.transition = 'transform 140ms ease-out';
+        knob.style.transform = 'translate(0px, 0px)';
+      }
+      try { el.releasePointerCapture?.(e?.pointerId); } catch { /* ignore */ }
     };
     el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      endPointSteer();
       stickState.active = true;
-      el.setPointerCapture(e.pointerId);
+      stickState.pointerId = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      setFrom(e.clientX, e.clientY);
+    }, { passive: false });
+    el.addEventListener('pointermove', (e) => {
+      if (!stickState.active || e.pointerId !== stickState.pointerId) return;
       setFrom(e.clientX, e.clientY);
     });
-    el.addEventListener('pointermove', (e) => { if (stickState.active) setFrom(e.clientX, e.clientY); });
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
   }
 
   function bindInteract(btn) {
@@ -580,9 +707,14 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   function update(dt) {
     input.flyToggled = false;
     input.zoomChanged = false;
-    // Preserve taps that happened between frames
-    input.navSet = navSetPending;
-    navSetPending = false;
+    input.steerStarted = steerStartedPending;
+    steerStartedPending = false;
+    input.steerActive = holdSteer.active;
+    // Stick must read zero when not touched (auto-center)
+    if (!stickState.active) {
+      stickState.dx = 0;
+      stickState.dy = 0;
+    }
     readInput();
     if (keys.KeyQ) {
       yaw += 1.8 * dt;
@@ -594,7 +726,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     }
 
     const manualMove = stickState.active || Math.abs(input.x) > 0.08 || Math.abs(input.z) > 0.08;
-    if (manualMove) clearNavTarget();
+    if (manualMove && holdSteer.active) endPointSteer();
 
     // Move relative to avatar facing so left/right/front/back match what the avatar sees
     const faceY = playerRoot.rotation.y;
@@ -604,21 +736,20 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       .addScaledVector(right, input.x)
       .addScaledVector(forward, -input.z);
 
-    // Tap-to-move: steer toward pinned world point when stick/WASD idle
-    if (navTarget && !manualMove && !flying) {
-      const dx = navTarget.x - playerRoot.position.x;
-      const dz = navTarget.z - playerRoot.position.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist <= NAV_ARRIVE) {
-        clearNavTarget();
-      } else {
-        wish.set(dx / dist, 0, dz / dist);
+    // Hold-to-steer: refresh aim each frame so motion stays responsive
+    if (holdSteer.active && !manualMove && !flying) {
+      if (holdSteer.source === 'screen') {
+        updateHoldSteerFromScreen(holdSteer.lastX, holdSteer.lastY);
+      } else if (holdSteer.hasAim) {
+        updatePointSteer(holdSteer.aimX, holdSteer.aimZ);
       }
+      wish.set(holdSteer.wx, 0, holdSteer.wz);
+      if (holdSteer.sprint) input.sprint = true;
     }
-    if (navMarker?.visible && navTarget) {
-      const gy = world.sampleHeight(navTarget.x, navTarget.z);
-      navMarker.position.set(navTarget.x, gy + 0.05, navTarget.z);
-      navMarker.rotation.y += dt * 1.2;
+    if (navMarker?.visible && holdSteer.active && holdSteer.hasAim) {
+      const gy = world.sampleHeight(holdSteer.aimX, holdSteer.aimZ);
+      navMarker.position.set(holdSteer.aimX, gy + 0.05, holdSteer.aimZ);
+      navMarker.rotation.y += dt * 2.2;
     }
 
     const groundY = world.sampleHeight(playerRoot.position.x, playerRoot.position.z);
@@ -747,7 +878,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     // (Q/R or right-drag briefly free-look, then re-lock).
     if (performance.now() > freeLookUntil && !orbitDrag) {
       const desiredYaw = playerRoot.rotation.y + Math.PI;
-      const rate = (playerRoot.userData.moving || navTarget) ? CAM_FOLLOW_RATE : CAM_FOLLOW_RATE * 0.85;
+      const rate = (playerRoot.userData.moving || holdSteer.active) ? CAM_FOLLOW_RATE : CAM_FOLLOW_RATE * 0.85;
       yaw += angleDiff(desiredYaw, yaw) * Math.min(1, rate * dt);
     }
 
@@ -846,13 +977,15 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     document.removeEventListener('gestureend', onGesture);
     if (navSurfaceEl) {
       navSurfaceEl.removeEventListener('pointerdown', onNavPointerDown);
+      navSurfaceEl.removeEventListener('pointermove', onNavPointerMove);
       navSurfaceEl.removeEventListener('pointerup', onNavPointerUp);
       navSurfaceEl.removeEventListener('pointercancel', onNavPointerUp);
+      navSurfaceEl.removeEventListener('lostpointercapture', onNavPointerUp);
       navSurfaceEl = null;
     }
+    endPointSteer();
     if (navMarker?.parent) navMarker.parent.remove(navMarker);
     navMarker = null;
-    navTarget = null;
   }
 
   // Start looking at the avatar's back (facing +Z → camera at -Z)
@@ -863,7 +996,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     update, setYaw, getYaw, getFacing, syncCameraToFacing, setCharacter,
     bindStick, bindInteract, bindJump, bindFly, bindDescend, bindNavSurface,
     bindZoomControls, zoomIn, zoomOut, cycleZoom, getZoom: currentZoom,
-    setNavTarget, clearNavTarget, getNavTarget,
+    beginPointSteer, updatePointSteer, endPointSteer, isHoldSteering,
     nearestMarker, nearestRelic, dispose, isFlying, setFlying,
     get position() { return playerRoot.position; },
     get velocity() { return vel; },
