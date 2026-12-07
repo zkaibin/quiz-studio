@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0f1c24">
   <title>Realm Quest - Quiz Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,7 +63,14 @@
     </div>
 
     <div class="waypoint-hud" id="waypoint-hud" hidden aria-label="Mission waypoint">
-      <div class="waypoint-arrow" id="waypoint-arrow" aria-hidden="true"></div>
+      <div class="waypoint-compass" aria-hidden="true">
+        <div class="waypoint-arrow-rot" id="waypoint-arrow">
+          <svg class="waypoint-arrow-svg" viewBox="0 0 40 48" width="28" height="34" focusable="false">
+            <path d="M20 2 L34 22 L24 22 L24 44 L16 44 L16 22 L6 22 Z" fill="#fbbf24" stroke="#fff7ed" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="waypoint-compass-label">GOAL</span>
+      </div>
       <div class="waypoint-meta">
         <strong id="waypoint-name">Goal</strong>
         <span id="waypoint-dist">—</span>
@@ -126,8 +133,8 @@
             <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
           </div>
           <p class="intro controls-note">
-            Mini Terra (~1/100 Earth): WASD · Shift run · Space jump · hold Space/JUMP to fly (release to land) · pinch to zoom · ＋－ / V · Q/R orbit · E interact.
-            Touch: pinch like Apple Maps (page zoom blocked), hold JUMP to fly, release to drop.
+            Mini Terra (~1/100 Earth): WASD relative to avatar facing · Shift run · Space jump · hold Space/JUMP to fly (release to land) · pinch/＋－ camera zoom (page locked) · tap ground or minimap to walk there · Q/R free-look · E interact.
+            Touch: tap destination on world or map · minimap rotates with you · hold JUMP to fly.
             Fights: J/K punch/kick · I dash · O special · U/Shift guard.
           </p>
         </div>

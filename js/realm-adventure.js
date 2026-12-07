@@ -16,6 +16,7 @@ import {
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination } from './realm-minimap.js';
+import { lockBrowserZoom } from './realm-browser-zoom.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -66,6 +67,7 @@ let remoteRoots = new Map(); // net entity id -> THREE.Group
 let positionSaveAcc = 0;
 let googleTiles = null;
 let minimap = null;
+let unlockBrowserZoom = null;
 
 function toast(msg) {
   if (!els.toast) return;
@@ -229,17 +231,25 @@ async function startExplore() {
       zoomOutBtn: $('zoom-out'),
       labelEl: $('zoom-label')
     });
-    explorer.setYaw(0);
+    explorer.syncCameraToFacing?.();
+    explorer.bindNavSurface?.(renderer.domElement);
+    if (!unlockBrowserZoom) unlockBrowserZoom = lockBrowserZoom();
 
     minimap = createMinimap(els.minimapCanvas, {
       worldSize: world.size || 800,
+      viewRadius: 120,
       getPlayer: () => playerRoot
         ? { x: playerRoot.position.x, z: playerRoot.position.z }
         : null,
-      getYaw: () => explorer?.getYaw?.() ?? playerRoot?.rotation.y ?? 0,
+      getYaw: () => explorer?.getYaw?.() ?? 0,
+      getFacing: () => explorer?.getFacing?.() ?? playerRoot?.rotation.y ?? 0,
       getDestination: () => {
         const mission = getMission(progress.activeMissionId || nextMissionId(progress));
         return resolveMissionDestination(mission, world);
+      },
+      onTapWorld: (x, z) => {
+        // Toast comes from explorer navSet → exploreFrame (single message)
+        explorer?.setNavTarget?.(x, z);
       }
     });
 
@@ -407,6 +417,9 @@ function exploreFrame(now) {
   if (input.zoomChanged) {
     toast(`Camera · ${input.zoomLabel || explorer.getZoom?.()?.label || 'view'}`);
   }
+  if (input.navSet) {
+    toast('Moving to destination…');
+  }
   const flyTag = $('fly-tag');
   if (flyTag) flyTag.hidden = !explorer.isFlying?.();
 
@@ -443,16 +456,28 @@ function exploreFrame(now) {
     const dx = dest.x - playerRoot.position.x;
     const dz = dest.z - playerRoot.position.z;
     const destDist = Math.hypot(dx, dz);
+    // Bearing in avatar space: +Z forward at rotation.y = 0
+    const faceYaw = explorer.getFacing?.() ?? playerRoot.rotation.y ?? 0;
     const bearing = Math.atan2(dx, dz);
-    const camYaw = explorer.getYaw?.() ?? 0;
-    const rel = bearing - camYaw;
+    let rel = bearing - faceYaw;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
     els.waypointHud.hidden = false;
-    if (els.waypointArrow) els.waypointArrow.style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
+    if (els.waypointArrow) {
+      els.waypointArrow.style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
+    }
     if (els.waypointName) els.waypointName.textContent = dest.label || 'Goal';
     if (els.waypointDist) {
-      els.waypointDist.textContent = destDist < 14
-        ? (mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E')
-        : `${destDist.toFixed(0)} u ahead`;
+      const ahead = Math.sin(faceYaw) * dx + Math.cos(faceYaw) * dz >= 0;
+      if (destDist < 12) {
+        els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E';
+      } else {
+        const dir =
+          Math.abs(rel) < 0.4 ? 'ahead'
+            : Math.abs(rel) > 2.6 ? 'behind'
+              : rel > 0 ? 'right' : 'left';
+        els.waypointDist.textContent = `${destDist.toFixed(0)} u · ${dir}`;
+      }
     }
     // Auto-complete reach missions when close enough
     if (
@@ -729,6 +754,7 @@ function wireUi() {
 }
 
 async function boot() {
+  if (!unlockBrowserZoom) unlockBrowserZoom = lockBrowserZoom();
   wireUi();
   try {
     runtime = await createRealmRuntime();

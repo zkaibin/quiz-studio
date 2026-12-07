@@ -7,8 +7,10 @@ html, body {
   touch-action: none;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+  zoom: 1;
 }
-button { font: inherit; cursor: pointer; }
+button { font: inherit; cursor: pointer; touch-action: manipulation; }
 .realm-game {
   position: relative; width: 100%; height: 100%; min-height: 420px; overflow: hidden;
   touch-action: none; overscroll-behavior: none;
@@ -20,6 +22,10 @@ button { font: inherit; cursor: pointer; }
 .scene canvas {
   display: block; width: 100%; height: 100%;
   touch-action: none;
+}
+.realm-minimap canvas {
+  touch-action: none;
+  cursor: crosshair;
 }
 #battle-scene { z-index: 2; background: #142028; }
 
@@ -39,6 +45,7 @@ button { font: inherit; cursor: pointer; }
   padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   background:
     radial-gradient(ellipse at 20% 10%, rgba(56, 189, 248, .22), transparent 45%),
     radial-gradient(ellipse at 80% 90%, rgba(34, 197, 94, .18), transparent 40%),
@@ -181,8 +188,11 @@ button { font: inherit; cursor: pointer; }
   background: rgba(8, 20, 28, .72);
   border: 1px solid rgba(255,255,255,.28);
   backdrop-filter: blur(12px);
-  pointer-events: none;
+  pointer-events: auto;
   box-shadow: 0 10px 28px rgba(0,0,0,.28);
+}
+.realm-minimap canvas {
+  pointer-events: auto;
 }
 .realm-minimap[hidden] { display: none !important; }
 
@@ -209,22 +219,35 @@ button { font: inherit; cursor: pointer; }
 .waypoint-hud {
   position: absolute; z-index: 6; left: 50%; bottom: 168px;
   transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 14px 8px 10px; border-radius: 999px;
-  background: rgba(8, 20, 28, .78); border: 1px solid rgba(251, 191, 36, .55);
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 16px 8px 10px; border-radius: 999px;
+  background: rgba(8, 20, 28, .82); border: 1px solid rgba(251, 191, 36, .55);
   backdrop-filter: blur(12px); color: #fff;
   pointer-events: none; box-shadow: 0 10px 28px rgba(0,0,0,.28);
 }
 .waypoint-hud[hidden] { display: none !important; }
-.waypoint-arrow {
-  width: 0; height: 0;
-  border-left: 9px solid transparent;
-  border-right: 9px solid transparent;
-  border-bottom: 16px solid #fbbf24;
-  filter: drop-shadow(0 0 6px rgba(251, 191, 36, .65));
-  transform-origin: 50% 70%;
+.waypoint-compass {
+  position: relative;
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  filter: drop-shadow(0 0 8px rgba(251, 191, 36, .55));
 }
-.waypoint-meta { display: grid; gap: 1px; min-width: 88px; }
+.waypoint-arrow-rot {
+  width: 28px; height: 34px;
+  display: grid; place-items: center;
+  transform-origin: 50% 55%;
+}
+.waypoint-arrow-svg {
+  display: block;
+}
+.waypoint-compass-label {
+  position: absolute; left: 50%; bottom: -1px;
+  transform: translateX(-50%);
+  font-size: 7px; font-weight: 800; letter-spacing: .08em;
+  color: #fde68a; text-shadow: 0 1px 2px rgba(0,0,0,.65);
+  pointer-events: none;
+}
+.waypoint-meta { display: grid; gap: 1px; min-width: 96px; }
 .waypoint-meta strong {
   font-size: 12px; font-weight: 800; letter-spacing: .01em;
   white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
