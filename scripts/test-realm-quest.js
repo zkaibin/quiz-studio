@@ -125,8 +125,13 @@ async function main() {
     assert(fakeEl.draggable === false, 'harden clears draggable');
   }
 
-  // Fixed north-up: +Z is up on map, +X is right (map does not spin with facing)
+  // Camera-view-up: map matches 3D screen left/right (default yaw=π looks +Z)
   {
+    assert(typeof minimap.viewBasis === 'function', 'viewBasis export');
+    const basis = minimap.viewBasis(Math.PI);
+    assert(Math.abs(basis.fz - 1) < 1e-9 && Math.abs(basis.fx) < 1e-9, 'default view forward is +Z');
+    assert(Math.abs(basis.rx + 1) < 1e-9 && Math.abs(basis.rz) < 1e-9, 'default view right is -X');
+
     const fakeCanvas = {
       getContext: () => ({
         setTransform() {}, clearRect() {}, beginPath() {}, fill() {}, stroke() {},
@@ -143,23 +148,28 @@ async function main() {
       worldSize: 800,
       viewRadius: 100,
       getPlayer: () => ({ x: 0, z: 0 }),
-      getFacing: () => Math.PI / 2,
-      getDestination: () => ({ x: 0, z: 40, label: 'north' })
+      getYaw: () => Math.PI,
+      getFacing: () => 0,
+      getDestination: () => ({ x: 0, z: 40, label: 'ahead' })
     });
-    const north = mm.worldFromEvent({ clientX: 50, clientY: 20 });
-    assert(north && north.z > 5, 'minimap tap above center goes +Z (fixed north-up)');
-    const right = mm.worldFromEvent({ clientX: 80, clientY: 50 });
-    assert(right && right.x > 5, 'minimap tap right of center goes +X (fixed)');
-    // Facing must not change world mapping
+    const ahead = mm.worldFromEvent({ clientX: 50, clientY: 20 });
+    assert(ahead && ahead.z > 5, 'minimap tap above center goes camera-forward (+Z)');
+    // Screen-right is camRight = -X when looking +Z — must NOT mirror the 3D view
+    const screenRight = mm.worldFromEvent({ clientX: 80, clientY: 50 });
+    assert(screenRight && screenRight.x < -5, 'minimap tap right goes screen-right (-X)');
+    const screenLeft = mm.worldFromEvent({ clientX: 20, clientY: 50 });
+    assert(screenLeft && screenLeft.x > 5, 'minimap tap left goes screen-left (+X)');
+    // Avatar facing must not flip land/map axes (only the chevron rotates)
     const mm2 = minimap.createMinimap(fakeCanvas, {
       worldSize: 800,
       viewRadius: 100,
       getPlayer: () => ({ x: 0, z: 0 }),
-      getFacing: () => 0,
+      getYaw: () => Math.PI,
+      getFacing: () => -Math.PI / 2,
       getDestination: () => null
     });
-    const north2 = mm2.worldFromEvent({ clientX: 50, clientY: 20 });
-    assert(Math.abs(north.z - north2.z) < 0.01 && Math.abs(north.x - north2.x) < 0.01,
+    const left2 = mm2.worldFromEvent({ clientX: 20, clientY: 50 });
+    assert(Math.abs(left2.x - screenLeft.x) < 0.01 && Math.abs(left2.z - screenLeft.z) < 0.01,
       'minimap world mapping independent of avatar facing');
   }
 
