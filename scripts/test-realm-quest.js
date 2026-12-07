@@ -49,14 +49,30 @@ async function main() {
   assert(typeof combat.updateCombatant === 'function', 'combat update export');
 
   const h0 = world.sampleHeight(0, 0);
-  const hM = world.sampleHeight(10, 90);
-  const hL = world.sampleHeight(-60, 0);
-  assert(Number.isFinite(h0) && Number.isFinite(hM) && Number.isFinite(hL), 'heights finite');
+  const hM = world.sampleHeight(40, 220);
+  const hSea = world.sampleHeight(0, -350);
+  assert(Number.isFinite(h0) && Number.isFinite(hM) && Number.isFinite(hSea), 'heights finite');
   assert(hM > h0, 'mountains higher than plaza');
-  assert(hL < h0, 'lake lower than plaza');
+  assert(hSea < h0, 'deep ocean lower than plaza');
   assert(world.dominantBiome(0, 0) === 'city', 'plaza is city');
-  assert(world.dominantBiome(70, 10) === 'forest', 'east forest');
-  assert(world.dominantBiome(10, 90) === 'mountain', 'north mountain');
+  assert(world.dominantBiome(120, 30) === 'forest', 'forest belt near relics');
+  assert(world.dominantBiome(25, 220) === 'mountain', 'northern range');
+  assert(world.dominantBiome(-40, 50) === 'lake', 'lake basin');
+  const { PLANET_META } = world;
+  assert(PLANET_META.earthScale === 0.01, 'mini terra is 1/100 earth');
+  assert(PLANET_META.size >= 600, 'large playable planet surface');
+
+  const google = await import('../js/realm-google-tiles.js');
+  assert(typeof google.resolveGoogleMapsKey === 'function', 'google tiles helper');
+  assert(google.resolveGoogleMapsKey('') === '', 'empty key without param');
+
+  const threeLive = await import('../js/realm-three-live.js');
+  const kits = threeLive.getThreeLiveKits();
+  assert(kits && kits.Architecture?.WallGeometry, 'three-live Architecture kit');
+  assert(kits.Industrial?.StorageTankGeometry, 'three-live Industrial kit');
+  const sampleBld = threeLive.buildKitBuilding({ width: 8, depth: 6, height: 10, roofStyle: 'gable' });
+  assert(sampleBld && sampleBld.children.length >= 5, 'kit building assembly');
+  assert(threeLive.buildIndustrialYard()?.children.length >= 3, 'industrial yard assembly');
 
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });

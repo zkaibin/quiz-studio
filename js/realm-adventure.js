@@ -14,6 +14,7 @@ import {
   AVATAR_PRESETS, getAvatarPreset, buildPlayerDef, REALM_BOSSES, hydrateRoster
 } from './realm-roster.js';
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
+import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -54,6 +55,7 @@ let draftAvatar = null;
 let runtime = null;
 let remoteRoots = new Map(); // net entity id -> THREE.Group
 let positionSaveAcc = 0;
+let googleTiles = null;
 
 function toast(msg) {
   if (!els.toast) return;
@@ -180,8 +182,8 @@ async function startExplore() {
 
   if (!scene) {
     scene = new THREE.Scene();
-    const worldSize = runtime?.content?.world?.size || 220;
-    camera = new THREE.PerspectiveCamera(50, 1, 0.1, Math.max(320, worldSize * 1.6));
+    const worldSize = runtime?.content?.world?.size || 800;
+    camera = new THREE.PerspectiveCamera(55, 1, 0.1, Math.max(900, worldSize * 2.2));
     renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -208,7 +210,19 @@ async function startExplore() {
     explorer.bindStick(els.touchStick);
     explorer.bindInteract(els.touchInteract);
     explorer.bindJump?.($('touch-jump'));
+    explorer.bindFly?.($('touch-fly'));
     explorer.setYaw(0);
+
+    // Optional Google Photorealistic 3D Tiles preview (API key required)
+    tryCreateGoogleTilesLayer({
+      scene,
+      camera,
+      renderer,
+      key: resolveGoogleMapsKey()
+    }).then((layer) => {
+      googleTiles = layer;
+      if (layer?.message) toast(layer.message);
+    });
 
     runtime?.spawnLocalPlayer({
       avatar: currentAvatar(),
@@ -353,8 +367,13 @@ function exploreFrame(now) {
   last = now;
   const input = explorer.update(dt);
   world.update(now * 0.001);
+  googleTiles?.update?.();
 
-  // Character locomotion animation is driven inside explorer.update
+  if (input.flyToggled) {
+    toast(explorer.isFlying?.() ? 'Flight mode — Space up · Ctrl down · Shift boost · F land' : 'Landed — walking');
+  }
+  const flyTag = $('fly-tag');
+  if (flyTag) flyTag.hidden = !explorer.isFlying?.();
 
   // Publish move intents + chunk interest for future multiplayer AoI
   runtime?.publishLocalMove(
@@ -384,6 +403,12 @@ function exploreFrame(now) {
 
   const biome = dominantBiome(playerRoot.position.x, playerRoot.position.z);
   els.biomeTag.textContent = biome.toUpperCase();
+  const alt = Math.max(0, playerRoot.position.y - world.sampleHeight(playerRoot.position.x, playerRoot.position.z));
+  if (explorer.isFlying?.() && alt > 2) {
+    els.biomeTag.title = `Altitude ${alt.toFixed(0)} u`;
+  } else {
+    els.biomeTag.title = '';
+  }
 
   const near = explorer.nearestMarker(world.markers, 7) || (explorer.nearestRelic(world.relics) ? { marker: { userData: { label: 'Relic' } } } : null);
   if (near) {

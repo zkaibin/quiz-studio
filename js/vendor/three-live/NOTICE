@@ -1,0 +1,7 @@
+This directory vendors selected Domain Kit bundles from google/three-live
+(https://github.com/google/three-live), Copyright 2026 Google LLC,
+licensed under the Apache License, Version 2.0.
+
+Files:
+- kit-architecture.js (from three-live-kit-architecture.js, v1.5.1 web dist)
+- kit-industrial.js (from three-live-kit-industrial.js, v1.5.1 web dist)
