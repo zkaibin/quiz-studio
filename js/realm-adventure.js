@@ -508,6 +508,8 @@ function exploreFrame(now) {
   if (near) {
     els.prompt.hidden = false;
     els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
+    // Avoid stacking with the nearby waypoint chip
+    if (els.waypointHud) els.waypointHud.hidden = true;
   } else {
     els.prompt.hidden = true;
   }
