@@ -35,7 +35,7 @@ const FALLBACK_MISSIONS = [
   {
     id: 'mountain_ascent',
     title: 'Mountain Ascent',
-    summary: 'Climb the northern ridge to the shrine gate.',
+    summary: 'Follow the golden beacon north to the mountain shrine.',
     kind: 'reach',
     targetId: 'mountain_shrine',
     biome: 'mountain',

@@ -42,7 +42,11 @@ const els = {
   minimapWrap: $('realm-minimap-wrap'),
   minimapCanvas: $('realm-minimap'),
   minimapDestLabel: $('minimap-dest-label'),
-  zoomControls: $('zoom-controls')
+  zoomControls: $('zoom-controls'),
+  waypointHud: $('waypoint-hud'),
+  waypointArrow: $('waypoint-arrow'),
+  waypointName: $('waypoint-name'),
+  waypointDist: $('waypoint-dist')
 };
 
 let progress = loadProgress();
@@ -109,6 +113,7 @@ function showOverlay(which) {
   els.touchControls.hidden = !exploring;
   if (els.minimapWrap) els.minimapWrap.hidden = !exploring;
   if (els.zoomControls) els.zoomControls.hidden = !exploring;
+  if (els.waypointHud && !exploring) els.waypointHud.hidden = true;
   const hudActions = $('hud-actions');
   if (hudActions) hudActions.hidden = !exploring;
   if (els.battleHud) els.battleHud.hidden = mode !== 'battle';
@@ -319,7 +324,7 @@ function tryInteract() {
     return;
   }
 
-  const hit = explorer.nearestMarker(world.markers, 7);
+  const hit = explorer.nearestMarker(world.markers, 12);
   if (!hit) {
     toast('Nothing to interact with nearby');
     return;
@@ -396,8 +401,8 @@ function exploreFrame(now) {
 
   if (input.flyToggled) {
     toast(explorer.isFlying?.()
-      ? 'Flying — hold Jump/Space to climb · ↓/Ctrl descend · tap Jump to land'
-      : 'Landed — walking');
+      ? 'Flying — keep holding Jump/Space to stay up · release to land'
+      : 'Landed');
   }
   if (input.zoomChanged) {
     toast(`Camera · ${input.zoomLabel || explorer.getZoom?.()?.label || 'view'}`);
@@ -405,15 +410,62 @@ function exploreFrame(now) {
   const flyTag = $('fly-tag');
   if (flyTag) flyTag.hidden = !explorer.isFlying?.();
 
-  // Minimap: player + mission destination
-  const dest = resolveMissionDestination(
-    getMission(progress.activeMissionId || nextMissionId(progress)),
-    world
-  );
+  // Minimap + waypoint: player + mission destination
+  const mission = getMission(progress.activeMissionId || nextMissionId(progress));
+  const dest = resolveMissionDestination(mission, world);
   if (els.minimapDestLabel) {
     els.minimapDestLabel.textContent = dest?.label || 'Free roam';
   }
   minimap?.update?.(dt);
+
+  // Auto-pickup relics when close (collect missions feel less fiddly)
+  if (mission?.kind === 'collect' && world?.relics) {
+    const autoRelic = explorer.nearestRelic(world.relics, 6);
+    if (autoRelic && !autoRelic.userData.taken) {
+      autoRelic.userData.taken = true;
+      autoRelic.visible = false;
+      progress.relics += 1;
+      progress = saveProgress(progress);
+      toast(`Relic found (${progress.relics})`);
+      if (progress.relics >= (mission.collectNeed || 3)) advanceMission(mission);
+      paintProgressHud();
+    }
+  }
+
+  // Highlight active mission beacon + on-screen compass
+  if (world?.markers) {
+    for (const m of Object.values(world.markers)) {
+      const isActive = !!(dest && Math.hypot(m.position.x - dest.x, m.position.z - dest.z) < 1.5);
+      m.userData.activeTarget = isActive;
+    }
+  }
+  if (dest && playerRoot && els.waypointHud) {
+    const dx = dest.x - playerRoot.position.x;
+    const dz = dest.z - playerRoot.position.z;
+    const destDist = Math.hypot(dx, dz);
+    const bearing = Math.atan2(dx, dz);
+    const camYaw = explorer.getYaw?.() ?? 0;
+    const rel = bearing - camYaw;
+    els.waypointHud.hidden = false;
+    if (els.waypointArrow) els.waypointArrow.style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
+    if (els.waypointName) els.waypointName.textContent = dest.label || 'Goal';
+    if (els.waypointDist) {
+      els.waypointDist.textContent = destDist < 14
+        ? (mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E')
+        : `${destDist.toFixed(0)} u ahead`;
+    }
+    // Auto-complete reach missions when close enough
+    if (
+      mission?.kind === 'reach'
+      && destDist < 12
+      && progress.activeMissionId === mission.id
+      && !progress.completedMissions.includes(mission.id)
+    ) {
+      advanceMission(mission);
+    }
+  } else if (els.waypointHud) {
+    els.waypointHud.hidden = true;
+  }
 
   // Publish move intents + chunk interest for future multiplayer AoI
   runtime?.publishLocalMove(
@@ -452,10 +504,12 @@ function exploreFrame(now) {
     els.biomeTag.title = '';
   }
 
-  const near = explorer.nearestMarker(world.markers, 7) || (explorer.nearestRelic(world.relics) ? { marker: { userData: { label: 'Relic' } } } : null);
+  const near = explorer.nearestMarker(world.markers, 12) || (explorer.nearestRelic(world.relics) ? { marker: { userData: { label: 'Relic' } } } : null);
   if (near) {
     els.prompt.hidden = false;
     els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
+    // Avoid stacking with the nearby waypoint chip
+    if (els.waypointHud) els.waypointHud.hidden = true;
   } else {
     els.prompt.hidden = true;
   }
@@ -478,6 +532,7 @@ async function beginBattle(bossId) {
   els.touchControls.hidden = true;
   if (els.minimapWrap) els.minimapWrap.hidden = true;
   if (els.zoomControls) els.zoomControls.hidden = true;
+  if (els.waypointHud) els.waypointHud.hidden = true;
   if (els.prompt) els.prompt.hidden = true;
   const hudActions = $('hud-actions');
   if (hudActions) hudActions.hidden = true;

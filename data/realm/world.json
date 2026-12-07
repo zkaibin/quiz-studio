@@ -11,18 +11,18 @@
   "biomes": ["city", "forest", "desert", "lake", "river", "mountain", "sea", "beach"],
   "markers": [
     { "id": "guide", "x": 2, "z": 4, "color": "#38bdf8", "label": "Realm Guide", "kind": "npc" },
-    { "id": "lake_dock", "x": -40, "z": 50, "color": "#2dd4bf", "label": "Lake Dock", "kind": "landmark" },
-    { "id": "mountain_shrine", "x": 30, "z": 210, "color": "#fbbf24", "label": "Mountain Shrine", "kind": "landmark" },
-    { "id": "boss_city", "x": 24, "z": 12, "color": "#f472b6", "label": "Street Phantom", "kind": "boss", "bossId": "city_echo" },
-    { "id": "boss_forest", "x": 120, "z": 30, "color": "#4ade80", "label": "Verdant Fist", "kind": "boss", "bossId": "forest_echo" },
-    { "id": "boss_peak", "x": 25, "z": 220, "color": "#f97316", "label": "Peak Sovereign", "kind": "boss", "bossId": "peak_echo" }
+    { "id": "lake_dock", "x": -32, "z": 42, "color": "#2dd4bf", "label": "Lake Dock", "kind": "landmark" },
+    { "id": "mountain_shrine", "x": 18, "z": 92, "color": "#fbbf24", "label": "Mountain Shrine", "kind": "landmark" },
+    { "id": "boss_city", "x": 20, "z": 14, "color": "#f472b6", "label": "Street Phantom", "kind": "boss", "bossId": "city_echo" },
+    { "id": "boss_forest", "x": 72, "z": 28, "color": "#4ade80", "label": "Verdant Fist", "kind": "boss", "bossId": "forest_echo" },
+    { "id": "boss_peak", "x": 22, "z": 100, "color": "#f97316", "label": "Peak Sovereign", "kind": "boss", "bossId": "peak_echo" }
   ],
   "relics": [
-    { "id": "relic_0", "x": 90, "z": 20 },
-    { "id": "relic_1", "x": 110, "z": -10 },
-    { "id": "relic_2", "x": 135, "z": 40 },
-    { "id": "relic_3", "x": 100, "z": 55 },
-    { "id": "relic_4", "x": 125, "z": 5 }
+    { "id": "relic_0", "x": 58, "z": 22 },
+    { "id": "relic_1", "x": 68, "z": 8 },
+    { "id": "relic_2", "x": 78, "z": 34 },
+    { "id": "relic_3", "x": 64, "z": 40 },
+    { "id": "relic_4", "x": 82, "z": 16 }
   ],
   "buildings": [
     [14, 12, 12, 10, 18],

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0f1c24">
   <title>Realm Quest - Quiz Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -62,6 +62,14 @@
       <button type="button" id="open-avatar-ingame">Avatar</button>
     </div>
 
+    <div class="waypoint-hud" id="waypoint-hud" hidden aria-label="Mission waypoint">
+      <div class="waypoint-arrow" id="waypoint-arrow" aria-hidden="true"></div>
+      <div class="waypoint-meta">
+        <strong id="waypoint-name">Goal</strong>
+        <span id="waypoint-dist">—</span>
+      </div>
+    </div>
+
     <p id="interact-prompt" hidden>E · Interact</p>
 
     <section class="battle-hud" id="battle-hud" hidden aria-label="Battle status">
@@ -118,8 +126,8 @@
             <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
           </div>
           <p class="intro controls-note">
-            Mini Terra (~1/100 Earth): WASD · Shift run · Space jump · hold Space to fly · double-tap / ＋－ zoom · V cycle view · Q/R orbit · E interact.
-            Touch: hold JUMP to fly, double-tap zoom in, pinch zoom, ↓ descend.
+            Mini Terra (~1/100 Earth): WASD · Shift run · Space jump · hold Space/JUMP to fly (release to land) · pinch to zoom · ＋－ / V · Q/R orbit · E interact.
+            Touch: pinch like Apple Maps (page zoom blocked), hold JUMP to fly, release to drop.
             Fights: J/K punch/kick · I dash · O special · U/Shift guard.
           </p>
         </div>

@@ -1,4 +1,4 @@
-// Third-person explore — walk, run, hold-jump fly, camera orbit.
+// Third-person explore — walk, run, hold-to-fly (release lands), pinch zoom.
 import * as THREE from './vendor/three/three.module.min.js';
 
 const WALK_SPEED = 7.5;
@@ -10,19 +10,22 @@ const DECEL = 34;
 const FLY_ACCEL = 22;
 const TURN_SMOOTH = 12;
 const JUMP_V = 11.5;
-const GRAVITY = 24;
-// Default close third-person — avatar fills the frame; zoom steps adjust further.
-const ZOOM_PRESETS = [
-  { dist: 4.6, height: 1.85, fov: 52, lookY: 1.05, label: 'close' },
-  { dist: 6.8, height: 2.6, fov: 55, lookY: 1.2, label: 'mid' },
-  { dist: 9.8, height: 3.8, fov: 58, lookY: 1.35, label: 'far' }
-];
-const FLY_CAM_DIST = 36;
-const FLY_CAM_HEIGHT = 24;
-const FLY_ENTRY_ALT = 14;
-const HOLD_FLY_MS = 280;
+const GRAVITY = 26;
+const HOLD_FLY_MS = 260;
+const FLY_ENTRY_ALT = 12;
 const FLY_FOV = 68;
-const DOUBLE_TAP_MS = 340;
+const BASE_FOV = 54;
+
+// Continuous Apple-style zoom: lower scale = closer camera (pinch-out zooms in)
+const ZOOM_MIN = 0.52;
+const ZOOM_MAX = 2.35;
+const BASE_DIST = 6.0;
+const BASE_HEIGHT = 2.35;
+const BASE_LOOK_Y = 1.15;
+const FLY_CAM_DIST = 34;
+const FLY_CAM_HEIGHT = 22;
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 export function createExplorer({ camera, playerRoot, world, character = null }) {
   let activeCharacter = character;
@@ -38,8 +41,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   let flying = false;
   let wasFlying = false;
 
-  // Jump / hold-to-fly (keyboard + touch share this state)
-  // Use wall-clock for hold threshold so low FPS / capped dt still feels responsive.
   let jumpHeld = false;
   let jumpHoldStart = 0;
   let jumpPressConsumed = false;
@@ -52,31 +53,48 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   let airVy = 0;
   let airborne = false;
   let orbitDrag = null;
-  let zoomIndex = 0; // close by default
+  let zoomScale = 0.78; // slightly close default
   let zoomLabelEl = null;
-  let lastTapAt = 0;
-  let tapCount = 0;
   let pinchStartDist = 0;
+  let pinchStartZoom = zoomScale;
   let stridePhase = 0;
   const activePointers = new Map();
+  let gesturePinned = false;
+
+  function zoomLabelFor(scale) {
+    if (scale < 0.85) return 'close';
+    if (scale < 1.35) return 'mid';
+    return 'far';
+  }
+
+  function applyZoomScale(scale, { toastChange = false } = {}) {
+    const next = clamp(scale, ZOOM_MIN, ZOOM_MAX);
+    const prevLabel = zoomLabelFor(zoomScale);
+    zoomScale = next;
+    const label = zoomLabelFor(zoomScale);
+    if (zoomLabelEl) zoomLabelEl.textContent = label;
+    input.zoomLabel = label;
+    if (toastChange && label !== prevLabel) input.zoomChanged = true;
+    return { scale: zoomScale, label, dist: BASE_DIST * zoomScale, height: BASE_HEIGHT * zoomScale, lookY: BASE_LOOK_Y };
+  }
 
   function currentZoom() {
-    return ZOOM_PRESETS[zoomIndex] || ZOOM_PRESETS[0];
+    return {
+      scale: zoomScale,
+      label: zoomLabelFor(zoomScale),
+      dist: BASE_DIST * zoomScale,
+      height: BASE_HEIGHT * Math.sqrt(zoomScale),
+      lookY: BASE_LOOK_Y,
+      fov: BASE_FOV + (zoomScale - 1) * 4
+    };
   }
 
-  function setZoomIndex(i, { toastChange = true } = {}) {
-    zoomIndex = Math.max(0, Math.min(ZOOM_PRESETS.length - 1, i));
-    const z = currentZoom();
-    if (zoomLabelEl) zoomLabelEl.textContent = z.label;
-    input.zoomChanged = toastChange;
-    input.zoomLabel = z.label;
-    return z;
-  }
-
-  function zoomIn() { return setZoomIndex(zoomIndex - 1); }
-  function zoomOut() { return setZoomIndex(zoomIndex + 1); }
+  function zoomIn(step = 0.18) { return applyZoomScale(zoomScale - step, { toastChange: true }); }
+  function zoomOut(step = 0.18) { return applyZoomScale(zoomScale + step, { toastChange: true }); }
   function cycleZoom() {
-    return setZoomIndex((zoomIndex + 1) % ZOOM_PRESETS.length);
+    if (zoomScale < 0.9) return applyZoomScale(1.15, { toastChange: true });
+    if (zoomScale < 1.5) return applyZoomScale(2.0, { toastChange: true });
+    return applyZoomScale(0.7, { toastChange: true });
   }
 
   function onKey(e, down) {
@@ -92,18 +110,20 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
         }
       } else if (jumpHeld) {
         const heldFor = performance.now() - jumpHoldStart;
-        if (!jumpPressConsumed && heldFor < HOLD_FLY_MS) {
-          jumpTapQueued = true;
-        }
+        const wasFlying = flying;
         jumpHeld = false;
         jumpHoldStart = 0;
+        if (wasFlying) {
+          // Release while flying → drop to ground
+          exitFly(world.sampleHeight(playerRoot.position.x, playerRoot.position.z));
+          input.flyToggled = true;
+        } else if (!jumpPressConsumed && heldFor < HOLD_FLY_MS) {
+          jumpTapQueued = true;
+        }
       }
       e.preventDefault();
     }
-    // C = grounded hop, or descend while flying (not hold-to-fly)
-    if (e.code === 'KeyC' && down && !flying) {
-      jumpTapQueued = true;
-    }
+    if (e.code === 'KeyC' && down && !flying) jumpTapQueued = true;
 
     if (down && (e.code === 'Equal' || e.key === '=' || e.code === 'NumpadAdd' || e.code === 'BracketRight')) {
       zoomIn();
@@ -135,15 +155,39 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
 
   function isUiTarget(t) {
     return !!(t && t.closest && t.closest(
-      'button, a, input, .touch-controls, .explore-hud, .realm-minimap, .hud-actions, .overlay, .zoom-controls'
+      'button, a, input, .touch-controls, .explore-hud, .realm-minimap, .hud-actions, .overlay, .zoom-controls, .waypoint-hud'
     ));
   }
+
+  // Block Safari/iOS page zoom (pinch + gesture events)
+  function preventBrowserZoom(e) {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }
+  function onGesture(e) {
+    e.preventDefault();
+    if (e.type === 'gesturestart') {
+      gesturePinned = true;
+      pinchStartZoom = zoomScale;
+    } else if (e.type === 'gesturechange' && gesturePinned) {
+      // Apple: scale > 1 = pinch out = zoom in content → closer camera
+      applyZoomScale(pinchStartZoom / Math.max(0.2, e.scale));
+    } else if (e.type === 'gestureend') {
+      gesturePinned = false;
+    }
+  }
+  document.addEventListener('touchstart', preventBrowserZoom, { passive: false });
+  document.addEventListener('touchmove', preventBrowserZoom, { passive: false });
+  document.addEventListener('gesturestart', onGesture, { passive: false });
+  document.addEventListener('gesturechange', onGesture, { passive: false });
+  document.addEventListener('gestureend', onGesture, { passive: false });
 
   function onPointerDown(e) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size === 2) {
       const pts = [...activePointers.values()];
-      pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      pinchStartZoom = zoomScale;
+      e.preventDefault();
     }
     if (e.pointerType === 'mouse' && e.button === 2) {
       orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -154,15 +198,13 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     if (activePointers.has(e.pointerId)) {
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
-    if (activePointers.size === 2 && pinchStartDist > 0) {
+    if (activePointers.size >= 2 && pinchStartDist > 0) {
       const pts = [...activePointers.values()];
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      const delta = dist - pinchStartDist;
-      if (Math.abs(delta) > 48) {
-        if (delta > 0) zoomIn();
-        else zoomOut();
-        pinchStartDist = dist;
-      }
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      // Pinch out (dist grows) → zoom in (closer) like Apple Maps
+      const ratio = dist / pinchStartDist;
+      applyZoomScale(pinchStartZoom / Math.max(0.2, ratio));
+      e.preventDefault();
     }
     if (!orbitDrag || e.pointerId !== orbitDrag.id) return;
     const dx = e.clientX - orbitDrag.x;
@@ -172,37 +214,32 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   }
   function onPointerUp(e) {
     activePointers.delete(e.pointerId);
-    if (activePointers.size < 2) pinchStartDist = 0;
-    if (orbitDrag && e.pointerId === orbitDrag.id) orbitDrag = null;
-
-    // Double-tap zoom in, triple-tap zoom out (ignore UI chrome)
-    if (isUiTarget(e.target)) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (orbitDrag) return;
-    const now = performance.now();
-    if (now - lastTapAt <= DOUBLE_TAP_MS) tapCount += 1;
-    else tapCount = 1;
-    lastTapAt = now;
-    if (tapCount === 2) {
-      zoomIn();
-      tapCount = 0;
-    } else if (tapCount >= 3) {
-      zoomOut();
-      tapCount = 0;
+    if (activePointers.size < 2) {
+      pinchStartDist = 0;
     }
+    if (orbitDrag && e.pointerId === orbitDrag.id) orbitDrag = null;
   }
   function onContext(e) { e.preventDefault(); }
-  window.addEventListener('pointerdown', onPointerDown);
-  window.addEventListener('pointermove', onPointerMove);
+  function onWheel(e) {
+    if (isUiTarget(e.target)) return;
+    e.preventDefault();
+    const delta = Math.sign(e.deltaY);
+    if (delta > 0) zoomOut(0.12);
+    else if (delta < 0) zoomIn(0.12);
+  }
+
+  window.addEventListener('pointerdown', onPointerDown, { passive: false });
+  window.addEventListener('pointermove', onPointerMove, { passive: false });
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerUp);
   window.addEventListener('contextmenu', onContext);
+  window.addEventListener('wheel', onWheel, { passive: false });
 
   function bindZoomControls({ zoomInBtn, zoomOutBtn, labelEl } = {}) {
     zoomLabelEl = labelEl || null;
     zoomInBtn?.addEventListener('click', (e) => { e.preventDefault(); zoomIn(); });
     zoomOutBtn?.addEventListener('click', (e) => { e.preventDefault(); zoomOut(); });
-    setZoomIndex(zoomIndex, { toastChange: false });
+    applyZoomScale(zoomScale, { toastChange: false });
   }
 
   const stickState = { active: false, dx: 0, dy: 0 };
@@ -240,7 +277,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     btn.addEventListener('pointercancel', () => { input.interact = false; });
   }
 
-  /** Jump / hold-to-fly. Works with iOS Safari via non-passive pointer + touch-action. */
   function bindJump(btn) {
     if (!btn) return;
     jumpBtnEl = btn;
@@ -259,11 +295,15 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       e?.preventDefault?.();
       if (jumpHeld) {
         const heldFor = performance.now() - jumpHoldStart;
-        if (!jumpPressConsumed && heldFor < HOLD_FLY_MS) {
-          jumpTapQueued = true;
-        }
+        const wasFlyingNow = flying;
         jumpHeld = false;
         jumpHoldStart = 0;
+        if (wasFlyingNow) {
+          exitFly(world.sampleHeight(playerRoot.position.x, playerRoot.position.z));
+          input.flyToggled = true;
+        } else if (!jumpPressConsumed && heldFor < HOLD_FLY_MS) {
+          jumpTapQueued = true;
+        }
       }
       btn.classList.remove('held');
       try { btn.releasePointerCapture?.(e?.pointerId); } catch { /* ignore */ }
@@ -275,13 +315,12 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     btn.addEventListener('lostpointercapture', endHold);
   }
 
-  /** Optional descend control (shown while flying on touch). */
   function bindDescend(btn) {
     if (!btn) return;
     descendBtnEl = btn;
+    // Descend no longer primary — release jump lands. Keep as soft sink while held in air before release.
     const down = (e) => {
       e.preventDefault();
-      e.stopPropagation();
       try { btn.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
       descendHeld = true;
       btn.classList.add('held');
@@ -297,7 +336,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     btn.addEventListener('pointercancel', up, { passive: false });
   }
 
-  /** @deprecated Fly is hold-jump; keep for API compat (no-op / rebind as descend). */
   function bindFly(btn) {
     if (!btn) return;
     bindDescend(btn);
@@ -309,41 +347,35 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     airborne = true;
     jumpPressConsumed = true;
     const minAlt = groundY + FLY_ENTRY_ALT;
-    if (playerRoot.position.y < minAlt) {
-      playerRoot.position.y = minAlt;
-    }
-    airVy = Math.max(airVy, 6);
+    if (playerRoot.position.y < minAlt) playerRoot.position.y = minAlt;
+    airVy = Math.max(airVy, 5);
   }
 
   function exitFly(groundY) {
     if (!flying) return;
     flying = false;
     jumpPressConsumed = true;
-    // Drop into a short fall if high
-    if (playerRoot.position.y > groundY + 1.5) {
-      airborne = true;
-      airVy = Math.min(airVy, -2);
-    }
+    airborne = true;
+    // Auto-drop toward ground
+    airVy = -Math.max(10, (playerRoot.position.y - groundY) * 0.55);
   }
 
   function syncTouchLabels() {
     if (jumpBtnEl) {
       jumpBtnEl.classList.toggle('flying', flying);
-      jumpBtnEl.setAttribute('aria-label', flying ? 'Hold to climb, tap to land' : 'Jump, hold to fly');
-      const label = jumpBtnEl.querySelector('.btn-label') || jumpBtnEl;
-      if (label === jumpBtnEl) {
-        jumpBtnEl.textContent = flying ? 'HOLD ↑' : 'JUMP';
-      } else {
-        label.textContent = flying ? 'HOLD ↑' : 'JUMP';
-      }
+      jumpBtnEl.setAttribute(
+        'aria-label',
+        flying ? 'Release to land' : 'Jump, hold to fly'
+      );
+      jumpBtnEl.textContent = flying ? 'RELEASE' : 'JUMP';
     }
     if (descendBtnEl) {
-      descendBtnEl.hidden = !flying;
-      descendBtnEl.classList.toggle('active', flying);
+      // Optional: hide while using release-to-land
+      descendBtnEl.hidden = true;
     }
   }
 
-  function readInput(dt) {
+  function readInput() {
     let x = 0; let z = 0;
     if (keys.KeyA || keys.ArrowLeft) x -= 1;
     if (keys.KeyD || keys.ArrowRight) x += 1;
@@ -355,12 +387,12 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     input.x = x; input.z = z;
     input.sprint = !!(keys.ShiftLeft || keys.ShiftRight);
 
-    // Keyboard F still toggles fly as a desktop shortcut
     if (keys.KeyF && !input._fLatch) {
       input._fLatch = true;
       input.flyToggled = true;
-      if (flying) exitFly(world.sampleHeight(playerRoot.position.x, playerRoot.position.z));
-      else enterFly(world.sampleHeight(playerRoot.position.x, playerRoot.position.z));
+      const gY = world.sampleHeight(playerRoot.position.x, playerRoot.position.z);
+      if (flying) exitFly(gY);
+      else enterFly(gY);
     }
     if (!keys.KeyF) input._fLatch = false;
 
@@ -372,19 +404,13 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       }
     }
 
-    // Short tap: jump on ground, land while flying
     input.jumpPressed = false;
     if (jumpTapQueued) {
       jumpTapQueued = false;
-      if (flying) {
-        exitFly(world.sampleHeight(playerRoot.position.x, playerRoot.position.z));
-        input.flyToggled = true;
-      } else if (!airborne) {
-        input.jumpPressed = true;
-      }
+      if (!flying && !airborne) input.jumpPressed = true;
     }
 
-    input.jumpHeld = jumpHeld || !!keys.Space;
+    input.jumpHeld = jumpHeld;
     input.fly = flying;
 
     const interactHeld = !!(keys.KeyE || input.interact);
@@ -398,7 +424,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
   function update(dt) {
     input.flyToggled = false;
     input.zoomChanged = false;
-    readInput(dt);
+    readInput();
     if (keys.KeyQ) yaw += 1.8 * dt;
     if (keys.KeyR) yaw -= 1.8 * dt;
 
@@ -429,16 +455,17 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
         playerRoot.userData.moving = vel.lengthSq() > 0.4;
       }
 
-      // Hold jump / Space = climb; Ctrl / C / descend btn = sink
       let vyWish = 0;
-      if (jumpHeld || keys.Space) vyWish += maxSpeed * 0.7;
+      if (jumpHeld) vyWish += maxSpeed * 0.7;
       if (keys.ControlLeft || keys.ControlRight || keys.KeyC || descendHeld) {
         vyWish -= maxSpeed * 0.7;
       }
+      // Soft hover while held without climb intent
+      if (jumpHeld && vyWish === 0) vyWish = 0;
       airVy += (vyWish - airVy) * Math.min(1, 6 * dt);
       playerRoot.position.y += airVy * dt;
 
-      const minY = groundY + 2.5;
+      const minY = groundY + 2.2;
       if (playerRoot.position.y < minY) {
         playerRoot.position.y = minY;
         airVy = Math.max(0, airVy);
@@ -511,10 +538,8 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
         ? Math.min(1, Math.max(0.2, horiz / RUN_SPEED))
         : Math.min(1, Math.max(0.2, horiz / WALK_SPEED)));
 
-    // Distance-based stride so legs keep cycling whenever we move
     if (!flying && !airborne && horiz > 0.35) {
-      const gait = input.sprint ? 1.55 : 1.15;
-      stridePhase += horiz * dt * gait;
+      stridePhase += horiz * dt * (input.sprint ? 1.55 : 1.15);
     }
     playerRoot.userData.stridePhase = stridePhase;
 
@@ -531,10 +556,9 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       });
     }
 
-    // Camera — close third-person by default; zoom presets + fly overview
     const zoom = currentZoom();
-    const camDist = flying ? FLY_CAM_DIST * (0.85 + zoomIndex * 0.12) : zoom.dist;
-    const camH = flying ? FLY_CAM_HEIGHT * (0.85 + zoomIndex * 0.1) : zoom.height;
+    const camDist = flying ? FLY_CAM_DIST * (0.75 + zoomScale * 0.35) : zoom.dist;
+    const camH = flying ? FLY_CAM_HEIGHT * (0.75 + zoomScale * 0.3) : zoom.height;
     const target = new THREE.Vector3(
       playerRoot.position.x + Math.sin(yaw) * camDist,
       playerRoot.position.y + camH,
@@ -565,18 +589,13 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
       if (fog && fog.isFogExp2) fog.density = 0.0011;
     }
 
-    if (flying !== wasFlying) {
-      wasFlying = flying;
-    }
-
+    wasFlying = flying;
     return input;
   }
 
   function sceneFog(w) {
     try {
-      // createRealmWorld adds root to the active THREE.Scene
-      const scene = w?.root?.parent;
-      return scene?.fog || null;
+      return w?.root?.parent?.fog || null;
     } catch {
       return null;
     }
@@ -592,7 +611,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     else exitFly(groundY);
   }
 
-  function nearestMarker(markers, maxDist = 6) {
+  function nearestMarker(markers, maxDist = 12) {
     let best = null; let bestD = maxDist;
     const px = playerRoot.position.x; const pz = playerRoot.position.z;
     for (const m of Object.values(markers)) {
@@ -602,7 +621,7 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     return best ? { marker: best, dist: bestD } : null;
   }
 
-  function nearestRelic(relics, maxDist = 3.2) {
+  function nearestRelic(relics, maxDist = 7) {
     let best = null; let bestD = maxDist;
     const px = playerRoot.position.x; const pz = playerRoot.position.z;
     for (const r of relics) {
@@ -619,8 +638,17 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     window.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
     window.removeEventListener('contextmenu', onContext);
+    window.removeEventListener('wheel', onWheel);
+    document.removeEventListener('touchstart', preventBrowserZoom);
+    document.removeEventListener('touchmove', preventBrowserZoom);
+    document.removeEventListener('gesturestart', onGesture);
+    document.removeEventListener('gesturechange', onGesture);
+    document.removeEventListener('gestureend', onGesture);
   }
+
+  applyZoomScale(zoomScale, { toastChange: false });
 
   return {
     update, setYaw, getYaw, setCharacter, bindStick, bindInteract, bindJump, bindFly, bindDescend,
@@ -628,6 +656,6 @@ export function createExplorer({ camera, playerRoot, world, character = null }) 
     nearestMarker, nearestRelic, dispose, isFlying, setFlying,
     get position() { return playerRoot.position; },
     get velocity() { return vel; },
-    get zoomIndex() { return zoomIndex; }
+    get zoomScale() { return zoomScale; }
   };
 }

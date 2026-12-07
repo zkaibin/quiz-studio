@@ -113,8 +113,8 @@ export function sampleBiomes(x, z) {
   const { land, home, west, east } = continentMask(x, z);
   const n = fbm(x * 0.012, z * 0.012);
   const ridge = fbm(x * 0.018 + 40, z * 0.018 - 12, 4);
-  // Explicit mountain belt north of capital + ridge noise
-  const rangeBand = smoothstep(120, 160, z) * (1 - smoothstep(250, 300, z)) * (1 - smoothstep(90, 140, Math.abs(x)));
+  // Explicit mountain belt north of capital + ridge noise (shrine ~z92)
+  const rangeBand = smoothstep(70, 95, z) * (1 - smoothstep(170, 240, z)) * (1 - smoothstep(70, 120, Math.abs(x)));
   const mountain = land * clamp(
     rangeBand * 1.4 + smoothstep(0.58, 0.8, ridge) * (0.45 + home * 0.35 + east * 0.25),
     0,
@@ -125,8 +125,8 @@ export function sampleBiomes(x, z) {
     + Math.exp(-(((x - 120) / 55) ** 2) - (((z - 30) / 45) ** 2)) * 1.1
   );
   const desert = land * (1 - mountain) * (1 - forest * 0.7) * smoothstep(0.5, 0.78, fbm(x * 0.016 + 9, z * 0.016)) * (0.3 + west * 0.5);
-  // Authored lake basins (dock landmark)
-  const lakeBasin = Math.exp(-(((x + 40) / 32) ** 2) - (((z - 50) / 28) ** 2));
+    // Authored lake basins (dock landmark — matches closer world.json dock)
+  const lakeBasin = Math.exp(-(((x + 32) / 30) ** 2) - (((z - 42) / 26) ** 2));
   const lake = land * (1 - mountain) * clamp(lakeBasin * 1.6 + Math.exp(-((n - 0.4) ** 2) / 0.014) * 0.35, 0, 1.4);
   const river = land * Math.exp(-((Math.sin(x * 0.035) * 36 + z * 0.3 - 20) ** 2) / 110) * 0.75;
   const city = land * (1 - mountain) * (1 - desert * 0.65) * (
@@ -371,7 +371,7 @@ export function createRealmWorld({ scene, worldConfig = null }) {
     metalness: 0.35,
     depthWrite: false
   });
-  for (const [lx, lz, r] of [[-40, 50, 28], [120, -60, 22], [-150, -20, 18]]) {
+  for (const [lx, lz, r] of [[-32, 42, 26], [120, -60, 22], [-150, -20, 18]]) {
     const lake = new THREE.Mesh(new THREE.CircleGeometry(r, 40), lakeMat.clone());
     lake.rotation.x = -Math.PI / 2;
     lake.position.set(lx, sampleHeight(lx, lz) - 0.2, lz);
@@ -454,7 +454,7 @@ export function createRealmWorld({ scene, worldConfig = null }) {
 
   // Industrial yards + dock from three-live Industrial / Architecture kits
   const industrialSpots = [
-    [-55, 40, 1.15],
+    [-48, 36, 1.1],
     [150, -45, 1.0],
     [-165, 55, 0.95]
   ];
@@ -466,7 +466,7 @@ export function createRealmWorld({ scene, worldConfig = null }) {
   }
   const dock = buildDockKit();
   if (dock) {
-    dock.position.set(-40, sampleHeight(-40, 50) + 0.05, 58);
+    dock.position.set(-32, sampleHeight(-32, 42) + 0.05, 48);
     root.add(dock);
   }
   if (kitsReady) {
@@ -506,24 +506,41 @@ export function createRealmWorld({ scene, worldConfig = null }) {
   }
   root.add(rocks);
 
-  // Markers / relics from config
+  // Markers / relics from config — tall beacons so mission goals are easy to spot
   const markers = {};
   function addMarker(id, x, z, color, label, extra = {}) {
     const group = new THREE.Group();
     group.position.set(x, sampleHeight(x, z), z);
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.4, 0.4, 5.2, 12),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.32, depthWrite: false })
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.6, 2.2, 32),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
     );
-    beam.position.y = 2.8;
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.12;
+    group.add(ring);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.85, 14, 16),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.38, depthWrite: false })
+    );
+    beam.position.y = 7;
     group.add(beam);
     const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.6, 16, 12),
-      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.85 })
+      new THREE.SphereGeometry(1.05, 20, 16),
+      new THREE.MeshStandardMaterial({
+        color, emissive: color, emissiveIntensity: 1.15, roughness: 0.35, metalness: 0.2
+      })
     );
-    orb.position.y = 5.2;
+    orb.position.y = 14.2;
     group.add(orb);
-    group.userData = { id, label, x, z, ...extra };
+    // Chevron pointer above orb
+    const tip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.7, 1.4, 4),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })
+    );
+    tip.position.y = 16.2;
+    tip.rotation.x = Math.PI;
+    group.add(tip);
+    group.userData = { id, label, x, z, ...extra, beam, orb, ring, tip };
     root.add(group);
     markers[id] = group;
     return group;
@@ -531,11 +548,11 @@ export function createRealmWorld({ scene, worldConfig = null }) {
 
   const markerDefs = worldConfig?.markers?.length ? worldConfig.markers : [
     { id: 'guide', x: 2, z: 4, color: '#38bdf8', label: 'Realm Guide' },
-    { id: 'lake_dock', x: -40, z: 50, color: '#2dd4bf', label: 'Lake Dock' },
-    { id: 'mountain_shrine', x: 30, z: 210, color: '#fbbf24', label: 'Mountain Shrine' },
-    { id: 'boss_city', x: 24, z: 12, color: '#f472b6', label: 'Street Phantom', bossId: 'city_echo' },
-    { id: 'boss_forest', x: 120, z: 30, color: '#4ade80', label: 'Verdant Fist', bossId: 'forest_echo' },
-    { id: 'boss_peak', x: 25, z: 220, color: '#f97316', label: 'Peak Sovereign', bossId: 'peak_echo' }
+    { id: 'lake_dock', x: -32, z: 42, color: '#2dd4bf', label: 'Lake Dock' },
+    { id: 'mountain_shrine', x: 18, z: 92, color: '#fbbf24', label: 'Mountain Shrine' },
+    { id: 'boss_city', x: 20, z: 14, color: '#f472b6', label: 'Street Phantom', bossId: 'city_echo' },
+    { id: 'boss_forest', x: 72, z: 28, color: '#4ade80', label: 'Verdant Fist', bossId: 'forest_echo' },
+    { id: 'boss_peak', x: 22, z: 100, color: '#f97316', label: 'Peak Sovereign', bossId: 'peak_echo' }
   ];
   for (const m of markerDefs) {
     addMarker(m.id, m.x, m.z, parseInt(String(m.color).replace('#', ''), 16) || 0x38bdf8, m.label || m.id, {
@@ -547,7 +564,7 @@ export function createRealmWorld({ scene, worldConfig = null }) {
   const relics = [];
   const relicSpots = worldConfig?.relics?.length
     ? worldConfig.relics.map((r) => [r.x, r.z, r.id])
-    : [[90, 20, 'relic_0'], [110, -10, 'relic_1'], [135, 40, 'relic_2'], [100, 55, 'relic_3'], [125, 5, 'relic_4']];
+    : [[58, 22, 'relic_0'], [68, 8, 'relic_1'], [78, 34, 'relic_2'], [64, 40, 'relic_3'], [82, 16, 'relic_4']];
   for (const [x, z, relicId] of relicSpots) {
     const relic = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.6, 0),
@@ -627,8 +644,26 @@ export function createRealmWorld({ scene, worldConfig = null }) {
         relic.position.y = sampleHeight(relic.position.x, relic.position.z) + 1.3 + Math.sin(t * 2 + relic.position.x) * 0.2;
       }
       for (const m of Object.values(markers)) {
-        const orb = m.children[1];
-        if (orb) orb.position.y = 5.2 + Math.sin(t * 2.1 + m.position.x) * 0.25;
+        const orb = m.userData.orb || m.children[2];
+        const tip = m.userData.tip || m.children[3];
+        const ring = m.userData.ring || m.children[0];
+        const pulse = 0.5 + Math.sin(t * 2.4 + m.position.x) * 0.5;
+        if (orb) orb.position.y = 14.2 + Math.sin(t * 2.1 + m.position.x) * 0.45;
+        if (tip) tip.position.y = 16.2 + Math.sin(t * 2.1 + m.position.x) * 0.45;
+        if (ring) {
+          ring.scale.setScalar(1 + pulse * 0.15);
+          ring.material.opacity = 0.35 + pulse * 0.35;
+        }
+        const active = !!m.userData.activeTarget;
+        m.scale.setScalar(active ? 1.35 + pulse * 0.12 : 1);
+        if (m.userData.beam) {
+          m.userData.beam.material.opacity = active ? 0.72 : 0.32;
+          m.userData.beam.scale.set(active ? 1.35 : 1, active ? 1.15 : 1, active ? 1.35 : 1);
+        }
+        if (orb?.material?.emissiveIntensity != null) {
+          orb.material.emissiveIntensity = active ? 1.8 + pulse * 0.6 : 1.15;
+        }
+        if (ring) ring.material.opacity = active ? 0.55 + pulse * 0.4 : 0.35 + pulse * 0.35;
       }
     },
     dispose() {
