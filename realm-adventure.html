@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f1c24">
+  <title>Realm Quest - Quiz Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
+  <link rel="stylesheet" href="css/realm-adventure.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./js/vendor/three/three.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <main class="realm-game">
+    <a class="back-link" href="games.html">← Games</a>
+    <a class="back-link home-link" href="index.html">Quiz Studio</a>
+
+    <div id="realm-scene" class="scene" aria-label="Open realm world"></div>
+    <div id="battle-scene" class="scene" hidden aria-label="Boss battle arena"></div>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <section class="explore-hud" id="explore-hud" hidden>
+      <div class="row">
+        <div>Level <strong id="hud-level">1</strong></div>
+        <span class="biome" id="biome-tag">CITY</span>
+      </div>
+      <div class="xp-wrap">
+        <div class="bar"><i id="hud-xp"></i></div>
+        <small id="hud-xp-text">0 / 100 XP</small>
+      </div>
+      <h3 id="hud-mission-title">Mission</h3>
+      <p id="hud-mission-summary">Explore the realm.</p>
+    </section>
+
+    <div class="hud-actions" id="hud-actions" hidden>
+      <button type="button" id="open-missions-hud">Missions</button>
+      <button type="button" id="open-avatar-ingame">Avatar</button>
+    </div>
+
+    <p id="interact-prompt" hidden>E · Interact</p>
+
+    <section class="battle-hud" id="battle-hud" hidden aria-label="Battle status">
+      <div class="fighter">
+        <div class="name" id="bp1-name">You</div>
+        <div class="sub" id="bp1-sub">Special</div>
+        <div class="bars">
+          <div class="bar-row"><span>HP</span><span id="bp1-hp-val">100</span></div>
+          <div class="bar hp"><i id="bp1-hp"></i></div>
+          <div class="bar-row"><span>KI</span></div>
+          <div class="bar energy"><i id="bp1-en"></i></div>
+        </div>
+      </div>
+      <div class="center">
+        <div class="timer" id="btimer">99</div>
+      </div>
+      <div class="fighter right">
+        <div class="name" id="bp2-name">Echo</div>
+        <div class="sub" id="bp2-sub">Boss</div>
+        <div class="bars">
+          <div class="bar-row"><span id="bp2-hp-val">100</span><span>HP</span></div>
+          <div class="bar hp"><i id="bp2-hp"></i></div>
+          <div class="bar-row"><span>KI</span></div>
+          <div class="bar energy"><i id="bp2-en"></i></div>
+        </div>
+      </div>
+    </section>
+    <p class="battle-hint" id="battle-hint" hidden>A D move · W jump · J punch · K kick · U upper · I dash · O/P specials · L guard</p>
+
+    <div class="touch-controls" id="touch-controls" hidden aria-label="Touch explore controls">
+      <div class="virtual-stick" id="virtual-stick" role="application" aria-label="Move">
+        <span class="stick-knob"></span>
+        <span class="stick-label">MOVE</span>
+      </div>
+      <button type="button" class="touch-btn" id="touch-interact" aria-label="Interact">E</button>
+    </div>
+
+    <section id="welcome" class="overlay" aria-label="Welcome">
+      <div class="panel">
+        <p class="eyebrow">Open Virtual World</p>
+        <h1>Realm <span>Quest</span></h1>
+        <p class="intro">
+          Create an avatar, roam one contiguous world of cities, forests, lakes, rivers, mountains, and sea,
+          then complete missions that culminate in arena-style boss duels against legend echoes.
+        </p>
+        <div class="meta-row">
+          <div class="meta-chip">Level <b id="welcome-level">1</b></div>
+          <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
+        </div>
+        <button type="button" class="primary-button" id="enter-avatar">Choose / create avatar</button>
+        <button type="button" class="secondary-button" id="open-missions-welcome">View missions</button>
+        <button type="button" class="danger-button" id="reset-progress">Reset progress</button>
+        <p class="intro" style="margin-bottom:0;margin-top:14px;font-size:12px;">
+          WASD move · Shift sprint · E interact · Boss fights use Arena Clash controls.
+        </p>
+      </div>
+    </section>
+
+    <section id="avatar-overlay" class="overlay hidden" aria-label="Avatar creator">
+      <div class="panel">
+        <p class="eyebrow">Avatar</p>
+        <h2>Choose or customize</h2>
+        <p class="intro">Pick a preset, then tune colors. Your fighter kit powers world exploration and boss battles.</p>
+        <div class="avatar-grid" id="avatar-grid"></div>
+        <div class="form-grid">
+          <label class="full">Display name
+            <input id="avatar-name" type="text" maxlength="24" placeholder="Traveler">
+          </label>
+          <label>Hair
+            <input id="hair-color" type="color" value="#1e293b">
+          </label>
+          <label>Outfit
+            <input id="outfit-color" type="color" value="#0284c7">
+          </label>
+          <label class="full">Aura
+            <input id="aura-color" type="color" value="#7dd3fc">
+          </label>
+        </div>
+        <button type="button" class="primary-button" id="save-avatar">Enter the realm</button>
+      </div>
+    </section>
+
+    <section id="mission-overlay" class="overlay hidden" aria-label="Missions">
+      <div class="panel">
+        <p class="eyebrow">Campaign</p>
+        <h2>Mission path</h2>
+        <p class="intro">Explore biomes, collect relics, then duel City, Forest, and Peak echoes.</p>
+        <ul id="mission-list"></ul>
+        <button type="button" class="secondary-button" id="close-missions">Close</button>
+      </div>
+    </section>
+
+    <section id="result-overlay" class="overlay hidden" aria-label="Battle result">
+      <div class="panel">
+        <p class="eyebrow">Battle</p>
+        <h2 id="result-title">Result</h2>
+        <p class="intro" id="result-body"></p>
+        <button type="button" class="primary-button" id="resume-explore">Return to realm</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/realm-adventure.js"></script>
+</body>
+</html>

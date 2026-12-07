@@ -1,0 +1,470 @@
+// Realm Quest — open-world adventure with avatar creation + mission boss fights.
+import * as THREE from './vendor/three/three.module.min.js';
+import { preloadArenaVrm, buildFighterModel } from './arena-vrm.js';
+import { createRealmWorld, dominantBiome } from './realm-world.js';
+import { createExplorer } from './realm-explore.js';
+import { runRealmBattle } from './realm-battle.js';
+import { MISSIONS, getMission, nextMissionId } from './realm-missions.js';
+import {
+  loadProgress, saveProgress, awardXp, completeMission, levelFromXp, resetProgress
+} from './realm-progress.js';
+import {
+  AVATAR_PRESETS, getAvatarPreset, buildPlayerFighterDef, REALM_BOSSES
+} from './realm-roster.js';
+
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  scene: $('realm-scene'),
+  battleScene: $('battle-scene'),
+  welcome: $('welcome'),
+  avatar: $('avatar-overlay'),
+  missionPanel: $('mission-overlay'),
+  result: $('result-overlay'),
+  hud: $('explore-hud'),
+  battleHud: $('battle-hud'),
+  prompt: $('interact-prompt'),
+  biomeTag: $('biome-tag'),
+  missionTitle: $('hud-mission-title'),
+  missionSummary: $('hud-mission-summary'),
+  levelVal: $('hud-level'),
+  xpBar: $('hud-xp'),
+  xpText: $('hud-xp-text'),
+  toast: $('toast'),
+  touchStick: $('virtual-stick'),
+  touchInteract: $('touch-interact'),
+  touchControls: $('touch-controls')
+};
+
+let progress = loadProgress();
+let mode = 'boot'; // boot | avatar | explore | battle | result
+let world = null;
+let explorer = null;
+let playerRoot = null;
+let playerModel = null;
+let renderer = null;
+let camera = null;
+let scene = null;
+let raf = 0;
+let last = 0;
+let draftAvatar = null;
+
+function toast(msg) {
+  if (!els.toast) return;
+  els.toast.textContent = msg;
+  els.toast.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => els.toast.classList.remove('show'), 2600);
+}
+
+function currentAvatar() {
+  if (progress.customAvatar) return progress.customAvatar;
+  const preset = getAvatarPreset(progress.avatarId);
+  return {
+    presetId: preset.id,
+    id: preset.id,
+    name: preset.name,
+    visual: { ...preset.visual },
+    specials: [...preset.specials]
+  };
+}
+
+function paintProgressHud() {
+  const { level, xpIntoLevel, xpToNext } = levelFromXp(progress.xp);
+  els.levelVal.textContent = String(level);
+  const pct = Math.min(1, xpIntoLevel / xpToNext);
+  els.xpBar.style.transform = `scaleX(${pct})`;
+  els.xpText.textContent = `${xpIntoLevel} / ${xpToNext} XP`;
+  const mission = getMission(progress.activeMissionId || nextMissionId(progress) || 'plaza_briefing');
+  els.missionTitle.textContent = mission?.title || 'Realm Cleared';
+  let summary = mission?.summary || 'All missions complete — roam freely.';
+  if (mission?.kind === 'collect') {
+    summary += ` (${progress.relics}/${mission.collectNeed})`;
+  }
+  els.missionSummary.textContent = summary;
+}
+
+function showOverlay(which) {
+  for (const key of ['welcome', 'avatar', 'missionPanel', 'result']) {
+    const el = els[key];
+    if (!el) continue;
+    el.classList.toggle('hidden', key !== which);
+  }
+  const exploring = which == null && mode === 'explore';
+  els.hud.hidden = !exploring;
+  els.touchControls.hidden = !exploring;
+  const hudActions = $('hud-actions');
+  if (hudActions) hudActions.hidden = !exploring;
+  if (els.battleHud) els.battleHud.hidden = mode !== 'battle';
+  const battleHint = $('battle-hint');
+  if (battleHint) battleHint.hidden = mode !== 'battle';
+}
+
+function buildAvatarCards() {
+  const grid = $('avatar-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  for (const preset of AVATAR_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'avatar-card';
+    btn.dataset.id = preset.id;
+    btn.innerHTML = `
+      <strong>${preset.name}</strong>
+      <span>${preset.blurb}</span>
+      <i style="background:linear-gradient(135deg,#${preset.visual.outfit.toString(16).padStart(6,'0')},#${preset.visual.aura.toString(16).padStart(6,'0')})"></i>
+    `;
+    btn.addEventListener('click', () => selectPreset(preset.id));
+    grid.appendChild(btn);
+  }
+}
+
+function selectPreset(id) {
+  const preset = getAvatarPreset(id);
+  draftAvatar = {
+    presetId: preset.id,
+    id: preset.id,
+    name: preset.name,
+    visual: { ...preset.visual },
+    specials: [...preset.specials]
+  };
+  $('avatar-name').value = preset.name;
+  $('hair-color').value = '#' + preset.visual.hair.toString(16).padStart(6, '0');
+  $('outfit-color').value = '#' + preset.visual.outfit.toString(16).padStart(6, '0');
+  $('aura-color').value = '#' + preset.visual.aura.toString(16).padStart(6, '0');
+  document.querySelectorAll('.avatar-card').forEach((c) => {
+    c.classList.toggle('selected', c.dataset.id === id);
+  });
+}
+
+function hexInputToNum(v) {
+  const s = String(v || '#ffffff').replace('#', '');
+  return parseInt(s, 16) >>> 0;
+}
+
+function readDraftFromForm() {
+  if (!draftAvatar) selectPreset(progress.avatarId || 'scout');
+  draftAvatar.name = ($('avatar-name').value || draftAvatar.name || 'Traveler').slice(0, 24);
+  draftAvatar.visual = {
+    ...draftAvatar.visual,
+    hair: hexInputToNum($('hair-color').value),
+    outfit: hexInputToNum($('outfit-color').value),
+    aura: hexInputToNum($('aura-color').value)
+  };
+  return draftAvatar;
+}
+
+async function spawnPlayerModel() {
+  if (playerModel) {
+    playerRoot.remove(playerModel.root);
+    playerModel.dispose?.();
+    playerModel = null;
+  }
+  const def = buildPlayerFighterDef(currentAvatar());
+  playerModel = await buildFighterModel(def);
+  playerModel.root.scale.multiplyScalar(0.72);
+  playerRoot.add(playerModel.root);
+}
+
+async function startExplore() {
+  mode = 'explore';
+  showOverlay(null);
+  els.scene.hidden = false;
+  els.battleScene.hidden = true;
+
+  if (!scene) {
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(50, 1, 0.1, 320);
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true;
+    els.scene.appendChild(renderer.domElement);
+
+    world = createRealmWorld({ scene });
+    playerRoot = new THREE.Group();
+    playerRoot.position.set(0, world.sampleHeight(0, 0), 2);
+    scene.add(playerRoot);
+
+    explorer = createExplorer({ camera, playerRoot, world });
+    explorer.bindStick(els.touchStick);
+    explorer.bindInteract(els.touchInteract);
+    explorer.setYaw(0);
+
+    window.addEventListener('resize', resizeExplore);
+  }
+
+  await spawnPlayerModel();
+  paintProgressHud();
+  resizeExplore();
+  last = performance.now();
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(exploreFrame);
+  toast('Explore the realm — press E near markers');
+}
+
+function resizeExplore() {
+  if (!renderer || !camera) return;
+  const w = els.scene.clientWidth || window.innerWidth;
+  const h = els.scene.clientHeight || window.innerHeight;
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+
+function advanceMission(mission, extra = {}) {
+  progress = completeMission(progress, mission.id);
+  progress = awardXp(progress, mission.xp || 0);
+  if (mission.unlocks) progress.activeMissionId = mission.unlocks;
+  else progress.activeMissionId = nextMissionId(progress);
+  Object.assign(progress.flags, extra.flags || {});
+  progress = saveProgress(progress);
+  paintProgressHud();
+  const lvl = levelFromXp(progress.xp).level;
+  toast(`Mission complete! +${mission.xp} XP · Level ${lvl}`);
+}
+
+function tryInteract() {
+  const mission = getMission(progress.activeMissionId);
+  if (!mission || progress.completedMissions.includes(mission.id)) {
+    // Still allow relic pickup / free roam flavor
+  }
+
+  // Relics
+  const relic = explorer.nearestRelic(world.relics);
+  if (relic) {
+    relic.userData.taken = true;
+    relic.visible = false;
+    progress.relics += 1;
+    progress = saveProgress(progress);
+    toast(`Relic found (${progress.relics})`);
+    if (mission?.kind === 'collect' && progress.relics >= mission.collectNeed) {
+      advanceMission(mission);
+    }
+    paintProgressHud();
+    return;
+  }
+
+  const hit = explorer.nearestMarker(world.markers, 7);
+  if (!hit) {
+    toast('Nothing to interact with nearby');
+    return;
+  }
+  const id = hit.marker.userData.id;
+
+  if (mission?.kind === 'talk' && mission.targetId === id) {
+    advanceMission(mission);
+    return;
+  }
+  if (mission?.kind === 'reach' && mission.targetId === id) {
+    advanceMission(mission);
+    return;
+  }
+
+  const bossMap = {
+    boss_city: 'city_echo',
+    boss_forest: 'forest_echo',
+    boss_peak: 'peak_echo'
+  };
+  if (bossMap[id]) {
+    const bossId = bossMap[id];
+    const bossMission = MISSIONS.find((m) => m.bossId === bossId);
+    if (bossMission && progress.activeMissionId === bossMission.id) {
+      beginBattle(bossId);
+      return;
+    }
+    if (bossMission && progress.completedMissions.includes(bossMission.id)) {
+      toast('Echo already defeated — rematch from Missions');
+      return;
+    }
+    toast('This echo awakens later in your mission path');
+    return;
+  }
+
+  toast(hit.marker.userData.label || 'Landmark');
+}
+
+function exploreFrame(now) {
+  if (mode !== 'explore') return;
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const input = explorer.update(dt);
+  world.update(now * 0.001);
+
+  if (playerModel?.animate) {
+    playerModel.animate(dt, {
+      moving: !!playerRoot.userData.moving,
+      guarding: false
+    });
+  } else if (playerModel?.setAnim) {
+    playerModel.setAnim(playerRoot.userData.moving ? 'walk' : 'idle');
+  }
+
+  const biome = dominantBiome(playerRoot.position.x, playerRoot.position.z);
+  els.biomeTag.textContent = biome.toUpperCase();
+
+  const near = explorer.nearestMarker(world.markers, 7) || (explorer.nearestRelic(world.relics) ? { marker: { userData: { label: 'Relic' } } } : null);
+  if (near) {
+    els.prompt.hidden = false;
+    els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
+  } else {
+    els.prompt.hidden = true;
+  }
+
+  if (input.interactPressed) tryInteract();
+
+  renderer.render(scene, camera);
+  raf = requestAnimationFrame(exploreFrame);
+}
+
+async function beginBattle(bossId) {
+  mode = 'battle';
+  cancelAnimationFrame(raf);
+  els.scene.hidden = true;
+  els.battleScene.hidden = false;
+  els.hud.hidden = true;
+  els.touchControls.hidden = true;
+  showOverlay(null);
+
+  const hud = {
+    root: els.battleHud,
+    p1Name: $('bp1-name'),
+    p2Name: $('bp2-name'),
+    sub1: $('bp1-sub'),
+    sub2: $('bp2-sub'),
+    p1Hp: $('bp1-hp'),
+    p2Hp: $('bp2-hp'),
+    p1En: $('bp1-en'),
+    p2En: $('bp2-en'),
+    p1HpVal: $('bp1-hp-val'),
+    p2HpVal: $('bp2-hp-val'),
+    timer: $('btimer')
+  };
+
+  let outcome;
+  try {
+    outcome = await runRealmBattle({
+      hostEl: els.battleScene,
+      hud,
+      bossId,
+      avatar: currentAvatar(),
+      onStatus: toast
+    });
+  } catch (err) {
+    console.error(err);
+    toast('Battle failed to start — returning to explore');
+    await startExplore();
+    return;
+  }
+
+  mode = 'result';
+  els.battleScene.hidden = true;
+  const title = $('result-title');
+  const body = $('result-body');
+  if (outcome.result === 'win') {
+    title.textContent = 'Victory';
+    body.textContent = `You defeated ${outcome.foeName}. The realm grows stronger with you.`;
+    const boss = REALM_BOSSES.find((b) => b.id === bossId);
+    const mission = MISSIONS.find((m) => m.bossId === bossId);
+    progress.wins += 1;
+    if (mission && !progress.completedMissions.includes(mission.id)) {
+      advanceMission(mission);
+    } else if (boss) {
+      progress = awardXp(progress, boss.xpReward);
+      paintProgressHud();
+    }
+    progress = saveProgress(progress);
+  } else if (outcome.result === 'draw') {
+    title.textContent = 'Draw';
+    body.textContent = 'Evenly matched — train in the world and try again.';
+  } else {
+    title.textContent = 'Defeated';
+    body.textContent = 'Fall back, gather strength in the biomes, then challenge the echo again.';
+  }
+  showOverlay('result');
+}
+
+function paintMissionList() {
+  const list = $('mission-list');
+  if (!list) return;
+  list.innerHTML = '';
+  for (const m of MISSIONS) {
+    const done = progress.completedMissions.includes(m.id);
+    const active = progress.activeMissionId === m.id;
+    const li = document.createElement('li');
+    li.className = done ? 'done' : active ? 'active' : 'locked';
+    li.innerHTML = `<strong>${m.title}</strong><span>${m.summary}</span>`;
+    list.appendChild(li);
+  }
+}
+
+function wireUi() {
+  $('enter-avatar')?.addEventListener('click', () => {
+    buildAvatarCards();
+    selectPreset(progress.avatarId || 'scout');
+    showOverlay('avatar');
+  });
+
+  $('save-avatar')?.addEventListener('click', async () => {
+    const avatar = readDraftFromForm();
+    progress.avatarId = avatar.presetId;
+    progress.customAvatar = avatar;
+    progress = saveProgress(progress);
+    showOverlay(null);
+    await preloadArenaVrm();
+    await startExplore();
+  });
+
+  const openMissions = () => {
+    paintMissionList();
+    showOverlay('missionPanel');
+  };
+  $('open-missions-welcome')?.addEventListener('click', openMissions);
+  $('open-missions-hud')?.addEventListener('click', openMissions);
+  $('close-missions')?.addEventListener('click', () => {
+    if (mode === 'explore') showOverlay(null);
+    else showOverlay('welcome');
+  });
+
+  $('resume-explore')?.addEventListener('click', async () => {
+    showOverlay(null);
+    await startExplore();
+  });
+
+  $('reset-progress')?.addEventListener('click', () => {
+    if (!confirm('Reset Realm Quest progress?')) return;
+    progress = resetProgress();
+    paintProgressHud();
+    toast('Progress reset');
+    showOverlay('welcome');
+  });
+
+  $('open-avatar-ingame')?.addEventListener('click', () => {
+    cancelAnimationFrame(raf);
+    mode = 'avatar';
+    buildAvatarCards();
+    selectPreset(progress.customAvatar?.presetId || progress.avatarId || 'scout');
+    if (progress.customAvatar) {
+      draftAvatar = { ...progress.customAvatar, visual: { ...progress.customAvatar.visual } };
+      $('avatar-name').value = draftAvatar.name;
+      $('hair-color').value = '#' + draftAvatar.visual.hair.toString(16).padStart(6, '0');
+      $('outfit-color').value = '#' + draftAvatar.visual.outfit.toString(16).padStart(6, '0');
+      $('aura-color').value = '#' + draftAvatar.visual.aura.toString(16).padStart(6, '0');
+    }
+    showOverlay('avatar');
+  });
+}
+
+async function boot() {
+  wireUi();
+  paintProgressHud();
+  showOverlay('welcome');
+  const { level } = levelFromXp(progress.xp);
+  $('welcome-level').textContent = String(level);
+  $('welcome-mission').textContent = getMission(progress.activeMissionId)?.title || 'Complete';
+  // Warm VRM in background
+  preloadArenaVrm().catch(() => {});
+}
+
+boot();

@@ -11,8 +11,8 @@ export function setArenaSfx(api) {
   sfx = api || null;
 }
 
-export async function createFighter({ scene, fighterId, side, unlockedIds, control = 'human' }) {
-  const def = getFighter(fighterId);
+export async function createFighter({ scene, fighterId, fighterDef = null, side, unlockedIds, control = 'human' }) {
+  const def = fighterDef || getFighter(fighterId);
   const loadout = resolveLoadout(def, unlockedIds);
   const model = await buildFighterModel(def);
   scene.add(model.root);
