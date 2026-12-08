@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=20261208b">
   <script type="importmap">
   {
     "imports": {
@@ -67,7 +67,8 @@
         <span class="biome" id="biome-tag">CITY</span>
         <span class="biome fly" id="fly-tag" hidden>FLY</span>
       </div>
-      <p id="fly-hint" class="fly-hint" hidden>Release Space to come down. A and D turn.</p>
+      <p id="move-hint" class="move-hint">J punch · K kick · O energy blast · G Dawn Form · R turns the camera</p>
+      <p id="fly-hint" class="fly-hint" hidden>Release Space to come down. A and D turn. Shift boosts.</p>
       <div class="fly-bar" id="fly-bar" hidden>
         <span>Flight</span>
         <div class="bar"><i id="fly-fill"></i></div>
@@ -128,12 +129,13 @@
         </div>
       </div>
     </section>
-    <p class="battle-hint" id="battle-hint" hidden>A/D move · W jump · J punch · K kick · O special · U guard</p>
+    <p class="battle-hint" id="battle-hint" hidden>A/D move · W jump · J punch · K kick · O energy blast · G Dawn Form · U guard</p>
     <div class="battle-touch" id="battle-touch" hidden>
       <button type="button" id="battle-guard">GUARD</button>
       <button type="button" id="battle-punch">PUNCH</button>
       <button type="button" id="battle-kick">KICK</button>
-      <button type="button" id="battle-special">SPECIAL</button>
+      <button type="button" id="battle-special">BLAST</button>
+      <button type="button" id="battle-dawn">DAWN</button>
     </div>
 
     <div class="touch-controls" id="touch-controls" hidden aria-label="Touch explore controls">
@@ -144,6 +146,9 @@
       <div class="touch-right-actions">
         <button type="button" class="touch-btn touch-descend" id="touch-descend" aria-label="Descend" hidden>↓</button>
         <button type="button" class="touch-btn touch-attack" id="touch-attack" aria-label="Punch">PUNCH</button>
+        <button type="button" class="touch-btn" id="touch-kick" aria-label="Kick">KICK</button>
+        <button type="button" class="touch-btn" id="touch-blast" aria-label="Energy blast">BLAST</button>
+        <button type="button" class="touch-btn" id="touch-dawn" aria-label="Dawn Form">DAWN</button>
         <button type="button" class="touch-btn touch-jump" id="touch-jump" aria-label="Jump, hold to fly">JUMP</button>
         <button type="button" class="touch-btn" id="touch-interact" aria-label="Interact">E</button>
       </div>
@@ -176,7 +181,7 @@
             <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
           </div>
           <p class="intro controls-note">
-            WASD move · Shift run · Space jump · hold Space to fly · J punch.
+            WASD move · Shift run or boost · Space jump · hold Space to fly · J punch · K kick · O energy blast · G Dawn Form · R turns the camera.
           </p>
         </div>
         <div class="panel-actions">

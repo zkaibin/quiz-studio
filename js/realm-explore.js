@@ -74,13 +74,13 @@ const FLY_ENTRY_ALT = 12;
 const FLY_FOV = 68;
 const BASE_FOV = 54;
 // Continuous Apple-style zoom: lower scale = closer camera (pinch-out zooms in)
-const ZOOM_MIN = 0.52;
-const ZOOM_MAX = 2.35;
+const ZOOM_MIN = 0.72;
+const ZOOM_MAX = 1.28;
 const BASE_DIST = 6.0;
 const BASE_HEIGHT = 2.35;
 const BASE_LOOK_Y = 1.15;
-const FLY_CAM_DIST = 34;
-const FLY_CAM_HEIGHT = 22;
+const FLY_CAM_DIST = 16;
+const FLY_CAM_HEIGHT = 8;
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -168,7 +168,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   }
 
   function beginAttack(id) {
-    if (!id || attack || flying) return;
+    if (!id || attack) return;
     const aim = aimAssist({
       x: playerRoot.position.x,
       z: playerRoot.position.z,
@@ -184,7 +184,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     attack = {
       id,
       t: 0,
-      dur: id === 'kick' ? 0.36 : id === 'special' ? 0.5 : 0.28,
+      dur: id === 'kick' ? 0.36 : id === 'special' ? 0.55 : 0.28,
       hit: false,
       aimed: !!aim
     };
@@ -286,6 +286,10 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     }
     if (down && !modified && (e.code === 'KeyJ' || e.code === 'KeyK' || e.code === 'KeyO')) {
       attackQueued.id = e.code === 'KeyJ' ? 'punch' : e.code === 'KeyK' ? 'kick' : 'special';
+      e.preventDefault();
+    }
+    if (down && !e.repeat && !modified && e.code === 'KeyG') {
+      hooks.onDawn?.();
       e.preventDefault();
     }
 
@@ -807,7 +811,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     airborne = true;
     jumpPressConsumed = true;
     if (playerRoot.position.y < groundY + 1.3) playerRoot.position.y = groundY + 1.5;
-    airVy = Math.max(airVy, 6);
+    airVy = Math.min(2, Math.max(airVy, 1.2));
     hooks.onFlyStart?.();
   }
 
@@ -953,9 +957,10 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       // W flies the way the camera looks at cruise. Shift is the only boost.
       // The cap is the horizontal speed vector, reapplied every slice, so a
       // 0.45 s frame split into 60 Hz steps cannot add cruise on top of leftover speed.
-      let cap = FLY_CRUISE;
-      if (input.sprint) cap = FLY_BOOST;
-      else if (input.z > 0.12) cap = FLY_CRUISE * 0.45;
+      // Boost only while Shift is actually down. A steer flag must not raise the cap.
+      const boosting = !!(keys.ShiftLeft || keys.ShiftRight);
+      let cap = boosting ? FLY_BOOST : FLY_CRUISE;
+      if (!boosting && input.z > 0.12) cap = FLY_CRUISE * 0.45;
       flyStamina = Math.max(0, flyStamina - (cap > FLY_CRUISE ? 14 : 8) * dt);
       const blend = Math.min(1, (FLY_ACCEL * dt) / FLY_CRUISE);
       vel.x += (forward.x * cap - vel.x) * blend;
@@ -975,9 +980,11 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       playerRoot.userData.sprint = cap > FLY_CRUISE;
       playerRoot.userData.flying = true;
 
-      let vyWish = jumpHeld ? 5 : -10;
-      if (keys.ControlLeft || keys.ControlRight || keys.KeyC || descendHeld) vyWish = -16;
-      airVy += (vyWish - airVy) * Math.min(1, 6 * dt);
+      let vyWish = jumpHeld ? 2.2 : -6;
+      if (keys.ControlLeft || keys.ControlRight || keys.KeyC || descendHeld) vyWish = -10;
+      airVy += (vyWish - airVy) * Math.min(1, 4 * dt);
+      const vyCap = boosting ? 4 : 2.4;
+      airVy = Math.max(-10, Math.min(vyCap, airVy));
       playerRoot.position.y += airVy * dt;
       const minY = groundY + 1.35;
       if (playerRoot.position.y < minY) {

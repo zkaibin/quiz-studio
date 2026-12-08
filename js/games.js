@@ -1437,87 +1437,87 @@ const stickFightDifficultyConfig = {
 
 const stickFightCharacters = {
     goku: {
-        name: 'Goku',
-        subtitle: 'Kamehameha • Spirit Bomb',
+        name: 'Ren Kai',
+        subtitle: 'Dawn Wave • Gathered Star',
         color: '#2563eb',
         accent: '#f59e0b',
         aura: 'rgba(96, 165, 250, 0.35)',
         glow: 'rgba(191, 219, 254, 0.9)',
         attacks: { skill1: 'kamehameha', skill2: 'spiritbomb' },
-        labels: { skill1: 'Kamehameha', skill2: 'Spirit Bomb' }
+        labels: { skill1: 'Dawn Wave', skill2: 'Gathered Star' }
     },
     vegeta: {
-        name: 'Vegeta',
-        subtitle: 'Galick Gun • Big Bang Attack',
+        name: 'Kael Voss',
+        subtitle: 'Pride Lance • Burst Star',
         color: '#7c3aed',
         accent: '#f472b6',
         aura: 'rgba(192, 132, 252, 0.34)',
         glow: 'rgba(233, 213, 255, 0.9)',
         attacks: { skill1: 'galickgun', skill2: 'bigbang' },
-        labels: { skill1: 'Galick Gun', skill2: 'Big Bang Attack' }
+        labels: { skill1: 'Pride Lance', skill2: 'Burst Star' }
     },
     gohan: {
-        name: 'Gohan',
-        subtitle: 'Masenko • Super Kamehameha',
+        name: 'Soren Vale',
+        subtitle: 'Scholar Beam • Dawn Surge',
         color: '#15803d',
         accent: '#f8fafc',
         aura: 'rgba(74, 222, 128, 0.34)',
         glow: 'rgba(220, 252, 231, 0.9)',
         attacks: { skill1: 'masenko', skill2: 'superkamehameha' },
-        labels: { skill1: 'Masenko', skill2: 'Super Kamehameha' }
+        labels: { skill1: 'Scholar Beam', skill2: 'Dawn Surge' }
     },
     piccolo: {
-        name: 'Piccolo',
-        subtitle: 'Special Beam Cannon • Hellzone Grenade',
+        name: 'Orin Quill',
+        subtitle: 'Spiral Lance • Orbit Mines',
         color: '#166534',
         accent: '#facc15',
         aura: 'rgba(132, 204, 22, 0.34)',
         glow: 'rgba(236, 252, 203, 0.9)',
         attacks: { skill1: 'specialbeamcannon', skill2: 'hellzonegrenade' },
-        labels: { skill1: 'Special Beam Cannon', skill2: 'Hellzone Grenade' }
+        labels: { skill1: 'Spiral Lance', skill2: 'Orbit Mines' }
     },
     trunks: {
-        name: 'Trunks',
-        subtitle: 'Burning Attack • Final Flash',
+        name: 'Lior Ash',
+        subtitle: 'Ember Point • White Flare',
         color: '#0f766e',
         accent: '#c4b5fd',
         aura: 'rgba(45, 212, 191, 0.34)',
         glow: 'rgba(204, 251, 241, 0.9)',
         attacks: { skill1: 'burningattack', skill2: 'finalflash' },
-        labels: { skill1: 'Burning Attack', skill2: 'Final Flash' }
+        labels: { skill1: 'Ember Point', skill2: 'White Flare' }
     },
     frieza: {
-        name: 'Frieza',
-        subtitle: 'Death Beam • Death Ball',
+        name: 'Vesper Lane',
+        subtitle: 'Needle Ray • Pale Sphere',
         color: '#9333ea',
         accent: '#f5d0fe',
         aura: 'rgba(217, 70, 239, 0.3)',
         glow: 'rgba(250, 232, 255, 0.9)',
         attacks: { skill1: 'deathbeam', skill2: 'deathball' },
-        labels: { skill1: 'Death Beam', skill2: 'Death Ball' }
+        labels: { skill1: 'Needle Ray', skill2: 'Pale Sphere' }
     },
     broly: {
-        name: 'Broly',
-        subtitle: 'Eraser Cannon • Gigantic Meteor',
+        name: 'Bram Holt',
+        subtitle: 'Wild Cannon • Titan Meteor',
         color: '#15803d',
         accent: '#fde047',
         aura: 'rgba(34, 197, 94, 0.4)',
         glow: 'rgba(254, 249, 195, 0.95)',
         attacks: { skill1: 'erasercannon', skill2: 'giganticmeteor' },
-        labels: { skill1: 'Eraser Cannon', skill2: 'Gigantic Meteor' }
+        labels: { skill1: 'Wild Cannon', skill2: 'Titan Meteor' }
     },
     android18: {
-        name: 'Android 18',
-        subtitle: 'Destructo Disc • Energy Barrage',
+        name: 'Mira Sol',
+        subtitle: 'Razor Disc • Energy Barrage',
         color: '#be185d',
         accent: '#f8fafc',
         aura: 'rgba(244, 114, 182, 0.34)',
         glow: 'rgba(251, 207, 232, 0.95)',
         attacks: { skill1: 'kamehameha', skill2: 'spiritbomb' },
-        labels: { skill1: 'Destructo Disc', skill2: 'Energy Barrage' }
+        labels: { skill1: 'Razor Disc', skill2: 'Energy Barrage' }
     },
     android17: {
-        name: 'Android 17',
+        name: 'Niko Sol',
         subtitle: 'Energy Wave • Barrier Burst',
         color: '#1d4ed8',
         accent: '#f97316',
@@ -1527,44 +1527,44 @@ const stickFightCharacters = {
         labels: { skill1: 'Energy Wave', skill2: 'Barrier Burst' }
     },
     krillin: {
-        name: 'Krillin',
-        subtitle: 'Destructo Disc • Solar Flare',
+        name: 'Pim Reed',
+        subtitle: 'Razor Disc • Flash Burst',
         color: '#b45309',
         accent: '#fef3c7',
         aura: 'rgba(251, 191, 36, 0.3)',
         glow: 'rgba(254, 243, 199, 0.95)',
         attacks: { skill1: 'kamehameha', skill2: 'masenko' },
-        labels: { skill1: 'Destructo Disc', skill2: 'Solar Flare' }
+        labels: { skill1: 'Razor Disc', skill2: 'Flash Burst' }
     },
     cell: {
-        name: 'Cell',
-        subtitle: 'Special Beam Cannon • Solar Kamehameha',
+        name: 'Cinder Holt',
+        subtitle: 'Spiral Lance • Dawn Surge',
         color: '#166534',
         accent: '#84cc16',
         aura: 'rgba(132, 204, 22, 0.34)',
         glow: 'rgba(217, 249, 157, 0.95)',
         attacks: { skill1: 'specialbeamcannon', skill2: 'superkamehameha' },
-        labels: { skill1: 'Special Beam Cannon', skill2: 'Solar Kamehameha' }
+        labels: { skill1: 'Spiral Lance', skill2: 'Dawn Surge' }
     },
     majinbuu: {
-        name: 'Majin Buu',
-        subtitle: 'Candy Beam • Planet Burst',
+        name: 'Puff Marsh',
+        subtitle: 'Sugar Ray • Rose Burst',
         color: '#be185d',
         accent: '#f9a8d4',
         aura: 'rgba(244, 114, 182, 0.38)',
         glow: 'rgba(251, 207, 232, 0.95)',
         attacks: { skill1: 'deathbeam', skill2: 'spiritbomb' },
-        labels: { skill1: 'Candy Beam', skill2: 'Planet Burst' }
+        labels: { skill1: 'Sugar Ray', skill2: 'Rose Burst' }
     },
     android16: {
-        name: 'Android 16',
-        subtitle: 'Hell Flash • Rocket Burst',
+        name: 'Holt Frame',
+        subtitle: 'Twin Flash • Shoulder Burst',
         color: '#15803d',
         accent: '#fb923c',
         aura: 'rgba(74, 222, 128, 0.34)',
         glow: 'rgba(187, 247, 208, 0.95)',
         attacks: { skill1: 'galickgun', skill2: 'bigbang' },
-        labels: { skill1: 'Hell Flash', skill2: 'Rocket Burst' }
+        labels: { skill1: 'Twin Flash', skill2: 'Shoulder Burst' }
     }
 };
 
@@ -1797,8 +1797,8 @@ function initStickFight() {
             </div>
             <div class="stickfight-health">
                 <div class="fighter-panel">
-                    <div class="fighter-name" id="stickfight-p1-name">Goku</div>
-                    <div class="fighter-subtitle" id="stickfight-p1-subtitle">Kamehameha • Spirit Bomb</div>
+                    <div class="fighter-name" id="stickfight-p1-name">Ren Kai</div>
+                    <div class="fighter-subtitle" id="stickfight-p1-subtitle">Dawn Wave • Gathered Star</div>
                     <div class="bar-label"><span>Blood</span><span id="stickfight-p1-health-value">100 / 100</span></div>
                     <div class="health-bar"><div class="health-fill" id="stickfight-p1-health"></div></div>
                     <div class="bar-label"><span>Energy</span><span id="stickfight-p1-energy-value">100 / 100</span></div>
@@ -1806,8 +1806,8 @@ function initStickFight() {
                     <div class="fighter-guard" id="stickfight-p1-guard">Guard ready</div>
                 </div>
                 <div class="fighter-panel right">
-                    <div class="fighter-name" id="stickfight-p2-name">Vegeta CPU</div>
-                    <div class="fighter-subtitle" id="stickfight-p2-subtitle">Galick Gun • Big Bang Attack</div>
+                    <div class="fighter-name" id="stickfight-p2-name">Kael Voss CPU</div>
+                    <div class="fighter-subtitle" id="stickfight-p2-subtitle">Pride Lance • Burst Star</div>
                     <div class="bar-label"><span>Blood</span><span id="stickfight-p2-health-value">100 / 100</span></div>
                     <div class="health-bar"><div class="health-fill" id="stickfight-p2-health"></div></div>
                     <div class="bar-label"><span>Energy</span><span id="stickfight-p2-energy-value">100 / 100</span></div>
@@ -1825,11 +1825,11 @@ function initStickFight() {
             <div class="stickfight-controls">
                 <div class="stickfight-control-card">
                     <strong>Player 1</strong>
-                    <span id="stickfight-p1-controls">Move: A / D<br>Hold W: Fly<br>Hold S: Shield<br>Punch: F<br>Kick: G<br>Uppercut: R<br>Dash Strike: T<br>Kamehameha: Y<br>Spirit Bomb: U</span>
+                    <span id="stickfight-p1-controls">Move: A / D<br>Hold W: Fly<br>Hold S: Shield<br>Punch: F<br>Kick: G<br>Uppercut: R<br>Dash Strike: T<br>Dawn Wave: Y<br>Gathered Star: U</span>
                 </div>
                 <div class="stickfight-control-card">
-                    <strong id="stickfight-opponent-title">Vegeta CPU</strong>
-                    <span id="stickfight-opponent-controls">Vegeta now counters with punches, kicks, uppercuts, dash strikes, Galick Gun, Big Bang Attack, and shields.</span>
+                    <strong id="stickfight-opponent-title">Kael Voss CPU</strong>
+                    <span id="stickfight-opponent-controls">Kael now counters with punches, kicks, uppercuts, dash strikes, Pride Lance, Burst Star, and shields.</span>
                 </div>
             </div>
             <div class="stickfight-mobile-panel" id="stickfight-mobile-panel">
@@ -1845,8 +1845,8 @@ function initStickFight() {
                         <button class="stickfight-touch-btn attack" data-stickfight-attack="kick">Kick</button>
                         <button class="stickfight-touch-btn attack special" data-stickfight-attack="uppercut">Uppercut</button>
                         <button class="stickfight-touch-btn attack special" data-stickfight-attack="dash">Dash Strike</button>
-                        <button class="stickfight-touch-btn attack special" id="stickfight-mobile-skill1" data-stickfight-attack="kamehameha">Kamehameha</button>
-                        <button class="stickfight-touch-btn attack special" id="stickfight-mobile-skill2" data-stickfight-attack="spiritbomb">Spirit Bomb</button>
+                        <button class="stickfight-touch-btn attack special" id="stickfight-mobile-skill1" data-stickfight-attack="kamehameha">Dawn Wave</button>
+                        <button class="stickfight-touch-btn attack special" id="stickfight-mobile-skill2" data-stickfight-attack="spiritbomb">Gathered Star</button>
                         <button class="stickfight-touch-btn shield" data-stickfight-input="shield">Hold Shield</button>
                     </div>
                 </div>

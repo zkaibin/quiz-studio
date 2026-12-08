@@ -57,6 +57,27 @@ export function nextTutorialStep(id) {
   return TUTORIAL_STEPS[i + 1].id;
 }
 
+/**
+ * Put the training dummy upright, about 3.2 U in front of the camera.
+ * Do not use lookAt: that rolls the dummy onto its side and hides it in the ground.
+ */
+export function placeTrainingDummy(dummy, player, yaw, groundY) {
+  const dist = 3.2;
+  const fx = -Math.sin(yaw);
+  const fz = -Math.cos(yaw);
+  const x = player.x + fx * dist;
+  const z = player.z + fz * dist;
+  const y = typeof groundY === 'function' ? groundY(x, z) : (groundY || 0);
+  dummy.visible = true;
+  dummy.scale?.set?.(1, 1, 1);
+  if (dummy.position?.set) dummy.position.set(x, y, z);
+  else {
+    dummy.position = { x, y, z };
+  }
+  if (dummy.rotation?.set) dummy.rotation.set(0, Math.atan2(player.x - x, player.z - z), 0);
+  return { x, y, z };
+}
+
 /** First lesson always begins at the plaza spawn. A saved spot is only for after the lesson. */
 export function exploreStart(progress, saved, worldSpawn = { x: 0, z: -2 }) {
   const plaza = {

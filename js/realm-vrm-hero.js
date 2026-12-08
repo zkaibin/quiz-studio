@@ -12,7 +12,7 @@ const AUTHORED = {
 };
 
 let loaderPromise = null;
-let bufferPromise = null;
+const bufferCache = new Map();
 
 function hexOf(value, fallback) {
   if (typeof value === 'number' && Number.isFinite(value)) return value >>> 0;
@@ -58,14 +58,14 @@ async function getLoader() {
   return loaderPromise;
 }
 
-function fetchBuffer() {
-  if (!bufferPromise) {
-    bufferPromise = fetch(VRM_URL).then((res) => {
-      if (!res.ok) throw new Error(`Ren Kai VRM ${res.status}`);
+function fetchBuffer(url) {
+  if (!bufferCache.has(url)) {
+    bufferCache.set(url, fetch(url).then((res) => {
+      if (!res.ok) throw new Error(`VRM ${url} ${res.status}`);
       return res.arrayBuffer();
-    });
+    }));
   }
-  return bufferPromise;
+  return bufferCache.get(url);
 }
 
 function matsOf(obj) {
@@ -118,8 +118,9 @@ function tintHair(vrm, amount, gold) {
 
 export async function loadVrmHero(def = {}) {
   const visual = def.visual || {};
+  const url = visual.vrm || VRM_URL;
   const loader = await getLoader();
-  const buf = (await fetchBuffer()).slice(0);
+  const buf = (await fetchBuffer(url)).slice(0);
   const gltf = await loader.parseAsync(buf, '');
   const vrm = gltf.userData.vrm;
   if (!vrm) throw new Error('VRM plugin did not produce userData.vrm');
@@ -134,10 +135,36 @@ export async function loadVrmHero(def = {}) {
   applyPalette(vrm, visual);
 
   const root = new THREE.Group();
-  root.name = 'ren-kai';
-  const height = visual.height || 1.62;
-  root.scale.setScalar(height / MODEL_HEIGHT);
+  root.name = def.name || 'vrm-hero';
   root.add(vrm.scene);
+  vrm.scene.updateMatrixWorld(true);
+  const fitted = new THREE.Box3().setFromObject(vrm.scene);
+  const builtHeight = Math.max(0.8, fitted.max.y - fitted.min.y);
+  const height = visual.height || builtHeight;
+  vrm.scene.position.y -= fitted.min.y;
+  root.scale.setScalar(height / builtHeight);
+
+  const clips = new Map();
+  for (const clip of gltf.animations || []) {
+    const key = String(clip.name || '').toLowerCase().split('|')[0].trim();
+    if (key) clips.set(key, clip);
+  }
+  const mixer = new THREE.AnimationMixer(vrm.scene);
+  let clipAction = null;
+  let clipKey = '';
+  function playClip(name, dt) {
+    const clip = clips.get(name);
+    if (!clip || !vrm.humanoid) return false;
+    vrm.humanoid.autoUpdateHumanBones = false;
+    if (clipKey !== name) {
+      clipAction?.fadeOut(0.12);
+      clipAction = mixer.clipAction(clip);
+      clipAction.reset().fadeIn(0.12).play();
+      clipKey = name;
+    }
+    mixer.update(dt);
+    return true;
+  }
 
   const bone = (name) => vrm.humanoid?.getNormalizedBoneNode(name) || null;
   const raw = (name) => vrm.humanoid?.getRawBoneNode(name) || null;
@@ -242,7 +269,6 @@ export async function loadVrmHero(def = {}) {
     animT += dt;
     attackT += dt;
     blinkT += dt;
-    resetPose();
 
     const moving = !!state.moving;
     const sprint = !!state.sprint;
@@ -260,6 +286,30 @@ export async function loadVrmHero(def = {}) {
       else if (moving || speed > 0.05) pose = 'walk';
       else pose = 'idle';
     }
+
+    const clipPose = powerOn && clips.has('dawn') && (pose === 'idle' || pose === 'victory') ? 'dawn' : pose;
+    if (playClip(clipPose, dt)) {
+      const targetPower = powerOn || pose === 'special' ? 1 : 0;
+      powerAmt += (targetPower - powerAmt) * Math.min(1, dt * 6);
+      tintHair(vrm, powerAmt, gold);
+      const cycle = blinkT % 3.8;
+      const blink = cycle > 3.55 ? Math.sin(((cycle - 3.55) / 0.25) * Math.PI) : 0;
+      setExpr('blink', pose === 'punch' || pose === 'special' ? 0 : blink);
+      setExpr('aa', pose === 'punch' || pose === 'special' ? 0.8 : 0);
+      setExpr('happy', pose === 'victory' ? 0.8 : 0);
+      setExpr('determined', pose === 'punch' || pose === 'special' || powerOn ? 0.85 : 0);
+      if (pose === 'special') {
+        blast.scale.setScalar(1.4);
+        blast.material.opacity = 0.8;
+      } else {
+        blast.scale.setScalar(0.01);
+        blast.material.opacity = 0;
+      }
+      vrm.update(dt);
+      return;
+    }
+    if (vrm.humanoid) vrm.humanoid.autoUpdateHumanBones = true;
+    resetPose();
 
     if (pose === 'idle') {
       if (hips) hips.position.y = hipRest.y + Math.sin(animT * 2.2) * 0.012;

@@ -2,7 +2,7 @@
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import * as THREE from './vendor/three/three.module.min.js';
 import { buildRealmCharacter } from './realm-character.js';
-import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade } from './realm-vrm-hero.js';
+import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade, loadVrmHero } from './realm-vrm-hero.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
 import { createExplorer, frameDelta, substepSimulation } from './realm-explore.js';
 import { runRealmBattle } from './realm-battle.js';
@@ -20,7 +20,8 @@ import { createMinimap, resolveMissionDestination, viewBearing } from './realm-m
 import { lockBrowserZoom } from './realm-browser-zoom.js';
 import { sfx, unlockAudio } from './realm-audio.js';
 import {
-  tutorialSkipped, tutorialStep, tutorialInfo, nextTutorialStep, markTutorial, exploreStart
+  tutorialSkipped, tutorialStep, tutorialInfo, nextTutorialStep, markTutorial, exploreStart,
+  placeTrainingDummy
 } from './realm-tutorial.js';
 
 const $ = (id) => document.getElementById(id);
@@ -159,13 +160,12 @@ function placeDummyAhead() {
   const dummy = world?.trainingDummy;
   if (!dummy || !explorer || !playerRoot) return;
   const yaw = explorer.getYaw?.() ?? Math.PI;
-  const fx = -Math.sin(yaw);
-  const fz = -Math.cos(yaw);
-  const x = playerRoot.position.x + fx * 3.3;
-  const z = playerRoot.position.z + fz * 3.3;
-  dummy.visible = true;
-  dummy.position.set(x, world.groundY ? world.groundY(x, z) : dummy.position.y, z);
-  dummy.lookAt(playerRoot.position.x, dummy.position.y, playerRoot.position.z);
+  placeTrainingDummy(
+    dummy,
+    { x: playerRoot.position.x, z: playerRoot.position.z },
+    yaw,
+    (x, z) => (world.groundY ? world.groundY(x, z) : 0)
+  );
   dummy.userData.maxHp = dummy.userData.maxHp || 3;
   dummy.userData.hp = dummy.userData.maxHp;
   dummy.userData.hits = 0;
@@ -302,6 +302,66 @@ function readDraftFromForm() {
 }
 
 let heroGeneration = 0;
+let dawnOn = false;
+const energyBolts = [];
+
+function attachRealmGuide() {
+  const marker = world?.markers?.guide;
+  if (!marker || marker.userData.guideLoaded) return;
+  marker.userData.guideLoaded = true;
+  const stand = marker.getObjectByName('realm-guide');
+  if (stand) stand.visible = false;
+  const pia = {
+    name: 'Pia Brook',
+    visual: {
+      figure: 'feminine',
+      hairStyle: 'bob',
+      outfitStyle: 'default',
+      hair: 0x593314,
+      skin: 0xd9a37a,
+      outfit: 0x3393b8,
+      pants: 0xf3ead8,
+      boots: 0x5c4636,
+      accent: 0xe8b84a,
+      aura: 0x7dd3fc,
+      eyeColor: 0x3f5f86,
+      height: 1.55,
+      model: 'vrm',
+      vrm: 'assets/realm/pia-brook.vrm'
+    }
+  };
+  const mesh = buildRealmCharacter(pia);
+  mesh.root.position.set(0, 0, -1.35);
+  marker.add(mesh.root);
+  marker.userData.guideAvatar = mesh;
+  if (prefersProceduralHero()) return;
+  loadVrmHero(pia).then((hero) => {
+    mesh.root.visible = false;
+    hero.root.position.set(0, 0, -1.35);
+    marker.add(hero.root);
+    marker.userData.guideAvatar = hero;
+  }).catch((err) => {
+    console.warn('Realm Guide VRM failed, keeping the mesh mentor.', err);
+  });
+}
+
+function launchEnergyBlast() {
+  if (!scene || !playerRoot) return;
+  playerModel?.setPower?.(true);
+  dawnOn = true;
+  const yaw = playerRoot.rotation.y;
+  const bolt = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 })
+  );
+  bolt.position.set(
+    playerRoot.position.x + Math.sin(yaw) * 0.8,
+    playerRoot.position.y + 1.2,
+    playerRoot.position.z + Math.cos(yaw) * 0.8
+  );
+  scene.add(bolt);
+  energyBolts.push({ mesh: bolt, vx: Math.sin(yaw) * 14, vz: Math.cos(yaw) * 14, life: 0.7 });
+}
 
 function clearHeroPlaceholder() {
   const ring = playerRoot?.getObjectByName('hero-loading');
@@ -319,7 +379,9 @@ function publishHeroDebug() {
     get renderer() { return renderer; },
     get scene() { return scene; },
     get hero() { return playerModel; },
-    get playerRoot() { return playerRoot; }
+    get playerRoot() { return playerRoot; },
+    get world() { return world; },
+    get explorer() { return explorer; }
   };
 }
 
@@ -418,7 +480,15 @@ async function startExplore() {
       world,
       character: null,
       hooks: {
-        onSwing: () => sfx.swing(),
+        onSwing: (id) => {
+          sfx.swing();
+          if (id === 'special') launchEnergyBlast();
+        },
+        onDawn: () => {
+          dawnOn = !dawnOn;
+          playerModel?.setPower?.(dawnOn);
+          toast(dawnOn ? 'Dawn Form. Press G again to rest.' : 'Dawn Form faded.');
+        },
         onJump: () => sfx.jump(),
         onLand: () => sfx.land(),
         onFlyStart: () => sfx.fly(),
@@ -453,6 +523,20 @@ async function startExplore() {
     explorer.bindInteract(els.touchInteract);
     explorer.bindAttack?.($('touch-attack'));
     explorer.bindJump?.($('touch-jump'));
+    $('touch-kick')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      explorer?.queueAttack?.('kick');
+    });
+    $('touch-blast')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      explorer?.queueAttack?.('special');
+    });
+    $('touch-dawn')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dawnOn = !dawnOn;
+      playerModel?.setPower?.(dawnOn);
+      toast(dawnOn ? 'Dawn Form. Tap DAWN again to rest.' : 'Dawn Form faded.');
+    });
     explorer.bindDescend?.($('touch-descend'));
     explorer.bindZoomControls?.({
       zoomInBtn: $('zoom-in'),
@@ -522,6 +606,7 @@ async function startExplore() {
   raf = requestAnimationFrame(exploreFrame);
   paintTutorial();
   if (!tutorialSkipped(progress) && tutorialStep(progress) === 'dummy') placeDummyAhead();
+  attachRealmGuide();
   const netMode = runtime?.config?.netMode || 'solo';
   if (tutorialSkipped(progress)) {
     toast(netMode === 'solo' ? 'Follow the gold arrow.' : `Online mode: ${netMode}`);
@@ -656,6 +741,20 @@ function exploreFrame(now) {
   if (!input) input = explorer.update(0) || {};
   const dt = realDt;
   world.update(now * 0.001, playerRoot.position);
+  world.relaxTrees?.(camera.position, playerRoot.position);
+  for (let i = energyBolts.length - 1; i >= 0; i--) {
+    const bolt = energyBolts[i];
+    bolt.life -= dt;
+    bolt.mesh.position.x += bolt.vx * dt;
+    bolt.mesh.position.z += bolt.vz * dt;
+    bolt.mesh.material.opacity = Math.max(0, bolt.life * 1.4);
+    if (bolt.life <= 0) {
+      scene.remove(bolt.mesh);
+      bolt.mesh.geometry.dispose();
+      energyBolts.splice(i, 1);
+    }
+  }
+  world.markers?.guide?.userData?.guideAvatar?.animate?.(dt, { moving: false });
   googleTiles?.update?.();
   for (let i = sparkles.length - 1; i >= 0; i--) {
     const s = sparkles[i];
@@ -1052,7 +1151,7 @@ function wireUi() {
     e.preventDefault();
     e.stopPropagation();
     explorer?.resetView?.();
-    toast('View reset');
+    toast('View reset. Camera and zoom are back to normal.');
   });
 
   window.addEventListener('keydown', (e) => {

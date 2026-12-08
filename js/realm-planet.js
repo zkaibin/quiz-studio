@@ -617,17 +617,23 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   leafMesh.receiveShadow = true;
   const dummyM = new THREE.Matrix4();
   const dummyC = new THREE.Color();
+  const trunkBases = [];
+  const leafBases = [];
+  const treeHidden = [];
   treeSpots.forEach((t, i) => {
     dummyM.makeRotationY(t.rot);
     dummyM.scale(new THREE.Vector3(t.s, t.s, t.s));
     dummyM.setPosition(t.x, t.y + 1.3 * t.s, t.z);
     trunkMesh.setMatrixAt(i, dummyM);
+    trunkBases.push(dummyM.clone());
     dummyC.setHex(0x5c4033);
     trunkMesh.setColorAt(i, dummyC);
     dummyM.makeRotationY(t.rot);
     dummyM.scale(new THREE.Vector3(t.s * 1.15, t.s * 0.85, t.s * 1.1));
     dummyM.setPosition(t.x, t.y + 2.7 * t.s, t.z);
     leafMesh.setMatrixAt(i, dummyM);
+    leafBases.push(dummyM.clone());
+    treeHidden.push(0);
     dummyC.setHSL(t.leaf, 0.45, 0.28);
     leafMesh.setColorAt(i, dummyC);
     collision.addCylinder(t.x, t.z, 0.55 * t.s, 2.4 * t.s, t.y, null);
@@ -843,6 +849,39 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     dominantBiome,
     groundY,
     playRadius: PLAY_RADIUS,
+    relaxTrees(cam, player) {
+      if (!treeSpots.length || !cam || !player) return;
+      const abx = player.x - cam.x;
+      const abz = player.z - cam.z;
+      const ab2 = abx * abx + abz * abz || 1;
+      let dirty = false;
+      const hide = new THREE.Matrix4();
+      for (let i = 0; i < treeSpots.length; i++) {
+        const t = treeSpots[i];
+        const apx = t.x - cam.x;
+        const apz = t.z - cam.z;
+        const u = Math.max(0, Math.min(1, (apx * abx + apz * abz) / ab2));
+        const near = Math.hypot(t.x - (cam.x + abx * u), t.z - (cam.z + abz * u)) < 1.8
+          && u > 0.08 && u < 0.96;
+        if (near && !treeHidden[i]) {
+          hide.makeScale(0.02, 0.02, 0.02);
+          hide.setPosition(t.x, t.y, t.z);
+          trunkMesh.setMatrixAt(i, hide);
+          leafMesh.setMatrixAt(i, hide);
+          treeHidden[i] = 1;
+          dirty = true;
+        } else if (!near && treeHidden[i]) {
+          trunkMesh.setMatrixAt(i, trunkBases[i]);
+          leafMesh.setMatrixAt(i, leafBases[i]);
+          treeHidden[i] = 0;
+          dirty = true;
+        }
+      }
+      if (dirty) {
+        trunkMesh.instanceMatrix.needsUpdate = true;
+        leafMesh.instanceMatrix.needsUpdate = true;
+      }
+    },
     clampToWorld(x, z) {
       const limit = Math.min(HALF - 6, PLAY_RADIUS);
       const d = Math.hypot(x, z);
@@ -854,7 +893,9 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       if (focus) updateShadow(focus.x, focus.y || 0, focus.z);
       collision.restoreFades();
       tutorialRing.rotation.z = t * 1.2;
-      if (trainingDummy.userData.hp > 0) {
+      if (trainingDummy.userData.hp > 0 && trainingDummy.visible) {
+        trainingDummy.rotation.x = 0;
+        trainingDummy.rotation.z = 0;
         trainingDummy.rotation.y = Math.sin(t * 1.4) * 0.08;
       }
       ocean.material.opacity = 0.86 + Math.sin(t * 0.55) * 0.035;

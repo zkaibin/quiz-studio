@@ -2,7 +2,7 @@
 // Add cartoon characters by appending to FIGHTERS with a unique id and visual kit.
 
 export const UNIVERSES = [
-  { id: 'dragonball', name: 'Dragon Ball', tag: 'Z WARRIORS' },
+  { id: 'dragonball', name: 'Realm Clash', tag: 'RIVALS' },
   { id: 'nezha', name: 'Nezha', tag: 'MYTHIC' }
 ];
 
@@ -47,102 +47,102 @@ export const SKILLS = {
 /** Signature specials keyed by id; fighters reference these. */
 export const SPECIALS = {
   kamehameha: {
-    id: 'kamehameha', label: 'Kamehameha', kind: 'beam', unlockCost: 35, tier: 2,
+    id: 'kamehameha', label: 'Dawn Wave', kind: 'beam', unlockCost: 35, tier: 2,
     damage: 22, energyCost: 34, cooldown: 2.4, speed: 18, radius: 0.42,
     knockback: 7, color: 0x4fc3f7, glow: 0xb3e5fc, blurb: 'Blue ki wave.'
   },
   spiritbomb: {
-    id: 'spiritbomb', label: 'Spirit Bomb', kind: 'orb', unlockCost: 55, tier: 3,
+    id: 'spiritbomb', label: 'Gathered Star', kind: 'orb', unlockCost: 55, tier: 3,
     damage: 34, energyCost: 55, cooldown: 4.2, speed: 9, radius: 0.75,
     knockback: 9, color: 0x66bb6a, glow: 0xc8e6c9, blurb: 'Massive charged orb.'
   },
   galickgun: {
-    id: 'galickgun', label: 'Galick Gun', kind: 'beam', unlockCost: 35, tier: 2,
+    id: 'galickgun', label: 'Pride Lance', kind: 'beam', unlockCost: 35, tier: 2,
     damage: 21, energyCost: 34, cooldown: 2.3, speed: 19, radius: 0.4,
     knockback: 6.5, color: 0xab47bc, glow: 0xe1bee7, blurb: 'Royal purple beam.'
   },
   bigbang: {
-    id: 'bigbang', label: 'Big Bang Attack', kind: 'orb', unlockCost: 55, tier: 3,
+    id: 'bigbang', label: 'Burst Star', kind: 'orb', unlockCost: 55, tier: 3,
     damage: 30, energyCost: 52, cooldown: 3.9, speed: 11, radius: 0.65,
     knockback: 8.5, color: 0xffca28, glow: 0xffecb3, blurb: 'Explosive ki sphere.'
   },
   masenko: {
-    id: 'masenko', label: 'Masenko', kind: 'beam', unlockCost: 32, tier: 2,
+    id: 'masenko', label: 'Scholar Beam', kind: 'beam', unlockCost: 32, tier: 2,
     damage: 20, energyCost: 30, cooldown: 2.2, speed: 17, radius: 0.38,
     knockback: 6, color: 0xffee58, glow: 0xfff9c4, blurb: 'Golden forehead blast.'
   },
   superkamehameha: {
-    id: 'superkamehameha', label: 'Super Kamehameha', kind: 'orb', unlockCost: 58, tier: 3,
+    id: 'superkamehameha', label: 'Dawn Surge', kind: 'orb', unlockCost: 58, tier: 3,
     damage: 36, energyCost: 58, cooldown: 4.4, speed: 10, radius: 0.8,
     knockback: 9.5, color: 0x42a5f5, glow: 0xbbdefb, blurb: 'Charged blue finisher.'
   },
   specialbeamcannon: {
-    id: 'specialbeamcannon', label: 'Special Beam Cannon', kind: 'beam', unlockCost: 38, tier: 2,
+    id: 'specialbeamcannon', label: 'Spiral Lance', kind: 'beam', unlockCost: 38, tier: 2,
     damage: 24, energyCost: 36, cooldown: 2.5, speed: 22, radius: 0.28,
     knockback: 5.5, color: 0x9ccc65, glow: 0xdcedc8, blurb: 'Piercing corkscrew beam.'
   },
   hellzonegrenade: {
-    id: 'hellzonegrenade', label: 'Hellzone Grenade', kind: 'orb', unlockCost: 52, tier: 3,
+    id: 'hellzonegrenade', label: 'Orbit Mines', kind: 'orb', unlockCost: 52, tier: 3,
     damage: 31, energyCost: 50, cooldown: 4.0, speed: 8, radius: 0.7,
     knockback: 8, color: 0xc0ca33, glow: 0xf0f4c3, blurb: 'Orbiting ki mines converge.'
   },
   burningattack: {
-    id: 'burningattack', label: 'Burning Attack', kind: 'beam', unlockCost: 34, tier: 2,
+    id: 'burningattack', label: 'Ember Point', kind: 'beam', unlockCost: 34, tier: 2,
     damage: 21, energyCost: 32, cooldown: 2.3, speed: 18, radius: 0.4,
     knockback: 6.2, color: 0x26a69a, glow: 0xb2dfdb, blurb: 'Teal finger blast.'
   },
   finalflash: {
-    id: 'finalflash', label: 'Final Flash', kind: 'orb', unlockCost: 60, tier: 3,
+    id: 'finalflash', label: 'White Flare', kind: 'orb', unlockCost: 60, tier: 3,
     damage: 38, energyCost: 60, cooldown: 4.5, speed: 12, radius: 0.85,
     knockback: 10, color: 0xffee58, glow: 0xfffde7, blurb: 'Prince’s ultimate flash.'
   },
   deathbeam: {
-    id: 'deathbeam', label: 'Death Beam', kind: 'beam', unlockCost: 36, tier: 2,
+    id: 'deathbeam', label: 'Needle Ray', kind: 'beam', unlockCost: 36, tier: 2,
     damage: 23, energyCost: 28, cooldown: 1.9, speed: 26, radius: 0.22,
     knockback: 4, color: 0xce93d8, glow: 0xf3e5f5, blurb: 'Needle-thin death ray.'
   },
   deathball: {
-    id: 'deathball', label: 'Death Ball', kind: 'orb', unlockCost: 58, tier: 3,
+    id: 'deathball', label: 'Pale Sphere', kind: 'orb', unlockCost: 58, tier: 3,
     damage: 36, energyCost: 56, cooldown: 4.3, speed: 9, radius: 0.9,
     knockback: 9, color: 0x7b1fa2, glow: 0xe1bee7, blurb: 'Planet-crushing sphere.'
   },
   erasercannon: {
-    id: 'erasercannon', label: 'Eraser Cannon', kind: 'beam', unlockCost: 40, tier: 2,
+    id: 'erasercannon', label: 'Wild Cannon', kind: 'beam', unlockCost: 40, tier: 2,
     damage: 26, energyCost: 38, cooldown: 2.6, speed: 16, radius: 0.5,
     knockback: 7.5, color: 0x66bb6a, glow: 0xc8e6c9, blurb: 'Raw green power blast.'
   },
   giganticmeteor: {
-    id: 'giganticmeteor', label: 'Gigantic Meteor', kind: 'orb', unlockCost: 65, tier: 3,
+    id: 'giganticmeteor', label: 'Titan Meteor', kind: 'orb', unlockCost: 65, tier: 3,
     damage: 40, energyCost: 62, cooldown: 4.8, speed: 8, radius: 1.05,
     knockback: 11, color: 0xffc107, glow: 0xffecb3, blurb: 'Colossal ki meteor.'
   },
   destructodisc: {
-    id: 'destructodisc', label: 'Destructo Disc', kind: 'orb', unlockCost: 30, tier: 2,
+    id: 'destructodisc', label: 'Razor Disc', kind: 'orb', unlockCost: 30, tier: 2,
     damage: 19, energyCost: 28, cooldown: 2.1, speed: 14, radius: 0.55,
     knockback: 5, color: 0xff7043, glow: 0xffccbc, blurb: 'Spinning razor disc.'
   },
   solarflare: {
-    id: 'solarflare', label: 'Solar Flare', kind: 'beam', unlockCost: 26, tier: 2,
+    id: 'solarflare', label: 'Flash Burst', kind: 'beam', unlockCost: 26, tier: 2,
     damage: 8, energyCost: 22, cooldown: 3.2, speed: 20, radius: 0.9,
     knockback: 2, color: 0xfff176, glow: 0xfffde7, blurb: 'Blind and stagger foes.'
   },
   candybeam: {
-    id: 'candybeam', label: 'Candy Beam', kind: 'beam', unlockCost: 34, tier: 2,
+    id: 'candybeam', label: 'Sugar Ray', kind: 'beam', unlockCost: 34, tier: 2,
     damage: 20, energyCost: 30, cooldown: 2.2, speed: 17, radius: 0.35,
     knockback: 5, color: 0xec407a, glow: 0xf8bbd0, blurb: 'Sweet pink beam.'
   },
   planetburst: {
-    id: 'planetburst', label: 'Planet Burst', kind: 'orb', unlockCost: 56, tier: 3,
+    id: 'planetburst', label: 'Rose Burst', kind: 'orb', unlockCost: 56, tier: 3,
     damage: 33, energyCost: 54, cooldown: 4.1, speed: 9, radius: 0.8,
     knockback: 9, color: 0xf06292, glow: 0xfce4ec, blurb: 'Pink planet killer.'
   },
   hellflash: {
-    id: 'hellflash', label: 'Hell Flash', kind: 'beam', unlockCost: 36, tier: 2,
+    id: 'hellflash', label: 'Twin Flash', kind: 'beam', unlockCost: 36, tier: 2,
     damage: 23, energyCost: 34, cooldown: 2.4, speed: 18, radius: 0.45,
     knockback: 6.5, color: 0xff7043, glow: 0xffe0b2, blurb: 'Twin arm cannons.'
   },
   rocketburst: {
-    id: 'rocketburst', label: 'Rocket Burst', kind: 'orb', unlockCost: 50, tier: 3,
+    id: 'rocketburst', label: 'Shoulder Burst', kind: 'orb', unlockCost: 50, tier: 3,
     damage: 29, energyCost: 48, cooldown: 3.8, speed: 13, radius: 0.6,
     knockback: 8, color: 0x66bb6a, glow: 0xdcedc8, blurb: 'Shoulder rocket punch.'
   },
@@ -177,7 +177,7 @@ const baseVisual = (overrides) => ({
 
 export const FIGHTERS = [
   {
-    id: 'goku', name: 'Goku', universe: 'dragonball', chinese: '孙悟空',
+    id: 'goku', name: 'Ren Kai', universe: 'dragonball', chinese: '任凯',
     tagline: 'Always training for the next fight.',
     starter: true, unlockCost: 0,
     baseSkills: ['punch', 'kick'],
@@ -192,8 +192,8 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'vegeta', name: 'Vegeta', universe: 'dragonball', chinese: '贝吉塔',
-    tagline: 'Pride of the Saiyan race.',
+    id: 'vegeta', name: 'Kael Voss', universe: 'dragonball', chinese: '凯尔',
+    tagline: 'A proud rival who never yields.',
     starter: true, unlockCost: 0,
     baseSkills: ['punch', 'kick'],
     unlockSkills: ['uppercut', 'dash', 'guard', 'flight', 'powerup'],
@@ -208,13 +208,13 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'gohan', name: 'Gohan', universe: 'dragonball', chinese: '孙悟饭',
+    id: 'gohan', name: 'Soren Vale', universe: 'dragonball', chinese: '索伦',
     tagline: 'Scholar by day, warrior when needed.',
     starter: false, unlockCost: 25,
     baseSkills: ['punch', 'kick'],
     unlockSkills: ['uppercut', 'dash', 'guard', 'flight', 'powerup'],
     specials: ['masenko', 'superkamehameha'],
-    // Teen Gohan Piccolo-style purple/white training gi (no turban)
+    // Scholar in a purple and white training gi
     visual: baseVisual({
       kit: 'trainee', hairStyle: 'gohan', hair: 0x1c1917,
       outfit: 0x6b21a8, accent: 0xf8fafc, pants: 0x581c87, boots: 0xf8fafc,
@@ -222,8 +222,8 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'piccolo', name: 'Piccolo', universe: 'dragonball', chinese: '比克',
-    tagline: 'Namekian mentor with deadly focus.',
+    id: 'piccolo', name: 'Orin Quill', universe: 'dragonball', chinese: '奥林',
+    tagline: 'A tall mentor with deadly focus.',
     starter: false, unlockCost: 30,
     baseSkills: ['punch', 'kick'],
     unlockSkills: ['uppercut', 'dash', 'guard', 'flight', 'powerup'],
@@ -236,7 +236,7 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'trunks', name: 'Trunks', universe: 'dragonball', chinese: '特兰克斯',
+    id: 'trunks', name: 'Lior Ash', universe: 'dragonball', chinese: '利奥尔',
     tagline: 'Future swordsman of hope.',
     starter: false, unlockCost: 28,
     baseSkills: ['punch', 'kick'],
@@ -250,7 +250,7 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'frieza', name: 'Frieza', universe: 'dragonball', chinese: '弗利萨',
+    id: 'frieza', name: 'Vesper Lane', universe: 'dragonball', chinese: '维斯珀',
     tagline: 'Emperor of cold calculation.',
     starter: false, unlockCost: 40,
     baseSkills: ['punch', 'kick'],
@@ -264,7 +264,7 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'broly', name: 'Broly', universe: 'dragonball', chinese: '布罗利',
+    id: 'broly', name: 'Bram Holt', universe: 'dragonball', chinese: '布莱姆',
     tagline: 'Legendary power barely contained.',
     starter: false, unlockCost: 45,
     baseSkills: ['punch', 'kick'],
@@ -278,7 +278,7 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'android18', name: 'Android 18', universe: 'dragonball', chinese: '人造人18号',
+    id: 'android18', name: 'Mira Sol', universe: 'dragonball', chinese: '米拉',
     tagline: 'Cool, precise, unstoppable.',
     starter: false, unlockCost: 32,
     baseSkills: ['punch', 'kick'],
@@ -292,7 +292,7 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'krillin', name: 'Krillin', universe: 'dragonball', chinese: '克林',
+    id: 'krillin', name: 'Pim Reed', universe: 'dragonball', chinese: '皮姆',
     tagline: 'Small frame, big courage.',
     starter: false, unlockCost: 18,
     baseSkills: ['punch', 'kick'],
@@ -306,7 +306,7 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'cell', name: 'Cell', universe: 'dragonball', chinese: '沙鲁',
+    id: 'cell', name: 'Cinder Holt', universe: 'dragonball', chinese: '辛德',
     tagline: 'Perfect form, perfect threat.',
     starter: false, unlockCost: 42,
     baseSkills: ['punch', 'kick'],
@@ -320,7 +320,7 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'majinbuu', name: 'Majin Buu', universe: 'dragonball', chinese: '魔人布欧',
+    id: 'majinbuu', name: 'Puff Marsh', universe: 'dragonball', chinese: '帕夫',
     tagline: 'Sweet tooth, scary strength.',
     starter: false, unlockCost: 38,
     baseSkills: ['punch', 'kick'],
@@ -334,7 +334,7 @@ export const FIGHTERS = [
     })
   },
   {
-    id: 'android16', name: 'Android 16', universe: 'dragonball', chinese: '人造人16号',
+    id: 'android16', name: 'Holt Frame', universe: 'dragonball', chinese: '霍特',
     tagline: 'Gentle giant with rocket fists.',
     starter: false, unlockCost: 35,
     baseSkills: ['punch', 'kick'],

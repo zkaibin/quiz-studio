@@ -35,7 +35,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 #realm-zoom-reset[hidden] { display: none !important; }
 .realm-game {
-  position: relative; width: 100%; height: 100%; min-height: 420px; overflow: hidden;
+  position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden;
   touch-action: none; overscroll-behavior: none;
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none;
@@ -76,7 +76,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 .back-link.home-link { left: auto; right: 16px; }
 
 .overlay {
-  position: absolute; inset: 0; z-index: 10;
+  position: absolute; inset: 0; z-index: 80;
   display: grid;
   place-items: center;
   align-content: center;
@@ -563,6 +563,9 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   .avatar-grid { max-height: 28vh; }
 }
 
+.move-hint {
+  margin: 4px 0 0; font-size: 11px; font-weight: 700; line-height: 1.35; color: #e0f2fe;
+}
 .fly-hint {
   margin: 6px 0 0; font-size: 13px; font-weight: 800; color: #e0f2fe;
 }
@@ -711,7 +714,13 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
     overflow: auto;
     z-index: 60;
   }
-  .touch-controls { z-index: 36; bottom: 8px; left: 8px; right: 8px; }
+  .touch-controls {
+    position: fixed;
+    z-index: 40;
+    left: 8px;
+    right: 8px;
+    bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  }
   .virtual-stick { width: 84px; height: 84px; }
   .stick-knob { width: 34px; height: 34px; margin: -17px; }
   .touch-btn { min-width: 54px; min-height: 46px; font-size: 10px; }
@@ -719,29 +728,51 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   #interact-prompt { bottom: 108px; z-index: 37; }
 }
 
-/* Zoomed desktop windows are short as well as narrow. Keep the goal pill off the XP card. */
+/* 300% zoom of a 1280px window is about 427×267 CSS px. Keep every control inside that box. */
 @media (max-width: 480px) and (max-height: 420px) {
-  .waypoint-hud {
-    top: 84px;
-    left: 96px;
+  .minimap-legend, .minimap-dest { display: none; }
+  .realm-minimap { width: 64px; top: 34px; left: 6px; padding: 3px; }
+  .realm-minimap canvas { width: 56px; height: 56px; }
+  .zoom-controls {
+    top: 34px;
+    left: 76px;
     right: auto;
     bottom: auto;
-    max-width: calc(100% - 108px);
+    padding: 2px 4px;
   }
-  .waypoint-hud { top: 82px; max-height: 44px; }
+  .waypoint-hud {
+    top: 34px;
+    left: auto;
+    right: 6px;
+    bottom: auto;
+    transform: none;
+    max-width: 148px;
+    max-height: 40px;
+    overflow: hidden;
+    z-index: 8;
+  }
   .explore-hud {
-    top: 132px;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-height: 36px;
+    top: 96px;
+    left: 6px;
+    right: auto;
+    width: 132px;
+    max-height: 48px;
   }
-  .hud-actions { top: 42px; right: 8px; }
-  .tutorial-banner { top: 172px; bottom: auto; max-height: 36px; }
-  .touch-controls { bottom: 4px; }
-  .touch-right-actions { flex-direction: row; align-items: center; gap: 4px; }
-  .virtual-stick { width: 64px; height: 64px; }
-  .touch-btn { min-width: 44px; min-height: 40px; }
+  .hud-actions { top: 96px; right: 6px; max-width: 46%; }
+  .tutorial-banner { top: 148px; bottom: auto; max-height: 32px; left: 6px; right: 6px; }
+  .touch-controls {
+    position: fixed;
+    left: 4px;
+    right: 4px;
+    bottom: 2px;
+    z-index: 40;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .touch-right-actions { flex-direction: row; align-items: center; gap: 3px; }
+  .virtual-stick { width: 56px; height: 56px; }
+  .stick-knob { width: 26px; height: 26px; margin: -13px; }
+  .touch-btn { min-width: 40px; min-height: 36px; padding: 4px; font-size: 9px; }
 }
 
 @media (pointer: coarse), (max-width: 520px) {

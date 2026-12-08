@@ -3114,7 +3114,7 @@
     "id": "Q596",
     "category": "Addition",
     "difficulty": "P1-P2",
-    "template": "{CHARACTER_0} collected 7 Dragon Balls and {CHARACTER_1} found 2 more. How many Dragon Balls do they have in total?",
+    "template": "{CHARACTER_0} collected 7 sun tokens and {CHARACTER_1} found 2 more. How many sun tokens do they have in total?",
     "placeholder_roles": [
       "protagonist",
       "helper"

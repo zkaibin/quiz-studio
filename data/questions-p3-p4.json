@@ -3238,7 +3238,7 @@
     "id": "Q603",
     "category": "Division",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} has 144 Ki points to distribute equally among 12 attacks. How many Ki points per attack?",
+    "template": "{CHARACTER_0} has 144 energy points to distribute equally among 12 attacks. How many energy points per attack?",
     "placeholder_roles": [
       "protagonist"
     ],
@@ -3256,7 +3256,7 @@
     "id": "Q604",
     "category": "Percentage",
     "difficulty": "P3-P4",
-    "template": "If {CHARACTER_0} uses 30% of 80 Ki points for a Kamehameha, how many Ki points were used?",
+    "template": "If {CHARACTER_0} uses 30% of 80 energy points for a Dawn Wave, how many energy points were used?",
     "placeholder_roles": [
       "protagonist"
     ],

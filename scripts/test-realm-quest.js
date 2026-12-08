@@ -40,7 +40,11 @@ async function main() {
   assert(roster.getAvatarPreset('goku')?.id === 'ren_kai', 'old goku id maps to ren kai');
   assert(!/goku|saiyan|super/i.test(`${ren.name} ${ren.blurb}`), 'hero copy is original');
   assert(ren.visual.outfit !== 0xea580c && ren.visual.undershirt !== 0x1d4ed8, 'hero is not an orange gi with a blue undershirt');
-  assert(roster.getAvatarPreset('vegeta')?.visual?.features?.scouter, 'vegeta scouter');
+  assert(roster.getAvatarPreset('vegeta')?.id === 'kael_voss', 'old vegeta id maps to kael');
+  assert(roster.getAvatarPreset('android18')?.name === 'Mira Sol', 'android 18 id maps to mira');
+  assert(roster.getAvatarPreset('piccolo')?.name === 'Orin Quill', 'piccolo id maps to orin');
+  assert(roster.getAvatarPreset('frieza')?.name === 'Vesper Lane', 'frieza id maps to vesper');
+  assert(roster.getAvatarPreset('kael_voss')?.visual?.model === 'vrm', 'rival is a vrm');
   assert(roster.getAvatarPreset('scout')?.tag === 'Base', 'base presets kept as fallback');
   const def = roster.buildPlayerDef({ presetId: 'ember', name: 'Test' });
   assert(def.visual && def.name === 'Test', 'player def visual');
@@ -136,6 +140,8 @@ async function main() {
       'explore hud uses transparent banner background');
     assert(css.includes('@media (max-width: 480px)'), 'narrow layout uses a viewport width query');
     assert(css.includes('z-index: 60'), 'lesson banner stays above the missions buttons');
+    assert(css.includes('z-index: 80'), 'avatar picker sits above the lesson banner');
+    assert(css.includes('realm-adventure.css?v=') || (await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'realm-adventure.html'), 'utf8')).includes('realm-adventure.css?v='), 'stylesheet link is cache-busted');
   }
   {
     const fakeEl = { style: {}, draggable: true };
@@ -262,21 +268,16 @@ async function main() {
   assert(Math.abs(heroMesh.bones.leftLeg.thigh.rotation.x) > 0.15, 'hero fallback keeps walk controls');
   const oldSave = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'goku' }));
   assert(oldSave.kind === 'realm' && oldSave.root.getObjectByName('spike_0'), 'goku save falls back to ren kai mesh');
-  const vegeta = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'vegeta' }));
-  assert(vegeta.root.getObjectByName('armor_plate') && vegeta.root.getObjectByName('scouter_lens'),
-    'vegeta armor + scouter');
-  const eighteen = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'android18' }));
-  assert(eighteen.figure === 'feminine', 'android 18 is feminine');
-  assert(eighteen.root.getObjectByName('android_jacket') && eighteen.root.getObjectByName('a18_bowl'),
-    'android 18 crop top + blonde bob');
-  assert(eighteen.root.getObjectByName('bust') || eighteen.root.getObjectByName('android_midriff'),
-    'android 18 feminine silhouette');
-  const piccolo = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'piccolo' }));
-  assert(piccolo.root.getObjectByName('cape') && piccolo.root.getObjectByName('antenna_l'),
-    'piccolo cape + antennae');
-  const frieza = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'frieza' }));
-  assert(frieza.root.getObjectByName('frieza_shell') && frieza.root.getObjectByName('horn_l'),
-    'frieza bio-armor + horns');
+  const rival = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'kael_voss' }));
+  assert(rival.kind === 'realm' && rival.root.getObjectByName('neck'), 'rival mesh fallback still has a body');
+  const mira = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'mira_sol' }));
+  assert(mira.figure === 'feminine', 'mira is feminine');
+  assert(mira.root.getObjectByName('bust') || mira.root.getObjectByName('skirt'),
+    'mira fallback keeps a feminine silhouette');
+  const mentor = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'orin_quill' }));
+  assert(mentor.root.getObjectByName('neck'), 'mentor fallback has a neck');
+  const villain = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'vesper_lane' }));
+  assert(villain.figure === 'feminine' && villain.root.getObjectByName('neck'), 'vesper fallback is a person');
 
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
@@ -398,7 +399,28 @@ async function main() {
   assert(PLAY_RADIUS >= 110 && PLAY_RADIUS <= 160, 'play radius hides the sea rim');
   assert(Math.hypot(phantom.x, phantom.z) < PLAY_RADIUS, 'phantom is inside the play radius');
 
-  const { exploreStart, tutorialSkipped } = await import('../js/realm-tutorial.js');
+  const { exploreStart, tutorialSkipped, tutorialStep, nextTutorialStep, markTutorial, placeTrainingDummy } = await import('../js/realm-tutorial.js');
+  let lesson = { flags: {}, completedMissions: [], wins: 0 };
+  const lessonOrder = [];
+  for (let i = 0; i < 5; i++) {
+    lessonOrder.push(tutorialStep(lesson));
+    const next = nextTutorialStep(tutorialStep(lesson));
+    if (next === 'dummy') {
+      const dummy = {
+        visible: false,
+        position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+        rotation: { x: 1, y: 0, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+        scale: { set() {} }
+      };
+      const spot = placeTrainingDummy(dummy, { x: 1, z: -2 }, Math.PI, () => 0);
+      const dist = Math.hypot(spot.x - 1, spot.z - (-2));
+      assert(dummy.visible, 'step 5 reveals the dummy');
+      assert(dist <= 4 && dist >= 2, 'dummy is within 4u in front of the player');
+      assert(Math.abs(dummy.rotation.x) < 0.01 && Math.abs(dummy.rotation.z) < 0.01, 'dummy stays upright');
+    }
+    lesson = markTutorial(lesson, next || 'done', !next);
+  }
+  assert(lessonOrder.join(',') === 'walk,run,jump,fly,dummy', 'lesson advances through all five steps');
   const freshLesson = { flags: {}, completedMissions: [], wins: 0 };
   const atGuide = exploreStart(freshLesson, { x: 0, z: 38, yaw: 0 }, { x: 0, z: -2 });
   assert(atGuide.z === -2 && atGuide.x === 0, 'first lesson reloads at the plaza spawn');
@@ -448,7 +470,9 @@ async function main() {
     const frames = Math.round(3 / frameDt);
     for (let i = 0; i < frames; i++) substepSimulation((step) => pilot.update(step), frameDt);
     const flown = Math.hypot(root.position.x, root.position.z);
-    assert(flown <= 45, `3s of flight at ${fps} fps stays within 45u (moved ${flown.toFixed(1)})`);
+    const climbed = Math.abs(root.position.y - 8);
+    assert(flown <= 42, `3s of W flight at ${fps} fps stays within 42u horizontal (moved ${flown.toFixed(1)})`);
+    assert(climbed <= 10, `take-off climb at ${fps} fps stays modest (${climbed.toFixed(1)})`);
     pilot.dispose();
   }
 
@@ -474,11 +498,17 @@ async function main() {
   assert(stats.bytes === vrmBuf.length && stats.bytes < 3 * 1024 * 1024, 'ren kai file is under 3mb');
   const credits = await fs.readFile(path.join(root, '../assets/realm/CREDITS.md'), 'utf8');
   assert(/original/i.test(credits) && /MIT/.test(credits), 'credits record original art and the MIT runtime');
-  assert(/build-ren-kai-vrm\.mjs/.test(credits), 'credits point at the generator');
+  assert(/build-realm-heroes\.py/.test(credits), 'credits point at the blender generator');
+  const clipNames = (vrmJson.animations || []).map((clip) => String(clip.name || '').toLowerCase());
+  for (const clipName of ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'dawn']) {
+    assert(clipNames.some((name) => name.startsWith(clipName)), `ren kai clip ${clipName}`);
+  }
 
   const heroMod = await import('../js/realm-vrm-hero.js');
   assert(heroMod.isVrmHero(roster.getAvatarPreset('ren_kai')), 'ren kai is detected as a vrm hero');
-  assert(!heroMod.isVrmHero(roster.getAvatarPreset('vegeta')), 'other presets stay on the mesh builder');
+  assert(heroMod.isVrmHero(roster.getAvatarPreset('kael_voss')), 'the rival loads as a vrm');
+  assert(heroMod.isVrmHero(roster.getAvatarPreset('mira_sol')), 'the heroine loads as a vrm');
+  assert(!heroMod.isVrmHero(roster.getAvatarPreset('scout')), 'base presets stay on the mesh builder');
   assert(heroMod.prefersProceduralHero({ location: { search: '?hero=mesh' }, navigator: {} }) === true, 'hero=mesh skips the vrm');
   assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { deviceMemory: 2 } }) === true, 'low memory skips the vrm');
   assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { connection: { saveData: true } } }) === true, 'save-data skips the vrm');
