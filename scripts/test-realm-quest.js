@@ -130,6 +130,8 @@ async function main() {
       'landscape moves waypoint off mid-screen avatar');
     assert(/\.explore-hud[\s\S]*?rgba\(\s*8,\s*18,\s*26,\s*\.28\s*\)/.test(css),
       'explore hud uses transparent banner background');
+    assert(css.includes('@media (max-width: 480px)'), 'narrow layout uses a viewport width query');
+    assert(css.includes('z-index: 60'), 'lesson banner stays above the missions buttons');
   }
   {
     const fakeEl = { style: {}, draggable: true };
@@ -354,7 +356,7 @@ async function main() {
   assert(missions.MISSIONS[0].id === 'plaza_briefing', 'hydrate missions');
   assert(roster.getAvatarPreset('tide').name.includes('Tide'), 'hydrate avatars');
 
-  const { LOCOMOTION, frameDelta } = await import('../js/realm-explore.js');
+  const { LOCOMOTION, frameDelta, createExplorer, substepSimulation } = await import('../js/realm-explore.js');
   const { aimAssist } = await import('../js/realm-aim.js');
   assert(LOCOMOTION.RUN_SPEED >= 6 && LOCOMOTION.RUN_SPEED <= 10, 'run speed is 6-10 U/s');
   assert(LOCOMOTION.WALK_SPEED > 2 && LOCOMOTION.WALK_SPEED < LOCOMOTION.RUN_SPEED, 'walk is slower than run');
@@ -386,6 +388,60 @@ async function main() {
   const { PLAY_RADIUS } = world;
   assert(PLAY_RADIUS >= 110 && PLAY_RADIUS <= 160, 'play radius hides the sea rim');
   assert(Math.hypot(phantom.x, phantom.z) < PLAY_RADIUS, 'phantom is inside the play radius');
+
+  const { exploreStart, tutorialSkipped } = await import('../js/realm-tutorial.js');
+  const freshLesson = { flags: {}, completedMissions: [], wins: 0 };
+  const atGuide = exploreStart(freshLesson, { x: 0, z: 38, yaw: 0 }, { x: 0, z: -2 });
+  assert(atGuide.z === -2 && atGuide.x === 0, 'first lesson reloads at the plaza spawn');
+  assert(!tutorialSkipped(freshLesson), 'a new player is still in the lesson');
+  const resumed = exploreStart(
+    { flags: { tutorialDone: true }, completedMissions: [], wins: 0 },
+    { x: 0, z: 38, yaw: 1 },
+    { x: 0, z: -2 }
+  );
+  assert(resumed.z === 38, 'after the lesson a saved position is kept');
+
+  const host = globalThis.window || globalThis;
+  if (typeof host.addEventListener !== 'function') host.addEventListener = () => {};
+  if (typeof host.removeEventListener !== 'function') host.removeEventListener = () => {};
+  if (!globalThis.window) globalThis.window = host;
+  if (!globalThis.document || typeof globalThis.document.addEventListener !== 'function') {
+    globalThis.document = {
+      hidden: false,
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector() { return null; },
+      getElementById() { return null; }
+    };
+  }
+  const THREE = await import('../js/vendor/three/three.module.min.js');
+  const flightWorld = {
+    sampleHeight() { return 0; },
+    groundY() { return 0; },
+    clampToWorld(x, z) { return { x, z }; },
+    playRadius: 100000,
+    markers: {},
+    relics: []
+  };
+  for (const fps of [2, 5]) {
+    const root = new THREE.Group();
+    root.position.set(0, 8, 0);
+    const pilot = createExplorer({
+      camera: new THREE.PerspectiveCamera(),
+      playerRoot: root,
+      world: flightWorld
+    });
+    pilot.pressKey('Space', true);
+    pilot.pressKey('KeyW', true);
+    pilot.setFlying(true);
+    root.position.y = 8;
+    const frameDt = 1 / fps;
+    const frames = Math.round(3 / frameDt);
+    for (let i = 0; i < frames; i++) substepSimulation((step) => pilot.update(step), frameDt);
+    const flown = Math.hypot(root.position.x, root.position.z);
+    assert(flown <= 45, `3s of flight at ${fps} fps stays within 45u (moved ${flown.toFixed(1)})`);
+    pilot.dispose();
+  }
 
   console.log('realm-quest smoke OK');
 }

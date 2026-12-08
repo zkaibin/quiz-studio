@@ -375,11 +375,12 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 
 #interact-prompt {
-  position: absolute; z-index: 5; left: 50%; bottom: 120px; transform: translateX(-50%);
+  position: absolute; z-index: 28; left: 50%; bottom: 120px; transform: translateX(-50%);
   padding: 10px 16px; border-radius: 999px;
-  background: rgba(8, 20, 28, .36); border: 1px solid rgba(255,255,255,.25);
+  background: rgba(8, 20, 28, .72); border: 1px solid rgba(255,255,255,.25);
   color: #fff; font-size: 13px; font-weight: 700;
   text-shadow: 0 1px 3px rgba(0,0,0,.5);
+  pointer-events: auto; cursor: pointer;
 }
 #toast {
   position: absolute; z-index: 12; left: 50%; top: 22px; transform: translateX(-50%) translateY(-12px);
@@ -500,7 +501,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
     width: min(190px, calc(100% - 210px));
     padding: 7px 9px;
   }
-  .hud-actions { top: 92px; right: 8px; z-index: 9; }
+  .hud-actions { top: 92px; right: 8px; z-index: 16; }
   .panel { max-height: min(94vh, 920px); border-radius: 18px; }
   .panel-scroll { padding: 18px 16px 10px; }
   .panel-actions { padding: 10px 16px 16px; }
@@ -567,7 +568,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .fly-hint[hidden] { display: none !important; }
 .tutorial-banner {
-  position: absolute; z-index: 30; left: 50%; top: 18px; transform: translateX(-50%);
+  position: absolute; z-index: 60; left: 50%; top: 18px; transform: translateX(-50%);
   width: min(440px, calc(100% - 28px));
   padding: 14px 16px 12px; border-radius: 18px;
   background: rgba(8, 18, 26, .88); border: 2px solid rgba(251, 191, 36, .85);
@@ -651,31 +652,96 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   .tutorial-banner p { font-size: 13px; }
   .touch-attack { background: rgba(190, 24, 93, .88); }
   .zoom-controls { left: 8px; right: auto; top: 168px; bottom: auto; }
-  .hud-actions { z-index: 32; }
+  .hud-actions { z-index: 16; }
 }
 
 @media (max-width: 480px) {
-  .realm-minimap { width: 96px; top: 46px; left: 8px; padding: 4px; }
-  .realm-minimap canvas { width: 84px; height: 84px; }
+  .back-link { top: 8px; padding: 6px 10px; font-size: 12px; }
+  .realm-minimap { width: 78px; top: 42px; left: 8px; padding: 4px; }
+  .realm-minimap canvas { width: 68px; height: 68px; }
+  .minimap-dest { display: none; }
+  .zoom-controls {
+    top: 42px;
+    left: 94px;
+    right: auto;
+    bottom: auto;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .zoom-controls button { width: 28px; height: 28px; }
   .explore-hud {
-    top: 46px;
-    left: 112px;
-    width: calc(100% - 196px);
-    max-height: 108px;
+    top: 42px;
+    left: auto;
+    right: 8px;
+    width: min(168px, calc(100% - 210px));
+    max-height: 78px;
     overflow: auto;
+    padding: 6px 8px;
   }
-  .hud-actions { top: 46px; right: 6px; z-index: 32; }
-  .hud-actions button { padding: 8px 10px; }
+  .hud-actions {
+    top: 128px;
+    right: 8px;
+    left: auto;
+    z-index: 16;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: min(220px, 58%);
+    gap: 4px;
+  }
+  .hud-actions button { padding: 6px 8px; font-size: 11px; }
   .waypoint-hud {
-    top: auto;
-    bottom: 132px;
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: calc(100% - 16px);
+    top: 128px;
+    bottom: auto;
+    left: 8px;
+    right: auto;
+    transform: none;
+    max-width: min(210px, calc(100% - 180px));
     z-index: 7;
+    padding: 6px 10px 6px 8px;
   }
-  .zoom-controls { top: 158px; left: 8px; right: auto; bottom: auto; }
-  .tutorial-banner { bottom: 148px; left: 8px; right: 92px; }
+  .tutorial-banner {
+    top: auto;
+    bottom: 168px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+    max-height: 72px;
+    overflow: auto;
+    z-index: 60;
+  }
+  .touch-controls { z-index: 36; bottom: 8px; left: 8px; right: 8px; }
+  .virtual-stick { width: 84px; height: 84px; }
+  .stick-knob { width: 34px; height: 34px; margin: -17px; }
+  .touch-btn { min-width: 54px; min-height: 46px; font-size: 10px; }
+  .touch-right-actions { gap: 6px; }
+  #interact-prompt { bottom: 108px; z-index: 37; }
+}
+
+/* Zoomed desktop windows are short as well as narrow. Keep the goal pill off the XP card. */
+@media (max-width: 480px) and (max-height: 420px) {
+  .waypoint-hud {
+    top: 84px;
+    left: 96px;
+    right: auto;
+    bottom: auto;
+    max-width: calc(100% - 108px);
+  }
+  .waypoint-hud { top: 82px; max-height: 44px; }
+  .explore-hud {
+    top: 132px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 36px;
+  }
+  .hud-actions { top: 42px; right: 8px; }
+  .tutorial-banner { top: 172px; bottom: auto; max-height: 36px; }
+  .touch-controls { bottom: 4px; }
+  .touch-right-actions { flex-direction: row; align-items: center; gap: 4px; }
+  .virtual-stick { width: 64px; height: 64px; }
+  .touch-btn { min-width: 44px; min-height: 40px; }
 }
 
 @media (pointer: coarse), (max-width: 520px) {

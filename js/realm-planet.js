@@ -261,6 +261,72 @@ function makeBuilding(w, d, h, maps, opts = {}) {
 /**
  * Build Mini Terra into the scene.
  */
+function addGuidePerson(parent) {
+  const person = new THREE.Group();
+  person.name = 'realm-guide';
+  const robe = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.42, 0.95, 6, 12),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5 })
+  );
+  robe.position.y = 1.2;
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xf3c7a5, roughness: 0.55 })
+  );
+  head.position.y = 1.95;
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+  );
+  hair.position.y = 2.08;
+  hair.scale.set(1, 0.65, 1);
+  person.add(robe, head, hair);
+  // Stand on the near side of the beam so the figure is what you see from spawn.
+  person.position.set(0, 0, -1.5);
+  parent.add(person);
+}
+
+function buildTrainingDummy() {
+  const trainingDummy = new THREE.Group();
+  trainingDummy.name = 'trainingDummy';
+  const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.7, 0.8, 0.18, 16),
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45 })
+  );
+  base.position.y = 0.09;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.15, 8), mat(0x44403c));
+  post.position.y = 0.7;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.78, 0.38), mat(0xf87171));
+  torso.position.y = 1.45;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mat(0xf3c7a5));
+  head.position.y = 2.05;
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.38, 4, 8), mat(0xf87171));
+  armL.position.set(-0.48, 1.5, 0);
+  armL.rotation.z = 0.4;
+  const armR = armL.clone();
+  armR.position.x = 0.48;
+  armR.rotation.z = -0.4;
+  const hpBack = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, 0.18, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0x1f2937 })
+  );
+  hpBack.position.y = 2.6;
+  const hpFill = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 0.12, 0.1),
+    new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+  );
+  hpFill.position.set(0, 2.6, 0.04);
+  hpFill.name = 'dummyHpFill';
+  trainingDummy.add(base, post, torso, head, armL, armR, hpBack, hpFill);
+  trainingDummy.traverse((obj) => {
+    obj.frustumCulled = false;
+    if (obj.isMesh) obj.castShadow = true;
+  });
+  trainingDummy.userData = { hp: 3, maxHp: 3, hits: 0, radius: 1.6 };
+  return trainingDummy;
+}
+
 export async function createRealmWorld({ scene, worldConfig = null, onProgress = null } = {}) {
   const report = async (amount, label) => {
     onProgress?.(amount, label);
@@ -613,11 +679,12 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.12;
     group.add(ring);
-    const tall = extra.bossId || extra.kind === 'boss' || String(id).startsWith('boss_');
+    const isGuide = id === 'guide';
+    const tall = extra.bossId || extra.kind === 'boss' || String(id).startsWith('boss_') || isGuide;
     const beamH = tall ? 22 : 7;
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(tall ? 0.45 : 0.28, tall ? 0.7 : 0.45, beamH, 12),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: tall ? 0.5 : 0.38, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isGuide ? 0.9 : (tall ? 0.5 : 0.38), depthWrite: false })
     );
     beam.position.y = beamH / 2;
     group.add(beam);
@@ -637,6 +704,8 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     tip.rotation.x = Math.PI;
     group.add(tip);
     group.userData = { id, label, x, z, ...extra, beam, orb, ring, tip, beamH };
+    if (isGuide) addGuidePerson(group);
+    group.traverse((obj) => { obj.frustumCulled = false; });
     root.add(group);
     markers[id] = group;
     return group;
@@ -749,34 +818,9 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   ringPost.position.set(lessonRingPos.x, groundY(lessonRingPos.x, lessonRingPos.z) + 1.6, lessonRingPos.z);
   root.add(tutorialRing, ringPost);
 
-  const trainingDummy = new THREE.Group();
-  trainingDummy.name = 'trainingDummy';
-  const post = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.22, 1.6, 8),
-    new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.8 })
-  );
-  post.position.y = 0.8;
-  post.castShadow = true;
-  const pad = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0xf87171, roughness: 0.55 })
-  );
-  pad.position.y = 1.65;
-  pad.castShadow = true;
-  const hpBack = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 0.12, 0.06),
-    new THREE.MeshBasicMaterial({ color: 0x1f2937 })
-  );
-  hpBack.position.y = 2.35;
-  const hpFill = new THREE.Mesh(
-    new THREE.BoxGeometry(1.02, 0.08, 0.08),
-    new THREE.MeshBasicMaterial({ color: 0xf87171 })
-  );
-  hpFill.position.set(0, 2.35, 0.02);
-  hpFill.name = 'dummyHpFill';
-  trainingDummy.add(post, pad, hpBack, hpFill);
+  const trainingDummy = buildTrainingDummy();
   trainingDummy.position.set(4.6, groundY(4.6, 8.5), 8.5);
-  trainingDummy.userData = { hp: 3, maxHp: 3, hits: 0, radius: 1.6 };
+  trainingDummy.visible = false;
   root.add(trainingDummy);
 
   await report(0.92, 'Placing markers');

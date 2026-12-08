@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { buildRealmCharacter } from './realm-character.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
-import { createExplorer, frameDelta } from './realm-explore.js';
+import { createExplorer, frameDelta, substepSimulation } from './realm-explore.js';
 import { runRealmBattle } from './realm-battle.js';
 import { MISSIONS, getMission, nextMissionId, hydrateMissions } from './realm-missions.js';
 import {
@@ -19,7 +19,7 @@ import { createMinimap, resolveMissionDestination, viewBearing } from './realm-m
 import { lockBrowserZoom } from './realm-browser-zoom.js';
 import { sfx, unlockAudio } from './realm-audio.js';
 import {
-  tutorialSkipped, tutorialStep, tutorialInfo, nextTutorialStep, markTutorial
+  tutorialSkipped, tutorialStep, tutorialInfo, nextTutorialStep, markTutorial, exploreStart
 } from './realm-tutorial.js';
 
 const $ = (id) => document.getElementById(id);
@@ -162,7 +162,9 @@ function placeDummyAhead() {
   const fz = -Math.cos(yaw);
   const x = playerRoot.position.x + fx * 3.3;
   const z = playerRoot.position.z + fz * 3.3;
+  dummy.visible = true;
   dummy.position.set(x, world.groundY ? world.groundY(x, z) : dummy.position.y, z);
+  dummy.lookAt(playerRoot.position.x, dummy.position.y, playerRoot.position.z);
   dummy.userData.maxHp = dummy.userData.maxHp || 3;
   dummy.userData.hp = dummy.userData.maxHp;
   dummy.userData.hits = 0;
@@ -349,8 +351,7 @@ async function startExplore() {
       loading.hidden = true;
     }
 
-    const intro = !tutorialSkipped(progress);
-    const spawn = (!intro && progress.lastPosition) || runtime?.content?.world?.spawn || { x: 0, z: -2 };
+    const spawn = exploreStart(progress, progress.lastPosition, runtime?.content?.world?.spawn);
     playerRoot = new THREE.Group();
     const sx = spawn.x || 0;
     const sz = spawn.z ?? -2;
@@ -467,6 +468,7 @@ async function startExplore() {
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(exploreFrame);
   paintTutorial();
+  if (!tutorialSkipped(progress) && tutorialStep(progress) === 'dummy') placeDummyAhead();
   const netMode = runtime?.config?.netMode || 'solo';
   if (tutorialSkipped(progress)) {
     toast(netMode === 'solo' ? 'Follow the gold arrow.' : `Online mode: ${netMode}`);
@@ -591,33 +593,14 @@ function syncRemotePresence() {
 }
 
 function exploreFrame(now) {
-  if (mode !== 'explore' || explorePaused) return;
+  try {
+  if (mode !== 'explore' || explorePaused || !explorer) return;
   const realDt = frameDelta(last, now);
   last = now;
   const slow = now < exploreHitPause;
   const simBudget = realDt * (slow ? 0.2 : 1);
-  const STEP = 1 / 60;
-  let left = simBudget;
-  const edges = { flyToggled: false, jumpPressed: false, zoomChanged: false, steerStarted: false, flyEmpty: false, landed: false };
-  let input = null;
-  while (left > 1e-4) {
-    const step = Math.min(STEP, left);
-    left -= step;
-    input = explorer.update(step);
-    if (input.flyToggled) edges.flyToggled = true;
-    if (input.jumpPressed) edges.jumpPressed = true;
-    if (input.zoomChanged) edges.zoomChanged = true;
-    if (input.steerStarted) edges.steerStarted = true;
-    if (input.flyEmpty) edges.flyEmpty = true;
-    if (input.landed) edges.landed = true;
-  }
-  if (!input) input = explorer.update(0);
-  input.flyToggled = edges.flyToggled;
-  input.jumpPressed = edges.jumpPressed;
-  input.zoomChanged = edges.zoomChanged;
-  input.steerStarted = edges.steerStarted;
-  input.flyEmpty = edges.flyEmpty;
-  input.landed = edges.landed;
+  let input = substepSimulation((step) => explorer.update(step), simBudget);
+  if (!input) input = explorer.update(0) || {};
   const dt = realDt;
   world.update(now * 0.001, playerRoot.position);
   googleTiles?.update?.();
@@ -690,6 +673,8 @@ function exploreFrame(now) {
     } else if (step === 'fly' && explorer.isFlying?.()) {
       flyLessonDist += Math.hypot(explorer.velocity?.x || 0, explorer.velocity?.z || 0) * dt;
       if (flyLessonDist > 10) advanceTutorial();
+    } else if (step === 'dummy' && world.trainingDummy && !world.trainingDummy.visible) {
+      placeDummyAhead();
     } else if (step === 'dummy' && (world.trainingDummy?.userData.hits || 0) > 0) {
       advanceTutorial();
     }
@@ -775,7 +760,7 @@ function exploreFrame(now) {
   syncRemotePresence();
 
   positionSaveAcc += dt;
-  if (positionSaveAcc > 5) {
+  if (positionSaveAcc > 5 && tutorialSkipped(progress)) {
     positionSaveAcc = 0;
     progress = saveLastPosition(progress, {
       x: playerRoot.position.x,
@@ -805,7 +790,13 @@ function exploreFrame(now) {
   if (input.interactPressed) tryInteract();
 
   renderer.render(scene, camera);
-  raf = requestAnimationFrame(exploreFrame);
+  } catch (err) {
+    console.error('Realm frame error', err);
+  } finally {
+    if (mode === 'explore' && !explorePaused && explorer) {
+      raf = requestAnimationFrame(exploreFrame);
+    }
+  }
 }
 
 async function beginBattle(bossId) {
@@ -988,6 +979,12 @@ function wireUi() {
     openAvatarOverlay({ fromExplore: false });
   });
 
+  els.prompt?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!els.prompt.hidden) tryInteract();
+  });
+
   $('tutorial-skip')?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1043,6 +1040,7 @@ function wireUi() {
   });
 
   const openMissions = (e) => {
+    if (e?.target?.closest?.('#tutorial, #tutorial-skip')) return;
     e?.preventDefault?.();
     e?.stopPropagation?.();
     paintMissionList();
