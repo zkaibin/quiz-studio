@@ -57,6 +57,20 @@ export function nextTutorialStep(id) {
   return TUTORIAL_STEPS[i + 1].id;
 }
 
+/** First lesson always begins at the plaza spawn. A saved spot is only for after the lesson. */
+export function exploreStart(progress, saved, worldSpawn = { x: 0, z: -2 }) {
+  const plaza = {
+    x: Number.isFinite(+worldSpawn?.x) ? +worldSpawn.x : 0,
+    z: worldSpawn?.z == null || Number.isNaN(+worldSpawn.z) ? -2 : +worldSpawn.z,
+    yaw: +worldSpawn?.yaw || 0
+  };
+  if (!tutorialSkipped(progress)) return plaza;
+  if (saved && Number.isFinite(+saved.x) && Number.isFinite(+saved.z)) {
+    return { x: +saved.x, z: +saved.z, yaw: +saved.yaw || 0 };
+  }
+  return plaza;
+}
+
 export function markTutorial(progress, step, done = false) {
   const flags = { ...(progress.flags || {}) };
   flags.tutorialStep = step;

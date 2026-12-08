@@ -32,6 +32,44 @@ export function frameDelta(previous, now) {
   const raw = Math.max(0, (now - previous) / 1000);
   return Math.min(LOCOMOTION.MAX_FRAME_DT, raw);
 }
+
+/**
+ * Run one displayed frame as 60 Hz slices of at most MAX_FRAME_DT.
+ * One-shot edges (interact, jump) are remembered from any slice. A slow
+ * frame must not drop the press that happened on the first slice, and it
+ * must not let flight speed compound past the cruise cap.
+ */
+export function substepSimulation(update, realDt) {
+  const budget = Math.min(LOCOMOTION.MAX_FRAME_DT, Math.max(0, realDt));
+  const STEP = 1 / 60;
+  let left = budget;
+  let last = null;
+  const edges = {
+    interactPressed: false,
+    jumpPressed: false,
+    flyToggled: false,
+    zoomChanged: false,
+    steerStarted: false,
+    flyEmpty: false,
+    landed: false
+  };
+  while (left > 1e-4) {
+    const step = Math.min(STEP, left);
+    left -= step;
+    if (!(step > 0)) break;
+    last = update(step);
+    if (!last) continue;
+    if (last.interactPressed) edges.interactPressed = true;
+    if (last.jumpPressed) edges.jumpPressed = true;
+    if (last.flyToggled) edges.flyToggled = true;
+    if (last.zoomChanged) edges.zoomChanged = true;
+    if (last.steerStarted) edges.steerStarted = true;
+    if (last.flyEmpty) edges.flyEmpty = true;
+    if (last.landed) edges.landed = true;
+  }
+  if (last) Object.assign(last, edges);
+  return last;
+}
 const FLY_ENTRY_ALT = 12;
 const FLY_FOV = 68;
 const BASE_FOV = 54;
@@ -263,8 +301,25 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   const onKeyDown = (e) => onKey(e, true);
   const onKeyUp = (e) => onKey(e, false);
+  function releaseHeldInputs() {
+    for (const code of Object.keys(keys)) keys[code] = false;
+    jumpHeld = false;
+    jumpHoldStart = 0;
+    input.interact = false;
+    interactLatch = false;
+    interactQueued = false;
+    stickState.active = false;
+    stickState.dx = 0;
+    stickState.dy = 0;
+  }
+  const onBlur = () => releaseHeldInputs();
+  const onVisibility = () => {
+    if (document.hidden) releaseHeldInputs();
+  };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVisibility);
 
   function isUiTarget(t) {
     return !!(t && t.closest && t.closest(
@@ -895,20 +950,29 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       // Steer the camera with A/D or the stick. Flight always follows that view.
       if (Math.abs(input.x) > 0.05) yaw -= input.x * FLY_YAW_RATE * dt;
       const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-      let thrust = 1;
-      if (input.z < -0.12 || input.sprint) thrust = FLY_BOOST / FLY_CRUISE;
-      else if (input.z > 0.12) thrust = 0.35;
-      const cruise = FLY_CRUISE * thrust;
-      flyStamina = Math.max(0, flyStamina - (thrust > 1.05 ? 14 : 8) * dt);
-      vel.x += (forward.x * cruise - vel.x) * Math.min(1, FLY_ACCEL * dt / FLY_CRUISE);
-      vel.z += (forward.z * cruise - vel.z) * Math.min(1, FLY_ACCEL * dt / FLY_CRUISE);
+      // W flies the way the camera looks at cruise. Shift is the only boost.
+      // The cap is the horizontal speed vector, reapplied every slice, so a
+      // 0.45 s frame split into 60 Hz steps cannot add cruise on top of leftover speed.
+      let cap = FLY_CRUISE;
+      if (input.sprint) cap = FLY_BOOST;
+      else if (input.z > 0.12) cap = FLY_CRUISE * 0.45;
+      flyStamina = Math.max(0, flyStamina - (cap > FLY_CRUISE ? 14 : 8) * dt);
+      const blend = Math.min(1, (FLY_ACCEL * dt) / FLY_CRUISE);
+      vel.x += (forward.x * cap - vel.x) * blend;
+      vel.z += (forward.z * cap - vel.z) * blend;
+      const flySpeed = Math.hypot(vel.x, vel.z);
+      if (flySpeed > cap) {
+        const scale = cap / flySpeed;
+        vel.x *= scale;
+        vel.z *= scale;
+      }
       const face = Math.atan2(forward.x, forward.z);
       let diff = face - playerRoot.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       playerRoot.rotation.y += diff * Math.min(1, TURN_SMOOTH * dt);
       playerRoot.userData.moving = true;
-      playerRoot.userData.sprint = thrust > 1;
+      playerRoot.userData.sprint = cap > FLY_CRUISE;
       playerRoot.userData.flying = true;
 
       let vyWish = jumpHeld ? 5 : -10;
@@ -1216,6 +1280,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   function dispose() {
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlur);
+    document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
@@ -1249,6 +1315,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     bindZoomControls, zoomIn, zoomOut, cycleZoom, getZoom: currentZoom,
     beginPointSteer, updatePointSteer, endPointSteer, isHoldSteering,
     nearestMarker, nearestRelic, dispose, isFlying, setFlying,
+    pressKey(code, down) { onKey({ code, key: '', ctrlKey: false, metaKey: false, preventDefault() {} }, !!down); },
+    releaseHeldInputs,
     get position() { return playerRoot.position; },
     get velocity() { return vel; },
     get zoomScale() { return zoomScale; }
