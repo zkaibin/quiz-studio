@@ -82,7 +82,7 @@ function resolveFigure(v = {}) {
   const raw = String(v.figure || v.bodyStyle || v.gender || '').toLowerCase();
   if (raw === 'feminine' || raw === 'female' || raw === 'f') return 'feminine';
   if (raw === 'masculine' || raw === 'male' || raw === 'm') return 'masculine';
-  if (['long', 'bun', 'ponytail', 'bob', 'wavy'].includes(v.hairStyle)) return 'feminine';
+  if (['long', 'bun', 'ponytail', 'bob', 'wavy', 'android18_bob'].includes(v.hairStyle)) return 'feminine';
   return 'masculine';
 }
 
@@ -241,27 +241,34 @@ const HAIR_BUILDERS = {
   goku_spike(color) {
     const g = new THREE.Group();
     const m = mat(color);
-    const dark = mat(shade(color, 0.72));
-    const scalp = withOutline(limb(new THREE.SphereGeometry(0.18, 12, 10), dark, 'goku_scalp'), 1.04);
-    scalp.scale.set(1.05, 0.7, 1.05);
-    scalp.position.set(0, 0.04, -0.02);
+    const dark = mat(shade(color, 0.7));
+    // Full black scalp mass under the spikes
+    const scalp = withOutline(limb(new THREE.SphereGeometry(0.19, 14, 12), dark, 'goku_scalp'), 1.04);
+    scalp.scale.set(1.1, 0.78, 1.12);
+    scalp.position.set(0, 0.05, -0.03);
     g.add(scalp);
-    // Tall front spikes (adult Goku silhouette)
+    // Adult Goku: tall wild spikes leaning back, denser crown
+    // [x, y, z, radius, height, rotZ, rotX]
     const spikes = [
-      [0.0, 0.28, 0.04, 0.055, 0.34, -0.15],
-      [-0.08, 0.22, 0.06, 0.045, 0.26, 0.35],
-      [0.09, 0.22, 0.05, 0.045, 0.26, -0.4],
-      [-0.14, 0.16, 0.0, 0.04, 0.2, 0.7],
-      [0.14, 0.16, -0.02, 0.04, 0.2, -0.75],
-      [0.0, 0.14, -0.12, 0.05, 0.22, 0.05],
-      [-0.1, 0.1, -0.14, 0.038, 0.18, 0.55],
-      [0.1, 0.1, -0.14, 0.038, 0.18, -0.55]
+      [0.0, 0.34, 0.02, 0.07, 0.46, 0.0, -0.55],
+      [-0.07, 0.3, 0.06, 0.055, 0.36, 0.4, -0.45],
+      [0.08, 0.3, 0.05, 0.055, 0.36, -0.42, -0.45],
+      [-0.13, 0.24, 0.0, 0.048, 0.3, 0.85, -0.25],
+      [0.14, 0.24, -0.02, 0.048, 0.3, -0.9, -0.25],
+      [-0.16, 0.18, -0.06, 0.042, 0.24, 1.15, 0.05],
+      [0.16, 0.18, -0.06, 0.042, 0.24, -1.15, 0.05],
+      [0.0, 0.22, -0.12, 0.06, 0.32, 0.05, 0.65],
+      [-0.1, 0.16, -0.14, 0.045, 0.26, 0.55, 0.7],
+      [0.1, 0.16, -0.14, 0.045, 0.26, -0.55, 0.7],
+      [0.0, 0.12, -0.16, 0.05, 0.22, 0.0, 0.9],
+      [-0.05, 0.26, 0.1, 0.04, 0.2, 0.2, -0.9],
+      [0.06, 0.26, 0.1, 0.04, 0.2, -0.25, -0.9]
     ];
-    spikes.forEach(([x, y, z, r, h, tilt], i) => {
+    spikes.forEach(([x, y, z, r, h, rotZ, rotX], i) => {
       const spike = withOutline(limb(new THREE.ConeGeometry(r, h, 7), m, `goku_spike_${i}`), 1.05);
       spike.position.set(x, y, z);
-      spike.rotation.z = tilt;
-      spike.rotation.x = z < 0 ? 0.55 : -0.35;
+      spike.rotation.z = rotZ;
+      spike.rotation.x = rotX;
       g.add(spike);
     });
     return g;
@@ -269,63 +276,87 @@ const HAIR_BUILDERS = {
   vegeta_peak(color) {
     const g = new THREE.Group();
     const m = mat(color);
-    const dark = mat(shade(color, 0.7));
-    const scalp = withOutline(limb(new THREE.SphereGeometry(0.185, 12, 10), dark, 'vegeta_scalp'), 1.04);
-    scalp.scale.set(1.08, 0.78, 1.1);
-    scalp.position.set(0, 0.05, -0.02);
+    const dark = mat(shade(color, 0.68));
+    const scalp = withOutline(limb(new THREE.SphereGeometry(0.19, 14, 12), dark, 'vegeta_scalp'), 1.04);
+    scalp.scale.set(1.08, 0.82, 1.1);
+    scalp.position.set(0, 0.04, -0.02);
     g.add(scalp);
-    // Bold widow's-peak blade down the forehead (clear V into the brow)
-    const peak = withOutline(limb(new THREE.ConeGeometry(0.055, 0.34, 7), m, 'vegeta_peak'), 1.05);
-    peak.position.set(0, 0.18, 0.14);
-    peak.rotation.x = -1.25;
+    // Sharp widow's peak diving into the brow (classic Vegeta V)
+    const peak = withOutline(limb(new THREE.ConeGeometry(0.045, 0.32, 7), m, 'vegeta_peak'), 1.05);
+    peak.position.set(0, 0.1, 0.17);
+    peak.rotation.x = -1.55;
     g.add(peak);
-    const peakRoot = withOutline(limb(new THREE.ConeGeometry(0.07, 0.16, 7), m, 'vegeta_peak_root'), 1.05);
-    peakRoot.position.set(0, 0.14, 0.08);
-    peakRoot.rotation.x = -0.7;
+    const peakRoot = withOutline(limb(new THREE.ConeGeometry(0.08, 0.2, 7), m, 'vegeta_peak_root'), 1.05);
+    peakRoot.position.set(0, 0.15, 0.05);
+    peakRoot.rotation.x = -0.45;
     g.add(peakRoot);
-    // Tall swept side wings (signature Vegeta silhouette)
+    // Clear V gap: side fringe panels leave center peak visible
+    [-1, 1].forEach((side) => {
+      const panel = withOutline(limb(new THREE.BoxGeometry(0.1, 0.05, 0.06), m, side < 0 ? 'vegeta_brow_l' : 'vegeta_brow_r'), 1.04);
+      panel.position.set(side * 0.09, 0.1, 0.14);
+      panel.rotation.set(-0.35, 0, side * 0.2);
+      g.add(panel);
+    });
+    // Compact swept-up wings — denser, less wild than Goku
     const wings = [
-      [-1, 0.2, 0.02, 0.05, 0.32, 0.95],
-      [1, 0.2, 0.02, 0.05, 0.32, -0.95],
-      [-1, 0.26, -0.04, 0.045, 0.28, 1.15],
-      [1, 0.26, -0.04, 0.045, 0.28, -1.15],
-      [-1, 0.14, -0.08, 0.04, 0.22, 0.7],
-      [1, 0.14, -0.08, 0.04, 0.22, -0.7]
+      [-1, 0.24, 0.0, 0.055, 0.36, 0.85, -0.35],
+      [1, 0.24, 0.0, 0.055, 0.36, -0.85, -0.35],
+      [-1, 0.3, -0.04, 0.05, 0.32, 1.05, -0.2],
+      [1, 0.3, -0.04, 0.05, 0.32, -1.05, -0.2],
+      [-1, 0.2, -0.08, 0.045, 0.26, 0.7, 0.05],
+      [1, 0.2, -0.08, 0.045, 0.26, -0.7, 0.05],
+      [-1, 0.14, -0.1, 0.04, 0.2, 0.5, 0.25],
+      [1, 0.14, -0.1, 0.04, 0.2, -0.5, 0.25]
     ];
-    wings.forEach(([side, y, z, r, h, tilt], i) => {
+    wings.forEach(([side, y, z, r, h, rotZ, rotX], i) => {
       const wing = withOutline(limb(new THREE.ConeGeometry(r, h, 6), m, `vegeta_wing_${i}`), 1.05);
-      wing.position.set(side * 0.11, y, z);
-      wing.rotation.z = tilt;
-      wing.rotation.x = -0.15;
+      wing.position.set(side * 0.1, y, z);
+      wing.rotation.z = rotZ;
+      wing.rotation.x = rotX;
       g.add(wing);
     });
-    const back = withOutline(limb(new THREE.ConeGeometry(0.05, 0.24, 6), m, 'vegeta_back'), 1.05);
-    back.position.set(0, 0.14, -0.15);
-    back.rotation.x = 0.75;
+    const back = withOutline(limb(new THREE.ConeGeometry(0.055, 0.28, 6), m, 'vegeta_back'), 1.05);
+    back.position.set(0, 0.18, -0.14);
+    back.rotation.x = 0.85;
     g.add(back);
     return g;
   },
-  slick17(color) {
+  // Blonde bob + straight fringe — Android 18 silhouette (face kept open)
+  android18_bob(color) {
     const g = new THREE.Group();
     const m = mat(color);
-    const blue = mat(0x38bdf8);
-    const bowl = withOutline(limb(new THREE.SphereGeometry(0.2, 14, 12), m, 'android_bowl'), 1.05);
-    bowl.scale.set(1.08, 0.82, 1.1);
-    bowl.position.set(0, 0.04, -0.01);
+    const soft = mat(shade(color, 1.08));
+    const dark = mat(shade(color, 0.85));
+    // Crown bowl only — raised so it never swallows the eyes
+    const bowl = withOutline(limb(new THREE.SphereGeometry(0.2, 16, 12), m, 'a18_bowl'), 1.05);
+    bowl.scale.set(1.12, 0.72, 1.08);
+    bowl.position.set(0, 0.1, -0.02);
     g.add(bowl);
-    const fringeL = withOutline(limb(new THREE.BoxGeometry(0.12, 0.05, 0.08), m, 'fringe_l'), 1.04);
-    fringeL.position.set(-0.07, 0.08, 0.15);
-    fringeL.rotation.set(-0.4, 0.2, 0.15);
-    g.add(fringeL);
-    const fringeR = withOutline(limb(new THREE.BoxGeometry(0.12, 0.05, 0.08), m, 'fringe_r'), 1.04);
-    fringeR.position.set(0.07, 0.08, 0.15);
-    fringeR.rotation.set(-0.4, -0.2, -0.15);
-    g.add(fringeR);
-    const streak = withOutline(limb(new THREE.BoxGeometry(0.05, 0.1, 0.14), blue, 'blue_streak'), 1.04);
-    streak.position.set(0.12, 0.08, 0.02);
-    streak.rotation.y = 0.4;
-    g.add(streak);
+    // Chin-length side curtains (beside the face, not over it)
+    [-1, 1].forEach((side) => {
+      const lock = withOutline(
+        limb(new THREE.CapsuleGeometry(0.04, 0.18, 5, 8), soft, side < 0 ? 'a18_side_l' : 'a18_side_r'),
+        1.04
+      );
+      lock.position.set(side * 0.16, 0.0, 0.02);
+      lock.rotation.z = side * 0.12;
+      g.add(lock);
+    });
+    // Thin fringe on the brow line — above the eyes (no outline; avoids flat bar artifacts)
+    const fringe = limb(new THREE.BoxGeometry(0.26, 0.035, 0.055), dark, 'a18_fringe');
+    fringe.position.set(0, 0.12, 0.15);
+    fringe.rotation.x = -0.18;
+    g.add(fringe);
+    // Soft back volume
+    const back = withOutline(limb(new THREE.SphereGeometry(0.13, 12, 10), soft, 'a18_back'), 1.04);
+    back.scale.set(1.25, 0.95, 0.75);
+    back.position.set(0, 0.02, -0.13);
+    g.add(back);
     return g;
+  },
+  // Keep old id as alias so saved progress / caches don't break
+  slick17(color) {
+    return HAIR_BUILDERS.android18_bob(color);
   },
   piccolo_antenna(color) {
     // Bald green head + antennae; color ignored for scalp (skin shows through)
@@ -436,89 +467,134 @@ function applyOutfitKit(ctx) {
   const capeCol = cape ?? 0xf8fafc;
 
   if (style === 'gi') {
-    // Blue undershirt peeking at collar
+    // Blue undershirt peeking at collar + chest V
     const underMesh = withOutline(
-      limb(new THREE.CylinderGeometry(0.09 * buildScale * metrics.neck, 0.11 * buildScale, 0.08 * buildScale, 12), mat(under), 'undershirt'),
+      limb(new THREE.CylinderGeometry(0.09 * buildScale * metrics.neck, 0.12 * buildScale, 0.1 * buildScale, 12), mat(under), 'undershirt'),
       1.04
     );
     underMesh.position.y = chestTopY - 0.02 * buildScale;
     torso.add(underMesh);
-    // Gi lapels
+    const underV = withOutline(
+      limb(new THREE.BoxGeometry(0.16 * buildScale, 0.2 * buildScale, 0.06 * buildScale), mat(under), 'undershirt_v'),
+      1.04
+    );
+    underV.position.set(0, 0.32 * buildScale, 0.13 * buildScale);
+    torso.add(underV);
+    // Gi lapels / open front
     [-1, 1].forEach((side) => {
       const lapel = withOutline(
-        limb(new THREE.BoxGeometry(0.08 * buildScale, 0.28 * buildScale, 0.04 * buildScale), mat(shade(outfit, 1.05)), `gi_lapel_${side}`),
+        limb(new THREE.BoxGeometry(0.09 * buildScale, 0.32 * buildScale, 0.045 * buildScale), mat(shade(outfit, 1.05)), `gi_lapel_${side}`),
         1.04
       );
-      lapel.position.set(side * 0.08 * buildScale, 0.3 * buildScale, 0.12 * buildScale);
-      lapel.rotation.z = side * 0.25;
+      lapel.position.set(side * 0.09 * buildScale, 0.28 * buildScale, 0.125 * buildScale);
+      lapel.rotation.z = side * 0.28;
       torso.add(lapel);
     });
-    // Obis / sash
+    // Blue training sash (obi)
     const sash = withOutline(
-      limb(new THREE.TorusGeometry(0.19 * buildScale * metrics.waist, 0.035, 6, 16), mat(accent), 'gi_sash'),
+      limb(new THREE.TorusGeometry(0.2 * buildScale * metrics.waist, 0.04, 6, 16), mat(accent), 'gi_sash'),
       1.05
     );
     sash.rotation.x = Math.PI / 2;
     sash.position.y = 0.02;
     torso.add(sash);
-    // Wristbands
+    // Dark wristbands (classic Goku)
     ctx.wristbandColor = glove;
   } else if (style === 'saiyan_armor') {
-    // Classic white chest armor over blue bodysuit
+    // Classic white battle armor over blue bodysuit — tapered chest plate
     const plate = withOutline(
-      limb(new THREE.BoxGeometry(0.34 * buildScale * metrics.shoulder, 0.2 * buildScale, 0.14 * buildScale), mat(0xf8fafc), 'armor_plate'),
+      limb(new THREE.BoxGeometry(0.36 * buildScale * metrics.shoulder, 0.22 * buildScale, 0.15 * buildScale), mat(0xf8fafc), 'armor_plate'),
       1.04
     );
-    plate.position.set(0, 0.32 * buildScale, 0.05 * buildScale);
+    plate.position.set(0, 0.33 * buildScale, 0.04 * buildScale);
     torso.add(plate);
     const ab = withOutline(
-      limb(new THREE.BoxGeometry(0.24 * buildScale, 0.14 * buildScale, 0.12 * buildScale), mat(0xf1f5f9), 'armor_abs'),
+      limb(new THREE.BoxGeometry(0.26 * buildScale, 0.15 * buildScale, 0.13 * buildScale), mat(0xf1f5f9), 'armor_abs'),
       1.04
     );
-    ab.position.set(0, 0.16 * buildScale, 0.04 * buildScale);
+    ab.position.set(0, 0.15 * buildScale, 0.03 * buildScale);
     torso.add(ab);
-    // Yellow chest jewel
+    // Gold chest disk (Saiyan armor jewel)
     const jewel = withOutline(
-      limb(new THREE.SphereGeometry(0.04 * buildScale, 10, 8), mat(0xfacc15), 'armor_jewel'),
+      limb(new THREE.SphereGeometry(0.045 * buildScale, 12, 10), mat(0xfacc15), 'armor_jewel'),
       1.05
     );
-    jewel.scale.set(1.2, 1, 0.6);
-    jewel.position.set(0, 0.34 * buildScale, 0.13 * buildScale);
+    jewel.scale.set(1.35, 1.1, 0.55);
+    jewel.position.set(0, 0.36 * buildScale, 0.13 * buildScale);
     torso.add(jewel);
     [-1, 1].forEach((side) => {
       const spaulder = withOutline(
-        limb(new THREE.SphereGeometry(0.1 * buildScale, 10, 8), mat(0xf8fafc), side < 0 ? 'spaulder_l' : 'spaulder_r'),
+        limb(new THREE.SphereGeometry(0.11 * buildScale, 10, 8), mat(0xf8fafc), side < 0 ? 'spaulder_l' : 'spaulder_r'),
         1.05
       );
-      spaulder.scale.set(1.25, 0.75, 0.95);
-      spaulder.position.set(side * 0.24 * buildScale * metrics.shoulder, chestTopY - 0.01 * buildScale, 0);
+      spaulder.scale.set(1.3, 0.72, 0.95);
+      spaulder.position.set(side * 0.25 * buildScale * metrics.shoulder, chestTopY - 0.01 * buildScale, 0);
       torso.add(spaulder);
     });
     ctx.wristbandColor = glove;
     ctx.bootOverride = boots;
-  } else if (style === 'android') {
-    // Open black jacket with gold trim
-    const jacket = withOutline(
-      limb(new THREE.BoxGeometry(0.34 * buildScale * metrics.shoulder, 0.36 * buildScale, 0.16 * buildScale), mat(outfit), 'android_jacket'),
+  } else if (style === 'android' || style === 'android18') {
+    // Android 18: black sleeveless crop top + gold trim, feminine bust, blue jeans silhouette
+    if (figure === 'feminine') {
+      const bust = withOutline(
+        limb(new THREE.SphereGeometry(0.095 * buildScale, 12, 10), mat(shade(outfit, 1.08)), 'bust'),
+        1.04
+      );
+      bust.scale.set(1.55, 0.68, 0.85);
+      bust.position.set(0, 0.3 * buildScale, 0.09 * buildScale);
+      torso.add(bust);
+      const hipFlare = withOutline(
+        limb(
+          new THREE.SphereGeometry(0.16 * buildScale, 12, 10),
+          mat(pants),
+          'hip_flare'
+        ),
+        1.03
+      );
+      hipFlare.scale.set(1.3, 0.5, 0.9);
+      hipFlare.position.y = -0.02;
+      hips.add(hipFlare);
+    }
+    const top = withOutline(
+      limb(
+        new THREE.BoxGeometry(0.28 * buildScale * metrics.shoulder, 0.18 * buildScale, 0.1 * buildScale),
+        mat(outfit),
+        'android_jacket'
+      ),
       1.035
     );
-    jacket.position.set(0, 0.26 * buildScale, 0.02 * buildScale);
-    torso.add(jacket);
+    top.position.set(0, 0.32 * buildScale, 0.02 * buildScale);
+    torso.add(top);
+    // Gold zipper / trim lines
     [-1, 1].forEach((side) => {
       const trim = limb(
-        new THREE.BoxGeometry(0.03 * buildScale, 0.34 * buildScale, 0.02 * buildScale),
+        new THREE.BoxGeometry(0.025 * buildScale, 0.2 * buildScale, 0.02 * buildScale),
         mat(accent),
         `gold_trim_${side}`
       );
-      trim.position.set(side * 0.1 * buildScale, 0.26 * buildScale, 0.11 * buildScale);
+      trim.position.set(side * 0.08 * buildScale, 0.3 * buildScale, 0.1 * buildScale);
       torso.add(trim);
     });
-    const tee = withOutline(
-      limb(new THREE.BoxGeometry(0.2 * buildScale, 0.2 * buildScale, 0.08 * buildScale), mat(under), 'android_tee'),
+    // Midriff crop hint under the top
+    const midriff = withOutline(
+      limb(
+        new THREE.CylinderGeometry(0.11 * buildScale * metrics.waist, 0.13 * buildScale, 0.08 * buildScale, 12),
+        mat(ctx.skin ?? 0xf2c7a8),
+        'android_midriff'
+      ),
       1.04
     );
-    tee.position.set(0, 0.28 * buildScale, 0.08 * buildScale);
-    torso.add(tee);
+    midriff.position.y = 0.12 * buildScale;
+    torso.add(midriff);
+    // Slim gold belt
+    const belt = withOutline(
+      limb(new THREE.TorusGeometry(0.16 * buildScale * metrics.waist, 0.02, 6, 16), mat(accent), 'android_belt'),
+      1.05
+    );
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.02;
+    torso.add(belt);
+    void under;
   } else if (style === 'namekian') {
     const sash = withOutline(
       limb(new THREE.TorusGeometry(0.18 * buildScale * metrics.waist, 0.03, 6, 16), mat(0xf8fafc), 'namek_obi'),
@@ -617,9 +693,10 @@ function figureMetrics(figure, build) {
 }
 
 function buildFace(head, {
-  skin, eyeColor, figure, buildScale, metrics
+  skin, eyeColor, figure, buildScale, metrics, glam = false
 }) {
   const skinMat = mat(skin);
+  const pretty = figure === 'feminine' || glam;
 
   const jaw = withOutline(
     limb(
@@ -629,8 +706,8 @@ function buildFace(head, {
     ),
     1.04
   );
-  jaw.scale.set(1.02, figure === 'feminine' ? 0.68 : 0.8, 0.88);
-  jaw.position.set(0, -0.07 * buildScale, 0.015);
+  jaw.scale.set(pretty ? 0.98 : 1.02, pretty ? 0.62 : 0.8, pretty ? 0.9 : 0.88);
+  jaw.position.set(0, pretty ? -0.06 * buildScale : -0.07 * buildScale, 0.015);
   head.add(jaw);
 
   // Ears clear of hair bowl
@@ -644,55 +721,65 @@ function buildFace(head, {
     head.add(ear);
   });
 
-  // Cartoon brows
-  const browMat = mat(shade(skin, 0.45));
+  // Cartoon brows — softer arch for glam / feminine
+  const browMat = mat(shade(skin, pretty ? 0.35 : 0.45));
   [-1, 1].forEach((side) => {
     const brow = limb(
-      new THREE.CapsuleGeometry(0.012 * buildScale, 0.07 * buildScale, 3, 6),
+      new THREE.CapsuleGeometry(0.011 * buildScale, (pretty ? 0.075 : 0.07) * buildScale, 3, 6),
       browMat,
       `brow_${side}`
     );
-    brow.rotation.z = Math.PI / 2 + side * (figure === 'feminine' ? 0.25 : 0.08);
-    brow.position.set(side * 0.075 * buildScale, 0.08 * buildScale, 0.155 * buildScale);
+    brow.rotation.z = Math.PI / 2 + side * (pretty ? 0.32 : 0.08);
+    brow.position.set(side * 0.075 * buildScale, (pretty ? 0.09 : 0.08) * buildScale, 0.155 * buildScale);
     head.add(brow);
   });
 
-  // Big cartoon eyes
+  // Big cartoon eyes — larger + lashier when glam / feminine
   const sclera = mat(0xfffaf5);
   const iris = mat(eyeColor);
   const pupil = mat(0x111827);
   const shine = mat(0xffffff, { basic: true });
+  const eyeSize = glam ? 0.056 : pretty ? 0.052 : 0.048;
   [-1, 1].forEach((side, i) => {
     const eye = new THREE.Group();
     eye.name = `eye_${i}`;
-    eye.position.set(side * 0.072 * buildScale, 0.02 * buildScale, 0.168 * buildScale);
-    const white = new THREE.Mesh(new THREE.SphereGeometry(0.048 * buildScale, 12, 10), sclera);
-    white.scale.set(1, figure === 'feminine' ? 1.25 : 1.12, 0.55);
+    eye.position.set(side * (pretty ? 0.07 : 0.072) * buildScale, (pretty ? 0.025 : 0.02) * buildScale, 0.17 * buildScale);
+    const white = new THREE.Mesh(new THREE.SphereGeometry(eyeSize * buildScale, 12, 10), sclera);
+    white.scale.set(1.05, pretty ? 1.35 : 1.12, 0.55);
     eye.add(white);
-    const ir = new THREE.Mesh(new THREE.SphereGeometry(0.028 * buildScale, 12, 10), iris);
+    const ir = new THREE.Mesh(new THREE.SphereGeometry((glam ? 0.032 : 0.028) * buildScale, 12, 10), iris);
     ir.position.z = 0.014 * buildScale;
     eye.add(ir);
     const pu = new THREE.Mesh(new THREE.SphereGeometry(0.013 * buildScale, 8, 6), pupil);
     pu.position.z = 0.024 * buildScale;
     eye.add(pu);
-    const hi = new THREE.Mesh(new THREE.SphereGeometry(0.008 * buildScale, 6, 6), shine);
+    const hi = new THREE.Mesh(new THREE.SphereGeometry((glam ? 0.01 : 0.008) * buildScale, 6, 6), shine);
     hi.position.set(0.01 * buildScale, 0.012 * buildScale, 0.03 * buildScale);
     eye.add(hi);
-    if (figure === 'feminine') {
+    if (pretty) {
       const lash = limb(
-        new THREE.BoxGeometry(0.08 * buildScale, 0.012 * buildScale, 0.02 * buildScale),
+        new THREE.BoxGeometry((glam ? 0.095 : 0.08) * buildScale, (glam ? 0.016 : 0.012) * buildScale, 0.02 * buildScale),
         mat(0x1e293b),
         'lash'
       );
-      lash.position.set(0, 0.04 * buildScale, 0.01 * buildScale);
+      lash.position.set(0, 0.045 * buildScale, 0.01 * buildScale);
       eye.add(lash);
+      if (glam) {
+        const lower = limb(
+          new THREE.BoxGeometry(0.06 * buildScale, 0.008 * buildScale, 0.015 * buildScale),
+          mat(0x1e293b),
+          'lash_lower'
+        );
+        lower.position.set(0, -0.035 * buildScale, 0.01 * buildScale);
+        eye.add(lower);
+      }
     }
     head.add(eye);
   });
 
   const nose = withOutline(
     limb(
-      new THREE.SphereGeometry(0.028 * buildScale, 8, 6),
+      new THREE.SphereGeometry((pretty ? 0.024 : 0.028) * buildScale, 8, 6),
       mat(shade(skin, 0.9)),
       'nose'
     ),
@@ -702,21 +789,26 @@ function buildFace(head, {
   nose.position.set(0, -0.02 * buildScale, 0.195 * buildScale);
   head.add(nose);
 
-  const lipColor = figure === 'feminine' ? 0xe11d48 : shade(skin, 0.8);
+  const lipColor = pretty ? (glam ? 0xdb2777 : 0xe11d48) : shade(skin, 0.8);
   const lips = limb(
-    new THREE.SphereGeometry(0.038 * buildScale, 10, 8),
+    new THREE.SphereGeometry((glam ? 0.042 : 0.038) * buildScale, 10, 8),
     mat(lipColor),
     'lips'
   );
-  lips.scale.set(1.25, figure === 'feminine' ? 0.42 : 0.32, 0.65);
+  lips.scale.set(pretty ? 1.35 : 1.25, pretty ? (glam ? 0.5 : 0.42) : 0.32, 0.65);
   lips.position.set(0, -0.095 * buildScale, 0.165 * buildScale);
   head.add(lips);
 
-  if (figure === 'feminine') {
+  if (pretty) {
     [-1, 1].forEach((side) => {
       const blush = new THREE.Mesh(
-        new THREE.CircleGeometry(0.04 * buildScale, 12),
-        new THREE.MeshBasicMaterial({ color: 0xf9a8d4, transparent: true, opacity: 0.32, depthWrite: false })
+        new THREE.CircleGeometry((glam ? 0.048 : 0.04) * buildScale, 12),
+        new THREE.MeshBasicMaterial({
+          color: 0xf9a8d4,
+          transparent: true,
+          opacity: glam ? 0.42 : 0.32,
+          depthWrite: false
+        })
       );
       blush.position.set(side * 0.11 * buildScale, -0.03 * buildScale, 0.178 * buildScale);
       head.add(blush);
@@ -955,7 +1047,7 @@ export function buildRealmCharacter(def = {}) {
   if (figure === 'feminine') skull.scale.set(0.98, 1.04, 0.98);
   else skull.scale.set(1.02, 1.0, 1.03);
   head.add(skull);
-  buildFace(head, { skin, eyeColor, figure, buildScale, metrics });
+  buildFace(head, { skin, eyeColor, figure, buildScale, metrics, glam: !!features.glam });
 
   const hairStyle = (v.hairStyle && HAIR_BUILDERS[v.hairStyle])
     ? v.hairStyle
@@ -968,12 +1060,16 @@ export function buildRealmCharacter(def = {}) {
   head.add(hairMesh);
   applyHeadFeatures(head, features, { skin, accent, buildScale });
 
+  const isAndroid18 = outfitStyle === 'android' || outfitStyle === 'android18';
   const sleeveColor = outfitStyle === 'saiyan_armor' ? hex(v.bodysuit, outfit)
-    : outfitStyle === 'android' ? outfit
+    : isAndroid18 ? outfit
       : outfitStyle === 'frieza' ? skin
         : outfit;
-  const fistColor = kitCtx.wristbandColor || (outfitStyle === 'gi' || outfitStyle === 'saiyan_armor' ? gloves : accent);
-  const longSleeve = outfitStyle === 'gi' || outfitStyle === 'saiyan_armor' || outfitStyle === 'android';
+  const fistColor = kitCtx.wristbandColor
+    || (outfitStyle === 'gi' || outfitStyle === 'saiyan_armor' ? gloves : accent);
+  // Android 18 is sleeveless — bare arms; Goku/Vegeta keep long sleeves
+  const longSleeve = outfitStyle === 'gi' || outfitStyle === 'saiyan_armor';
+  const bareArms = isAndroid18;
 
   function makeArm(side) {
     const arm = new THREE.Group();
@@ -985,21 +1081,23 @@ export function buildRealmCharacter(def = {}) {
     torso.add(arm);
     const upper = new THREE.Group();
     arm.add(upper);
-    const sleeve = withOutline(
-      limb(
-        new THREE.CapsuleGeometry(
-          0.07 * buildScale * metrics.limbThin,
-          (longSleeve ? 0.2 : 0.12) * buildScale,
-          4,
-          8
+    if (!bareArms) {
+      const sleeve = withOutline(
+        limb(
+          new THREE.CapsuleGeometry(
+            0.07 * buildScale * metrics.limbThin,
+            (longSleeve ? 0.2 : 0.12) * buildScale,
+            4,
+            8
+          ),
+          mat(shade(sleeveColor, 0.95)),
+          'sleeve'
         ),
-        mat(shade(sleeveColor, 0.95)),
-        'sleeve'
-      ),
-      1.05
-    );
-    sleeve.position.y = (longSleeve ? -0.12 : -0.07) * buildScale;
-    upper.add(sleeve);
+        1.05
+      );
+      sleeve.position.y = (longSleeve ? -0.12 : -0.07) * buildScale;
+      upper.add(sleeve);
+    }
     const upperMesh = withOutline(
       limb(
         new THREE.CapsuleGeometry(0.06 * buildScale * metrics.limbThin, 0.22 * buildScale, 4, 8),
@@ -1009,7 +1107,7 @@ export function buildRealmCharacter(def = {}) {
       1.05
     );
     upperMesh.position.y = -0.18 * buildScale;
-    if (!longSleeve) upper.add(upperMesh);
+    if (!longSleeve || bareArms) upper.add(upperMesh);
     const forearm = new THREE.Group();
     forearm.position.y = -0.3 * buildScale;
     upper.add(forearm);
@@ -1035,10 +1133,11 @@ export function buildRealmCharacter(def = {}) {
       band.position.y = -0.02 * buildScale;
       forearm.add(band);
     }
+    const handColor = bareArms ? skin : fistColor;
     const fist = withOutline(
       limb(
         new THREE.SphereGeometry(0.06 * buildScale, 10, 8),
-        mat(fistColor),
+        mat(handColor),
         'fist'
       ),
       1.06
