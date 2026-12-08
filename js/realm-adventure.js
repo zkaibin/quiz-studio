@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { buildRealmCharacter } from './realm-character.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
-import { createExplorer } from './realm-explore.js';
+import { createExplorer, frameDelta } from './realm-explore.js';
 import { runRealmBattle } from './realm-battle.js';
 import { MISSIONS, getMission, nextMissionId, hydrateMissions } from './realm-missions.js';
 import {
@@ -74,6 +74,10 @@ let minimap = null;
 let unlockBrowserZoom = null;
 let explorePaused = false;
 let flyLessonDist = 0;
+let exploreHitPause = 0;
+let playWanted = false;
+let bootPromise = null;
+let bootError = null;
 const sparkles = [];
 
 function toast(msg) {
@@ -150,8 +154,28 @@ function paintTutorial() {
   if (body) body.textContent = info.body;
 }
 
+function placeDummyAhead() {
+  const dummy = world?.trainingDummy;
+  if (!dummy || !explorer || !playerRoot) return;
+  const yaw = explorer.getYaw?.() ?? Math.PI;
+  const fx = -Math.sin(yaw);
+  const fz = -Math.cos(yaw);
+  const x = playerRoot.position.x + fx * 3.3;
+  const z = playerRoot.position.z + fz * 3.3;
+  dummy.position.set(x, world.groundY ? world.groundY(x, z) : dummy.position.y, z);
+  dummy.userData.maxHp = dummy.userData.maxHp || 3;
+  dummy.userData.hp = dummy.userData.maxHp;
+  dummy.userData.hits = 0;
+  const fill = dummy.getObjectByName('dummyHpFill');
+  if (fill) {
+    fill.scale.x = 1;
+    fill.position.x = 0;
+  }
+}
+
 function advanceTutorial() {
   const next = nextTutorialStep(tutorialStep(progress));
+  if (next === 'dummy') placeDummyAhead();
   if (!next) {
     progress = markTutorial(progress, 'done', true);
     progress = saveProgress(progress);
@@ -287,6 +311,7 @@ async function spawnPlayerModel() {
 }
 
 async function startExplore() {
+  hideBootError();
   mode = 'explore';
   runtime?.bus.emit(RealmEvents.MODE, { mode });
   showOverlay(null);
@@ -348,13 +373,22 @@ async function startExplore() {
           const dx = (dummy?.position.x || 0) - hit.x;
           const dz = (dummy?.position.z || 0) - hit.z;
           const dist = Math.hypot(dx, dz);
-          if (dummy && dist < hit.reach + 0.5) {
+          if (dummy && dist < (hit.reach || 2.6) + 0.8) {
+            const dealt = 1;
             dummy.userData.hits = (dummy.userData.hits || 0) + 1;
-            dummy.userData.hp = Math.max(0, (dummy.userData.hp ?? 3) - 1);
-            dummy.rotation.z = (Math.random() - 0.5) * 0.5;
-            burst(dummy.position.x, dummy.position.y + 1.6, dummy.position.z, 0xfca5a5);
-            floatText(dummy.userData.hp > 0 ? 'Hit!' : 'Down!', 'hit-pop');
+            dummy.userData.hp = Math.max(0, (dummy.userData.maxHp || 3) - (dummy.userData.hits));
+            dummy.rotation.z = (Math.random() - 0.5) * 0.6;
+            const fill = dummy.getObjectByName('dummyHpFill');
+            const ratio = Math.max(0, dummy.userData.hp / (dummy.userData.maxHp || 3));
+            if (fill) {
+              fill.scale.x = Math.max(0.04, ratio);
+              fill.position.x = (ratio - 1) * 0.5;
+            }
+            burst(dummy.position.x, dummy.position.y + 1.7, dummy.position.z, 0xfca5a5);
+            floatText(`-${dealt}`, 'hit-pop');
             sfx.hit();
+            explorer?.bumpShake?.(0.28);
+            exploreHitPause = performance.now() + 70;
           } else {
             floatText('Whoosh', 'hit-pop');
           }
@@ -558,9 +592,33 @@ function syncRemotePresence() {
 
 function exploreFrame(now) {
   if (mode !== 'explore' || explorePaused) return;
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const realDt = frameDelta(last, now);
   last = now;
-  const input = explorer.update(dt);
+  const slow = now < exploreHitPause;
+  const simBudget = realDt * (slow ? 0.2 : 1);
+  const STEP = 1 / 60;
+  let left = simBudget;
+  const edges = { flyToggled: false, jumpPressed: false, zoomChanged: false, steerStarted: false, flyEmpty: false, landed: false };
+  let input = null;
+  while (left > 1e-4) {
+    const step = Math.min(STEP, left);
+    left -= step;
+    input = explorer.update(step);
+    if (input.flyToggled) edges.flyToggled = true;
+    if (input.jumpPressed) edges.jumpPressed = true;
+    if (input.zoomChanged) edges.zoomChanged = true;
+    if (input.steerStarted) edges.steerStarted = true;
+    if (input.flyEmpty) edges.flyEmpty = true;
+    if (input.landed) edges.landed = true;
+  }
+  if (!input) input = explorer.update(0);
+  input.flyToggled = edges.flyToggled;
+  input.jumpPressed = edges.jumpPressed;
+  input.zoomChanged = edges.zoomChanged;
+  input.steerStarted = edges.steerStarted;
+  input.flyEmpty = edges.flyEmpty;
+  input.landed = edges.landed;
+  const dt = realDt;
   world.update(now * 0.001, playerRoot.position);
   googleTiles?.update?.();
   for (let i = sparkles.length - 1; i >= 0; i--) {
@@ -587,9 +645,11 @@ function exploreFrame(now) {
   }
   $('speed-lines')?.classList.toggle('on', !!input.sprinting);
 
+  const flyHint = $('fly-hint');
+  if (flyHint) flyHint.hidden = !explorer.isFlying?.();
   if (input.flyToggled) {
     toast(explorer.isFlying?.()
-      ? 'Flying. You go where the camera looks. A/D turn. Tap Space to land.'
+      ? 'Flying. Release Space to come down. A and D turn.'
       : (input.flyEmpty ? 'Out of flight energy. It refills on the ground.' : 'Landed'));
   }
   if (input.zoomChanged) {
@@ -625,7 +685,7 @@ function exploreFrame(now) {
       if (Math.hypot(px - world.lessonRing.x, pz - world.lessonRing.z) < 2.8) advanceTutorial();
     } else if (step === 'run' && input.sprinting) {
       advanceTutorial();
-    } else if (step === 'jump' && input.jumpPressed) {
+    } else if (step === 'jump' && (input.jumpPressed || playerRoot.userData.airborne)) {
       advanceTutorial();
     } else if (step === 'fly' && explorer.isFlying?.()) {
       flyLessonDist += Math.hypot(explorer.velocity?.x || 0, explorer.velocity?.z || 0) * dt;
@@ -883,18 +943,42 @@ function closeAvatarOverlay() {
   showOverlay('welcome');
 }
 
+function showBootError(message) {
+  const panel = $('boot-error');
+  const text = $('boot-error-text');
+  if (text) text.textContent = message || 'The realm could not start.';
+  showOverlay(null);
+  if (panel) {
+    panel.classList.remove('hidden');
+    panel.hidden = false;
+  }
+  mode = 'boot';
+}
+
+function hideBootError() {
+  const panel = $('boot-error');
+  if (!panel) return;
+  panel.classList.add('hidden');
+  panel.hidden = true;
+}
+
 function wireUi() {
   $('play-now')?.addEventListener('click', async () => {
     unlockAudio();
     const btn = $('play-now');
     if (btn) btn.disabled = true;
+    playWanted = true;
+    hideBootError();
     try {
-      showOverlay(null);
+      const ok = await bootPromise;
+      if (!ok) {
+        showBootError(bootError?.message || 'The realm could not start.');
+        return;
+      }
       await startExplore();
     } catch (err) {
       console.error(err);
-      toast('The realm could not start. Try again.');
-      showOverlay('welcome');
+      showBootError(err?.message || 'The realm could not start.');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -1015,7 +1099,7 @@ function wireUi() {
 
 async function boot() {
   if (!unlockBrowserZoom) unlockBrowserZoom = lockBrowserZoom();
-  wireUi();
+  bootError = null;
   try {
     runtime = await createRealmRuntime();
     hydrateMissions(runtime.content.missions);
@@ -1031,14 +1115,35 @@ async function boot() {
     });
   } catch (err) {
     console.error('Realm runtime failed to start', err);
-    toast('Runtime fallback — limited content');
+    bootError = err;
+    return false;
   }
 
   paintProgressHud();
-  showOverlay('welcome');
   const { level } = levelFromXp(progress.xp);
-  $('welcome-level').textContent = String(level);
-  $('welcome-mission').textContent = getMission(progress.activeMissionId)?.title || 'Complete';
+  const levelEl = $('welcome-level');
+  const missionEl = $('welcome-mission');
+  if (levelEl) levelEl.textContent = String(level);
+  if (missionEl) missionEl.textContent = getMission(progress.activeMissionId)?.title || 'Complete';
+  if (!playWanted && mode !== 'explore' && mode !== 'battle') showOverlay('welcome');
+  return true;
 }
 
-boot();
+wireUi();
+$('boot-retry')?.addEventListener('click', async () => {
+  hideBootError();
+  playWanted = true;
+  bootPromise = boot();
+  const ok = await bootPromise;
+  if (!ok) {
+    showBootError(bootError?.message || 'The realm could not start.');
+    return;
+  }
+  try {
+    await startExplore();
+  } catch (err) {
+    console.error(err);
+    showBootError(err?.message || 'The realm could not start.');
+  }
+});
+bootPromise = boot();

@@ -42,6 +42,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .scene {
   position: absolute; inset: 0; z-index: 0;
+  pointer-events: none;
   touch-action: none;
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none;
@@ -49,6 +50,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .scene canvas {
   display: block; width: 100%; height: 100%;
+  pointer-events: auto;
   touch-action: none;
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none;
@@ -361,7 +363,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 
 .hud-actions {
-  position: absolute; z-index: 9; top: 96px; right: 16px;
+  position: absolute; z-index: 30; top: 96px; right: 16px;
   display: flex; flex-direction: column; gap: 8px; pointer-events: auto;
 }
 .hud-actions button {
@@ -560,8 +562,12 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   .avatar-grid { max-height: 28vh; }
 }
 
+.fly-hint {
+  margin: 6px 0 0; font-size: 13px; font-weight: 800; color: #e0f2fe;
+}
+.fly-hint[hidden] { display: none !important; }
 .tutorial-banner {
-  position: absolute; z-index: 8; left: 50%; top: 18px; transform: translateX(-50%);
+  position: absolute; z-index: 30; left: 50%; top: 18px; transform: translateX(-50%);
   width: min(440px, calc(100% - 28px));
   padding: 14px 16px 12px; border-radius: 18px;
   background: rgba(8, 18, 26, .88); border: 2px solid rgba(251, 191, 36, .85);
@@ -575,6 +581,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 #tutorial-skip {
   border: 0; border-radius: 999px; padding: 8px 14px;
   background: rgba(255,255,255,.14); color: #fff; font-weight: 800;
+  pointer-events: auto; position: relative; z-index: 31;
 }
 
 .fly-bar { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; margin-top: 6px; }
@@ -644,5 +651,33 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   .tutorial-banner p { font-size: 13px; }
   .touch-attack { background: rgba(190, 24, 93, .88); }
   .zoom-controls { left: 8px; right: auto; top: 168px; bottom: auto; }
-  .hud-actions { z-index: 12; }
+  .hud-actions { z-index: 32; }
+}
+
+@media (max-width: 480px) {
+  .realm-minimap { width: 96px; top: 46px; left: 8px; padding: 4px; }
+  .realm-minimap canvas { width: 84px; height: 84px; }
+  .explore-hud {
+    top: 46px;
+    left: 112px;
+    width: calc(100% - 196px);
+    max-height: 108px;
+    overflow: auto;
+  }
+  .hud-actions { top: 46px; right: 6px; z-index: 32; }
+  .hud-actions button { padding: 8px 10px; }
+  .waypoint-hud {
+    top: auto;
+    bottom: 132px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 16px);
+    z-index: 7;
+  }
+  .zoom-controls { top: 158px; left: 8px; right: auto; bottom: auto; }
+  .tutorial-banner { bottom: 148px; left: 8px; right: 92px; }
+}
+
+@media (pointer: coarse), (max-width: 520px) {
+  .touch-controls:not([hidden]) { display: flex !important; }
 }

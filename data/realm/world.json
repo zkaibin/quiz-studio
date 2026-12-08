@@ -13,7 +13,7 @@
     { "id": "guide", "x": 0, "z": 38, "color": "#38bdf8", "label": "Realm Guide", "kind": "npc" },
     { "id": "lake_dock", "x": -32, "z": 42, "color": "#2dd4bf", "label": "Lake Dock", "kind": "landmark" },
     { "id": "mountain_shrine", "x": 18, "z": 92, "color": "#fbbf24", "label": "Mountain Shrine", "kind": "landmark" },
-    { "id": "boss_city", "x": 20, "z": 14, "color": "#f472b6", "label": "Street Phantom", "kind": "boss", "bossId": "city_echo" },
+    { "id": "boss_city", "x": 14, "z": 34, "color": "#f472b6", "label": "Street Phantom", "kind": "boss", "bossId": "city_echo" },
     { "id": "boss_forest", "x": 72, "z": 28, "color": "#4ade80", "label": "Verdant Fist", "kind": "boss", "bossId": "forest_echo" },
     { "id": "boss_peak", "x": 22, "z": 100, "color": "#f97316", "label": "Peak Sovereign", "kind": "boss", "bossId": "peak_echo" }
   ],
