@@ -33,10 +33,10 @@
     var { onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
     onAuthStateChanged(auth, async function (user) {
       if (!user) {
-        if (window.qsRequireSignIn) window.qsRequireSignIn(['.dash-wrap']);
+        if (window.qsRequireSignIn) window.qsRequireSignIn(['.dash-wrap', '.dash-greeting']);
         return;
       }
-      if (window.qsClearSignInGate) window.qsClearSignInGate(['.dash-wrap']);
+      if (window.qsClearSignInGate) window.qsClearSignInGate(['.dash-wrap', '.dash-greeting']);
       currentUser = user;
       await Promise.all([loadProfile(), loadQuizStats(), loadDailyStreaks()]);
     });

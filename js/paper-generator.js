@@ -139,38 +139,54 @@ class PaperGenerator {
         const universe = this.universes.find(u => u.id === universeId);
         
         // Get characters from this universe
-        const universeCharacters = this.characters.filter(c => c.universe_id === universeId);
+        let universeCharacters = this.characters.filter(c => c.universe_id === universeId);
         
-        // Assign characters based on required roles
-        const roles = question.placeholder_roles || [];
+        // Assign characters based on required roles, including any token past the role list.
+        const roles = (question.placeholder_roles || []).slice();
+        const tokenBlob = [question.template].concat(question.options || [], question.correct_answer || '').join(' ');
+        const tokenIndexes = tokenBlob.match(/CHARACTER_(\d+)/g) || [];
+        tokenIndexes.forEach((token) => {
+            const index = parseInt(token.split('_')[1], 10);
+            while (roles.length <= index) roles.push('protagonist');
+        });
         const assignedCharacters = {};
         const assignedGenders = {}; // Track gender for each CHARACTER_N index
         const usedCharacters = new Set(); // Track used character names to avoid duplicates
         
+        if (universeCharacters.length < roles.length) {
+            const roomier = universeIds
+                .map(id => this.characters.filter(c => c.universe_id === id))
+                .filter(list => list.length >= roles.length);
+            if (roomier.length > 0) {
+                universeCharacters = roomier[Math.floor(Math.random() * roomier.length)];
+            }
+        }
+
+        const pickNamed = (list) => {
+            const unused = (list || []).filter(c => c && c.name && !usedCharacters.has(c.name));
+            if (!unused.length) return null;
+            return unused[Math.floor(Math.random() * unused.length)];
+        };
+
         roles.forEach((role, index) => {
-            // Filter out already used characters
-            const matchingChars = universeCharacters.filter(c => 
-                c.roles.includes(role) && !usedCharacters.has(c.name)
+            const inUniverse = universeCharacters.filter(c =>
+                c.roles && c.roles.includes(role) && !usedCharacters.has(c.name)
             );
-            
-            if (matchingChars.length > 0) {
-                const char = matchingChars[Math.floor(Math.random() * matchingChars.length)];
+            const inSelected = this.characters.filter(c =>
+                universeIds.includes(c.universe_id) && c.roles && c.roles.includes(role) && !usedCharacters.has(c.name)
+            );
+            const anyRole = this.characters.filter(c =>
+                c.roles && c.roles.includes(role) && !usedCharacters.has(c.name)
+            );
+            const char = pickNamed(inUniverse)
+                || pickNamed(universeCharacters)
+                || pickNamed(inSelected)
+                || pickNamed(anyRole)
+                || pickNamed(this.characters);
+            if (char) {
                 assignedCharacters[`CHARACTER_${index}`] = char.name;
                 assignedGenders[index] = char.gender || 'male';
                 usedCharacters.add(char.name);
-            } else {
-                // Fallback to any unused character
-                const availableChars = universeCharacters.filter(c => !usedCharacters.has(c.name));
-                if (availableChars.length > 0) {
-                    const char = availableChars[Math.floor(Math.random() * availableChars.length)];
-                    assignedCharacters[`CHARACTER_${index}`] = char.name;
-                    assignedGenders[index] = char.gender || 'male';
-                    usedCharacters.add(char.name);
-                } else {
-                    // Last resort: use generic name
-                    assignedCharacters[`CHARACTER_${index}`] = `Student ${index + 1}`;
-                    assignedGenders[index] = 'male';
-                }
             }
         });
         

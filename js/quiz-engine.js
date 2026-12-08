@@ -165,7 +165,39 @@
 
   QuizEngine.prototype._localiseFeedback = function (text) {
     if (this.subject !== 'chinese' || typeof text !== 'string') return text;
-    return text.replace(/^The correct answer is\s+/i, '正确答案是 ');
+    return text
+      .replace(/^The correct answer is\s+/i, '正确答案是 ')
+      .replace(/。\s*\.+/g, '。')
+      .replace(/。\s*。/g, '。');
+  };
+
+  QuizEngine.prototype._optionsUnique = function (options) {
+    var seen = {};
+    var list = options || [];
+    for (var i = 0; i < list.length; i++) {
+      var key = String(list[i]);
+      if (seen[key]) return false;
+      seen[key] = true;
+    }
+    return true;
+  };
+
+  QuizEngine.prototype._applyPeople = function (question, people, source) {
+    var self = this;
+    var base = source || question;
+    question.placeholders = people.map(function (person) { return person.name; });
+    question.placeholderGenders = people.map(function (person) { return person.gender; });
+    ['template', 'explanation', 'correct_answer', 'experiment_setup', 'experiment_data', 'diagram'].forEach(function (field) {
+      if (typeof base[field] === 'string') question[field] = self._fill(base[field], people);
+    });
+    if (Array.isArray(base.options)) {
+      question.options = base.options.map(function (option) {
+        return self._fill(String(option), people);
+      });
+    }
+    if (question.options && question.answer != null && question.options[question.answer] != null) {
+      question.correct_answer = question.options[question.answer];
+    }
   };
 
   QuizEngine.prototype.buildQuestionText = function (question) {
@@ -201,20 +233,15 @@
     var needed = this._maxTokenIndex(question);
     while (roles.length <= needed) roles.push('protagonist');
     var people = roles.length ? this.assignPeople(roles, theme) : [];
-    question.placeholders = people.map(function (person) { return person.name; });
-    question.placeholderGenders = people.map(function (person) { return person.gender; });
-
-    var self = this;
-    ['template', 'explanation', 'correct_answer', 'experiment_setup', 'experiment_data', 'diagram'].forEach(function (field) {
-      if (typeof question[field] === 'string') question[field] = self._fill(question[field], people);
-    });
-    if (Array.isArray(question.options)) {
-      question.options = question.options.map(function (option) {
-        return self._fill(String(option), people);
+    this._applyPeople(question, people, raw);
+    if (people.length && !this._optionsUnique(question.options)) {
+      people = people.map(function (person) {
+        return {
+          name: person.name,
+          gender: person.gender === 'female' ? 'male' : 'female'
+        };
       });
-    }
-    if (question.options && question.answer != null && question.options[question.answer] != null) {
-      question.correct_answer = question.options[question.answer];
+      this._applyPeople(question, people, raw);
     }
     if (!question.explanation) {
       question.explanation = this.fallbackExplanation(question);
@@ -233,7 +260,8 @@
   QuizEngine.prototype.fallbackExplanation = function (question) {
     var correct = (question.options && question.options[question.answer]) || question.correct_answer || 'the highlighted option';
     if (this.subject === 'chinese') {
-      return '正确答案是 ' + correct + '。';
+      var tidy = String(correct).replace(/[。\.]+$/g, '');
+      return '正确答案是 ' + tidy + '。';
     }
     var category = question.category || 'this topic';
     return 'The correct answer is ' + correct + '. Review the ' + category + ' steps and try a similar question to lock in the method.';

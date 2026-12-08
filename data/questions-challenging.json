@@ -1286,20 +1286,20 @@
     "id": "Q1104",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
-    "template": "{CHARACTER_0} and {CHARACTER_1} are 120km apart. They travel towards each other at 30km/h and 40km/h respectively. How many hours until they meet?",
+    "template": "{CHARACTER_0} and {CHARACTER_1} are 140km apart. They travel towards each other at 30km/h and 40km/h respectively. How many hours until they meet?",
     "placeholder_roles": [
       "protagonist",
       "helper"
     ],
     "options": [
       "1.5",
-      "1.7",
       "2",
-      "2.5"
+      "2.5",
+      "3"
     ],
     "answer": 1,
-    "correct_answer": "1.7",
-    "explanation": "The correct answer is 1.7. Work step by step and check whether your answer is reasonable."
+    "correct_answer": "2",
+    "explanation": "The correct answer is 2. They close the gap at 30 + 40 = 70 km/h, and 140 ÷ 70 = 2 hours."
   },
   {
     "id": "Q1105",

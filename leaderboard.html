@@ -29,6 +29,11 @@
             color: #991b1b;
         }
 
+        .lb-msg.lb-msg-wait {
+            background: #fff7ed;
+            color: #9a3412;
+        }
+
         .lb-table-scroll {
             width: 100%;
             overflow-x: auto;
@@ -136,7 +141,7 @@
                         <button id="refreshBtn" class="btn-quiet" type="button">🔄 Refresh</button>
                     </div>
 
-                    <div id="lbMsg" class="lb-msg" style="display:none"></div>
+                    <div id="lbMsg" class="lb-msg">Fetching the top scores…</div>
 
                     <div class="lb-table-scroll">
                         <table class="lb-table">
