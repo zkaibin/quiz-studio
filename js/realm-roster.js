@@ -3,15 +3,17 @@
 
 const FALLBACK_PRESETS = [
   {
-    id: 'goku',
-    name: 'Goku',
-    blurb: 'Anime · adult Saiyan in orange training gi.',
-    tag: 'Anime',
+    id: 'ren_kai',
+    name: 'Ren Kai',
+    blurb: 'Hero · spiky-haired kid martial artist. Teal gi, coral wraps, Dawn Form.',
+    tag: 'Hero',
     visual: {
-      figure: 'masculine', outfitStyle: 'gi', hairStyle: 'goku_spike',
-      hair: 0x0f0d0c, skin: 0xf0c49a, outfit: 0xea580c, undershirt: 0x1d4ed8,
-      pants: 0x0369a1, boots: 0x1e3a8a, gloves: 0x1e293b,
-      accent: 0x1d4ed8, aura: 0xfde047, eyeColor: 0x111827, height: 1.8, build: 'athletic'
+      model: 'vrm',
+      vrm: 'assets/realm/ren-kai.vrm',
+      figure: 'masculine', outfitStyle: 'gi', hairStyle: 'spiky',
+      hair: 0x2a2118, skin: 0xf3c7a5, outfit: 0x0f766e, undershirt: 0xf8f1e3,
+      pants: 0xf4efe4, boots: 0x3f3a36, gloves: 0xfb7185,
+      accent: 0xf5c542, aura: 0x7dd3fc, eyeColor: 0x0f766e, height: 1.62, build: 'athletic'
     }
   },
   {
@@ -206,8 +208,8 @@ export function hydrateRoster({ avatars, bosses } = {}) {
 }
 
 export function getAvatarPreset(id) {
-  // android17 → android18 rename; keep old saves working
-  const key = id === 'android17' ? 'android18' : id;
+  // Old saves: android17 was renamed, and the borrowed hero slot is now Ren Kai.
+  const key = id === 'android17' ? 'android18' : id === 'goku' ? 'ren_kai' : id;
   return AVATAR_PRESETS.find((p) => p.id === key) || AVATAR_PRESETS[0];
 }
 
