@@ -173,23 +173,10 @@ export function lockBrowserZoom() {
     if (zoomed) placeZoomResetChip(chip);
   };
 
-  const onWheel = (e) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      resetLayoutScale({ force: true });
-    }
-  };
-
-  const onKey = (e) => {
-    if (!(e.ctrlKey || e.metaKey)) return;
-    if (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '_'
-      || e.code === 'Equal' || e.code === 'Minus'
-      || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract'
-      || e.key === '0') {
-      e.preventDefault();
-      if (e.key === '0') resetLayoutScale({ force: true });
-    }
-  };
+  // Ctrl/Cmd + wheel and Ctrl/Cmd + +/- belong to the browser. Camera zoom
+  // uses a plain wheel, the +/- keys without a modifier, and pinch.
+  const onWheel = () => {};
+  const onKey = () => {};
 
   // iOS Safari double-tap zoom (never block UI controls)
   let lastTouchEnd = 0;
@@ -241,7 +228,6 @@ export function lockBrowserZoom() {
   };
 
   const onVvChange = () => {
-    resetLayoutScale();
     syncChip();
   };
 
@@ -261,17 +247,11 @@ export function lockBrowserZoom() {
   window.visualViewport?.addEventListener('scroll', onVvChange);
   window.addEventListener('orientationchange', onVvChange);
 
-  // Poll faster while zoomed so a stuck partial view recovers quickly
+  // Do not undo Ctrl+Plus / Ctrl+wheel. Only keep iOS callout hardening fresh.
   const timer = setInterval(() => {
-    ensureViewportMeta();
     hardenDocumentStyles();
-    if (isPageZoomed() || document.documentElement.style.transform) {
-      resetLayoutScale({ force: true });
-    } else {
-      resetLayoutScale();
-    }
     syncChip();
-  }, 500);
+  }, 1500);
 
   syncChip();
 

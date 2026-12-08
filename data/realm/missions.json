@@ -4,11 +4,21 @@
     {
       "id": "plaza_briefing",
       "title": "Plaza Briefing",
-      "summary": "Meet the realm guide in the city plaza and accept your first path.",
+      "summary": "Walk ahead to the Realm Guide and say hello.",
       "kind": "talk",
       "targetId": "guide",
       "biome": "city",
       "xp": 25,
+      "unlocks": "battle_city"
+    },
+    {
+      "id": "battle_city",
+      "title": "Street Phantom Duel",
+      "summary": "Duel Street Phantom by the pink beam. Press J to punch.",
+      "kind": "battle",
+      "bossId": "city_echo",
+      "biome": "city",
+      "xp": 80,
       "unlocks": "forest_relics"
     },
     {
@@ -40,16 +50,6 @@
       "targetId": "mountain_shrine",
       "biome": "mountain",
       "xp": 55,
-      "unlocks": "battle_city"
-    },
-    {
-      "id": "battle_city",
-      "title": "Street Phantom Duel",
-      "summary": "Defeat Street Phantom near the plaza towers.",
-      "kind": "battle",
-      "bossId": "city_echo",
-      "biome": "city",
-      "xp": 80,
       "unlocks": "battle_forest"
     },
     {
