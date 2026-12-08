@@ -1,0 +1,488 @@
+// Ren Kai — original VRM 1.0 hero for Realm Quest.
+// The file is built by scripts/build-ren-kai-vrm.mjs (no VRoid, Blender, or Mixamo).
+// three-vrm is imported only when a hero actually loads, so node tests keep working.
+import * as THREE from './vendor/three/three.module.min.js';
+
+const VRM_URL = 'assets/realm/ren-kai.vrm';
+const MODEL_HEIGHT = 1.64;
+const AUTHORED = {
+  hair: 0x2a2118,
+  outfit: 0x0f766e,
+  aura: 0x7dd3fc
+};
+
+let loaderPromise = null;
+let bufferPromise = null;
+
+function hexOf(value, fallback) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value >>> 0;
+  if (typeof value === 'string' && /^#?[0-9a-fA-F]{6}$/.test(value.trim())) {
+    return parseInt(value.trim().replace('#', ''), 16);
+  }
+  return fallback;
+}
+
+function near(a, b) {
+  const dr = ((a >> 16) & 255) - ((b >> 16) & 255);
+  const dg = ((a >> 8) & 255) - ((b >> 8) & 255);
+  const db = (a & 255) - (b & 255);
+  return dr * dr + dg * dg + db * db < 30 * 30;
+}
+
+export function prefersProceduralHero(env) {
+  const root = env || (typeof window !== 'undefined' ? window : globalThis);
+  const params = new URLSearchParams(root.location?.search || '');
+  if (params.get('hero') === 'mesh') return true;
+  if (params.get('hero') === 'vrm') return false;
+  const nav = root.navigator;
+  if (nav?.connection?.saveData) return true;
+  if (typeof nav?.deviceMemory === 'number' && nav.deviceMemory > 0 && nav.deviceMemory <= 2) return true;
+  return false;
+}
+
+export function isVrmHero(def) {
+  const visual = def?.visual;
+  return !!(visual && (visual.model === 'vrm' || visual.vrm));
+}
+
+async function getLoader() {
+  if (!loaderPromise) {
+    loaderPromise = (async () => {
+      const { GLTFLoader } = await import('./vendor/three/GLTFLoader.js');
+      const { VRMLoaderPlugin } = await import('./vendor/three-vrm/three-vrm.module.min.js');
+      const loader = new GLTFLoader();
+      loader.register((parser) => new VRMLoaderPlugin(parser));
+      return loader;
+    })();
+  }
+  return loaderPromise;
+}
+
+function fetchBuffer() {
+  if (!bufferPromise) {
+    bufferPromise = fetch(VRM_URL).then((res) => {
+      if (!res.ok) throw new Error(`Ren Kai VRM ${res.status}`);
+      return res.arrayBuffer();
+    });
+  }
+  return bufferPromise;
+}
+
+function matsOf(obj) {
+  if (!obj?.material) return [];
+  return Array.isArray(obj.material) ? obj.material : [obj.material];
+}
+
+function paintSolid(mat, color) {
+  if (!mat?.color) return;
+  if (mat.map) mat.map = null;
+  if (mat.shadeMultiplyTexture) mat.shadeMultiplyTexture = null;
+  mat.color.setHex(color);
+  if (mat.shadeColorFactor?.setHex) mat.shadeColorFactor.setHex(color).multiplyScalar(0.62);
+  mat.needsUpdate = true;
+}
+
+function applyPalette(vrm, visual) {
+  const hair = hexOf(visual.hair, AUTHORED.hair);
+  const outfit = hexOf(visual.outfit, AUTHORED.outfit);
+  const customHair = !near(hair, AUTHORED.hair);
+  const customOutfit = !near(outfit, AUTHORED.outfit);
+  vrm.scene.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const name = `${obj.name || ''} ${matsOf(obj).map((m) => m.name || '').join(' ')}`.toLowerCase();
+    for (const mat of matsOf(obj)) {
+      if (customHair && /hair|spike|scalp/.test(name)) paintSolid(mat, hair);
+      else if (customOutfit && /gi|jacket|skirt|belt/.test(name) && !/wrap|boot|emblem/.test(name)) {
+        paintSolid(mat, outfit);
+      }
+      if (!mat.userData.baseColor && mat.color?.clone) mat.userData.baseColor = mat.color.clone();
+    }
+  });
+}
+
+function tintHair(vrm, amount, gold) {
+  vrm.scene.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const name = `${obj.name || ''}`.toLowerCase();
+    if (!/hair|spike|scalp/.test(name)) return;
+    for (const mat of matsOf(obj)) {
+      if (!mat.color || !mat.userData.baseColor) continue;
+      mat.color.copy(mat.userData.baseColor).lerp(gold, amount);
+      if (mat.emissive?.setHex) {
+        mat.emissive.setHex(0xf6d56a);
+        if ('emissiveIntensity' in mat) mat.emissiveIntensity = amount * 0.35;
+      }
+    }
+  });
+}
+
+export async function loadVrmHero(def = {}) {
+  const visual = def.visual || {};
+  const loader = await getLoader();
+  const buf = (await fetchBuffer()).slice(0);
+  const gltf = await loader.parseAsync(buf, '');
+  const vrm = gltf.userData.vrm;
+  if (!vrm) throw new Error('VRM plugin did not produce userData.vrm');
+
+  vrm.scene.traverse((obj) => {
+    obj.frustumCulled = false;
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+  applyPalette(vrm, visual);
+
+  const root = new THREE.Group();
+  root.name = 'ren-kai';
+  const height = visual.height || 1.62;
+  root.scale.setScalar(height / MODEL_HEIGHT);
+  root.add(vrm.scene);
+
+  const bone = (name) => vrm.humanoid?.getNormalizedBoneNode(name) || null;
+  const raw = (name) => vrm.humanoid?.getRawBoneNode(name) || null;
+  const hips = bone('hips');
+  const spine = bone('spine');
+  const chest = bone('chest');
+  const head = bone('head');
+  const lUpper = bone('leftUpperArm');
+  const lLower = bone('leftLowerArm');
+  const rUpper = bone('rightUpperArm');
+  const rLower = bone('rightLowerArm');
+  const lThigh = bone('leftUpperLeg');
+  const lShin = bone('leftLowerLeg');
+  const lFoot = bone('leftFoot');
+  const rThigh = bone('rightUpperLeg');
+  const rShin = bone('rightLowerLeg');
+  const rFoot = bone('rightFoot');
+  const hipRest = hips ? hips.position.clone() : new THREE.Vector3();
+
+  const aura = new THREE.Mesh(
+    new THREE.SphereGeometry(0.46, 18, 14),
+    new THREE.MeshBasicMaterial({
+      color: hexOf(visual.aura, AUTHORED.aura),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    })
+  );
+  aura.name = 'ren-aura';
+  aura.position.y = 0.9;
+  aura.scale.set(1, 1.7, 1);
+  root.add(aura);
+
+  const blast = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 16, 12),
+    new THREE.MeshBasicMaterial({
+      color: hexOf(visual.aura, AUTHORED.aura),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    })
+  );
+  blast.name = 'energy-blast';
+  blast.position.set(0, -0.08, 0.2);
+  blast.scale.setScalar(0.01);
+  (raw('rightHand') || root).add(blast);
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.38, 20),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.02;
+  root.add(shadow);
+
+  const gold = new THREE.Color(0xf6d56a);
+  const auraColor = new THREE.Color(hexOf(visual.aura, AUTHORED.aura));
+  let facing = 1;
+  let anim = 'idle';
+  let animT = 0;
+  let attackT = 0;
+  let blinkT = Math.random() * 2;
+  let stride = 0;
+  let powerOn = false;
+  let powerAmt = 0;
+
+  function setExpr(name, value) {
+    vrm.expressionManager?.setValue(name, value);
+  }
+
+  function setFacing(dir) {
+    facing = dir >= 0 ? 1 : -1;
+    root.rotation.y = facing >= 0 ? 0 : Math.PI;
+  }
+
+  function setAnim(name) {
+    if (anim !== name) {
+      anim = name;
+      animT = 0;
+      if (name === 'punch' || name === 'kick' || name === 'special' || name === 'dash') attackT = 0;
+    }
+  }
+
+  function setPower(on) {
+    powerOn = !!on;
+  }
+
+  function poseBone(node, x = 0, y = 0, z = 0) {
+    if (node) node.rotation.set(x, y, z);
+  }
+
+  function resetPose() {
+    for (const node of [hips, spine, chest, head, lUpper, lLower, rUpper, rLower, lThigh, lShin, lFoot, rThigh, rShin, rFoot]) {
+      if (node) node.rotation.set(0, 0, 0);
+    }
+    if (hips) hips.position.copy(hipRest);
+  }
+
+  function animate(dt, state = {}) {
+    animT += dt;
+    attackT += dt;
+    blinkT += dt;
+    resetPose();
+
+    const moving = !!state.moving;
+    const sprint = !!state.sprint;
+    const speed = state.moveSpeed || (moving ? (sprint ? 1 : 0.55) : 0);
+    const airborne = !!state.airborne;
+    const guarding = !!state.guarding || anim === 'guard';
+    const flying = !!state.flying || anim === 'fly';
+
+    let pose = anim;
+    if (!['punch', 'kick', 'special', 'dash', 'hit', 'victory'].includes(anim)) {
+      if (flying) pose = 'fly';
+      else if (airborne) pose = 'jump';
+      else if (guarding) pose = 'guard';
+      else if ((sprint && moving && speed > 0.15) || speed > 0.85) pose = 'run';
+      else if (moving || speed > 0.05) pose = 'walk';
+      else pose = 'idle';
+    }
+
+    if (pose === 'idle') {
+      if (hips) hips.position.y = hipRest.y + Math.sin(animT * 2.2) * 0.012;
+      poseBone(lUpper, Math.sin(animT * 1.5) * 0.05, 0, 0);
+      poseBone(rUpper, Math.sin(animT * 1.5 + 1) * 0.05, 0, 0);
+      aura.material.opacity *= 0.9;
+    }
+
+    if (pose === 'walk' || pose === 'run') {
+      const isRun = pose === 'run';
+      if (typeof state.stridePhase === 'number') stride = state.stridePhase;
+      else stride += Math.max(0.4, state.horizSpeed || speed * (isRun ? 16 : 7.5)) * dt * (isRun ? 1.6 : 1.2);
+      const phase = stride * (isRun ? 2.4 : 2.0);
+      const amp = isRun ? 1.05 : 0.75;
+      const left = Math.sin(phase) * amp;
+      const right = -left;
+      poseBone(lThigh, left * 0.7);
+      poseBone(rThigh, right * 0.7);
+      poseBone(lShin, 0.15 + Math.max(0, -left) * (isRun ? 1.15 : 0.95));
+      poseBone(rShin, 0.15 + Math.max(0, -right) * (isRun ? 1.15 : 0.95));
+      poseBone(lFoot, Math.sin(phase + 0.55) * (isRun ? 0.4 : 0.28));
+      poseBone(rFoot, Math.sin(phase + Math.PI + 0.55) * (isRun ? 0.4 : 0.28));
+      poseBone(lUpper, -left * (isRun ? 1.05 : 0.85));
+      poseBone(rUpper, -right * (isRun ? 1.05 : 0.85));
+      poseBone(lLower, 0.25 + Math.max(0, left) * 0.4);
+      poseBone(rLower, 0.25 + Math.max(0, right) * 0.4);
+      poseBone(hips, isRun ? 0.12 : 0.06, Math.sin(phase) * (isRun ? 0.16 : 0.1), Math.sin(phase) * 0.05);
+      poseBone(spine, isRun ? 0.18 : 0.06, -Math.sin(phase) * 0.08, Math.sin(phase) * 0.04);
+      poseBone(head, 0, Math.sin(phase) * 0.05, 0);
+      if (hips) hips.position.y = hipRest.y + Math.abs(Math.sin(phase)) * (isRun ? 0.06 : 0.035);
+      aura.material.opacity = isRun ? 0.14 : 0.06;
+    }
+
+    if (pose === 'fly') {
+      poseBone(lThigh, -0.35);
+      poseBone(rThigh, 0.15);
+      poseBone(lShin, 0.5);
+      poseBone(rShin, 0.3);
+      poseBone(lUpper, -0.4, 0, 0.9);
+      poseBone(rUpper, -0.4, 0, -0.9);
+      poseBone(spine, 0.45);
+      poseBone(hips, 0.2);
+      aura.material.opacity = 0.28 + Math.sin(animT * 8) * 0.08;
+      aura.scale.set(1.15, 1.8, 1.15);
+      shadow.material.opacity = 0.08;
+    } else if (pose === 'jump') {
+      poseBone(lThigh, -0.55);
+      poseBone(rThigh, -0.35);
+      poseBone(lShin, 0.7);
+      poseBone(rShin, 0.55);
+      poseBone(lUpper, -0.7);
+      poseBone(rUpper, -0.45);
+      poseBone(spine, 0.12);
+      shadow.material.opacity = 0.12;
+    } else if (pose !== 'fly') {
+      shadow.material.opacity = 0.28;
+      aura.scale.set(1, 1.7, 1);
+    }
+
+    let shout = 0;
+    if (pose === 'guard') {
+      poseBone(lUpper, -1.2, 0.2, 0.6);
+      poseBone(rUpper, -1.2, -0.2, -0.6);
+      poseBone(lLower, -1.1);
+      poseBone(rLower, -1.1);
+      poseBone(spine, 0.15);
+      aura.material.opacity = 0.2;
+    }
+
+    if (pose === 'punch') {
+      const t = Math.min(1, attackT / 0.28);
+      const strike = t < 0.5 ? t * 2 : (1 - t) * 2;
+      shout = strike;
+      poseBone(rUpper, -1.7 * strike, 0, -0.35);
+      poseBone(rLower, -0.4 * strike);
+      poseBone(spine, 0, 0.45 * strike * facing, 0);
+      poseBone(lUpper, 0.35);
+      if (t >= 1) setAnim(moving ? 'walk' : 'idle');
+      aura.material.opacity = 0.22 * strike;
+    }
+
+    if (pose === 'kick') {
+      const t = Math.min(1, attackT / 0.36);
+      const strike = t < 0.45 ? t / 0.45 : (1 - t) / 0.55;
+      shout = strike * 0.7;
+      poseBone(rThigh, -1.35 * strike);
+      poseBone(rShin, 0.35 * strike);
+      poseBone(spine, 0, 0, -0.15 * strike);
+      poseBone(lUpper, 0.4);
+      if (t >= 1) setAnim(moving ? 'walk' : 'idle');
+      aura.material.opacity = 0.22 * strike;
+    }
+
+    if (pose === 'dash') {
+      const t = Math.min(1, attackT / 0.3);
+      poseBone(spine, 0.4);
+      poseBone(lUpper, -1.15);
+      poseBone(rUpper, -1.0);
+      poseBone(lThigh, -0.4);
+      poseBone(rThigh, 0.45);
+      if (t >= 1) setAnim(moving ? 'run' : 'idle');
+      aura.material.opacity = 0.3;
+    }
+
+    let charge = 0;
+    if (pose === 'special') {
+      const t = Math.min(1, attackT / 0.55);
+      charge = Math.sin(t * Math.PI);
+      shout = charge;
+      poseBone(lUpper, -1.35 * charge, 0.15, 0.35);
+      poseBone(rUpper, -0.4, 0, -0.8 * charge);
+      poseBone(rLower, -0.5 * charge);
+      poseBone(spine, -0.1 * charge);
+      aura.material.opacity = 0.18 + charge * 0.4;
+      aura.scale.setScalar(1 + charge * 0.35);
+      blast.scale.setScalar(0.2 + charge * 2.4);
+      blast.material.opacity = 0.35 + charge * 0.6;
+      blast.position.z = 0.2 + charge * 0.85;
+      if (t >= 1) setAnim(moving ? 'walk' : 'idle');
+    } else {
+      blast.scale.setScalar(0.01);
+      blast.material.opacity = 0;
+      blast.position.z = 0.2;
+    }
+
+    if (pose === 'hit') {
+      const t = Math.min(1, attackT / 0.35);
+      poseBone(spine, -0.3);
+      poseBone(head, 0.25);
+      poseBone(lUpper, 0.45);
+      poseBone(rUpper, 0.45);
+      if (t >= 1) setAnim('idle');
+    }
+
+    if (pose === 'victory') {
+      poseBone(lUpper, -2.4, 0, 0.25);
+      poseBone(rUpper, -2.4, 0, -0.25);
+      if (hips) hips.position.y = hipRest.y + Math.abs(Math.sin(animT * 6)) * 0.05;
+      aura.material.opacity = 0.32;
+    }
+
+    const targetPower = powerOn || pose === 'special' ? 1 : 0;
+    powerAmt += (targetPower - powerAmt) * Math.min(1, dt * 6);
+    tintHair(vrm, powerAmt, gold);
+    if (powerAmt > 0.05) {
+      aura.material.color.copy(gold).lerp(auraColor, 1 - powerAmt);
+      aura.material.opacity = Math.max(aura.material.opacity, 0.12 + powerAmt * 0.28);
+    } else {
+      aura.material.color.setHex(hexOf(visual.aura, AUTHORED.aura));
+    }
+
+    const cycle = blinkT % 3.8;
+    const blink = cycle > 3.55 ? Math.sin(((cycle - 3.55) / 0.25) * Math.PI) : 0;
+    setExpr('blink', shout > 0.2 ? 0 : blink);
+    setExpr('aa', shout);
+    setExpr('determined', Math.max(powerAmt * 0.7, pose === 'punch' || pose === 'special' ? 0.85 : 0));
+
+    vrm.update(dt);
+  }
+
+  function dispose() {
+    const seen = new Set();
+    root.traverse((obj) => {
+      if (obj.geometry && !seen.has(obj.geometry)) {
+        seen.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      for (const mat of matsOf(obj)) {
+        if (seen.has(mat)) continue;
+        seen.add(mat);
+        mat.map?.dispose?.();
+        mat.dispose?.();
+      }
+    });
+  }
+
+  setFacing(1);
+  animate(0.016, {});
+
+  return {
+    root,
+    vrm,
+    bones: {
+      hips,
+      torso: spine,
+      head,
+      leftArm: { arm: lUpper, upper: lUpper, forearm: lLower },
+      rightArm: { arm: rUpper, upper: rUpper, forearm: rLower },
+      leftLeg: { leg: lThigh, thigh: lThigh, shin: lShin, foot: lFoot },
+      rightLeg: { leg: rThigh, thigh: rThigh, shin: rShin, foot: rFoot },
+      aura
+    },
+    setFacing,
+    setAnim,
+    setPower,
+    animate,
+    dispose,
+    height,
+    kind: 'vrm',
+    figure: visual.figure || 'masculine',
+    get anim() { return anim; },
+    get power() { return powerOn; }
+  };
+}
+
+export function scheduleHeroUpgrade(model, def) {
+  if (!model?.root || !isVrmHero(def) || prefersProceduralHero()) return Promise.resolve(null);
+  return loadVrmHero(def).then((next) => {
+    const parent = model.root.parent;
+    if (!parent) {
+      next.dispose();
+      return null;
+    }
+    const pos = model.root.position.clone();
+    const quat = model.root.quaternion.clone();
+    parent.remove(model.root);
+    model.dispose?.();
+    parent.add(next.root);
+    next.root.position.copy(pos);
+    next.root.quaternion.copy(quat);
+    return next;
+  }).catch((err) => {
+    console.warn('Ren Kai VRM failed, keeping the mesh hero.', err);
+    return null;
+  });
+}

@@ -1,6 +1,7 @@
 // Native Realm Quest combat — simple, readable, independent from Arena Clash.
 import * as THREE from './vendor/three/three.module.min.js';
 import { buildRealmCharacter } from './realm-character.js';
+import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade } from './realm-vrm-hero.js';
 
 const MAX_HP = 100;
 const MAX_STAMINA = 100;
@@ -40,6 +41,14 @@ export function createCombatant({ scene, def, side = 'p1', control = 'human' }) 
   };
 
   sync(combatant);
+  if (isVrmHero(def) && !prefersProceduralHero()) {
+    const placeholder = model;
+    scheduleHeroUpgrade(placeholder, def).then((next) => {
+      if (!next || combatant.model !== placeholder) return;
+      combatant.model = next;
+      sync(combatant);
+    });
+  }
   return combatant;
 }
 

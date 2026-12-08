@@ -1071,6 +1071,18 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     // Camera/yaw stay fixed while the avatar rotates into movement (prevents steer loops).
     // Q/R and right-drag still orbit the view manually.
 
+    const shot = typeof window !== 'undefined' ? window.__realmShot : null;
+    if (shot?.position && shot?.lookAt) {
+      camera.position.set(shot.position.x, shot.position.y, shot.position.z);
+      camera.lookAt(shot.lookAt.x, shot.lookAt.y, shot.lookAt.z);
+      if (shot.fov) {
+        camera.fov = shot.fov;
+        camera.updateProjectionMatrix();
+      }
+      wasFlying = flying;
+      return input;
+    }
+
     const zoom = currentZoom();
     const camDist = flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : zoom.dist;
     const camH = flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height;
