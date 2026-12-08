@@ -85,6 +85,7 @@ const FLY_CAM_HEIGHT = 8;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 export function createExplorer({ camera, playerRoot, world, character = null, hooks = {} }) {
+  let activeWorld = world;
   let activeCharacter = character;
   const keys = Object.create(null);
   const input = {
@@ -150,15 +151,15 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   let attackBtnHeld = false;
 
   function feetY(x, z) {
-    if (typeof world.groundY === 'function') return world.groundY(x, z);
-    return world.sampleHeight(x, z);
+    if (typeof activeWorld.groundY === 'function') return activeWorld.groundY(x, z);
+    return activeWorld.sampleHeight(x, z);
   }
 
   function attackTargets() {
     const list = [];
-    const dummy = world.trainingDummy;
+    const dummy = activeWorld.trainingDummy;
     if (dummy) list.push({ x: dummy.position.x, z: dummy.position.z });
-    const markers = world.markers || {};
+    const markers = activeWorld.markers || {};
     for (const m of Object.values(markers)) {
       if (m?.userData?.bossId || m?.userData?.kind === 'boss') {
         list.push({ x: m.position.x, z: m.position.z });
@@ -363,8 +364,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   function showSteerMarker(x, z) {
     const marker = ensureNavMarker();
-    const clamped = world.clampToWorld(x, z);
-    const gy = world.sampleHeight(clamped.x, clamped.z);
+    const clamped = activeWorld.clampToWorld(x, z);
+    const gy = activeWorld.sampleHeight(clamped.x, clamped.z);
     marker.position.set(clamped.x, gy + 0.05, clamped.z);
     marker.visible = true;
     holdSteer.aimX = clamped.x;
@@ -394,8 +395,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       if (!(t > 0)) return null;
       groundHit.copy(raycaster.ray.origin).addScaledVector(dir, t);
     }
-    const clamped = world.clampToWorld(groundHit.x, groundHit.z);
-    return { x: clamped.x, z: clamped.z, y: world.sampleHeight(clamped.x, clamped.z) };
+    const clamped = activeWorld.clampToWorld(groundHit.x, groundHit.z);
+    return { x: clamped.x, z: clamped.z, y: activeWorld.sampleHeight(clamped.x, clamped.z) };
   }
 
   /** Screen-space fallback: point relative to avatar on screen → camera-horizontal direction. */
@@ -462,7 +463,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   }
 
   function beginPointSteer(x, z, { pointerId = null, announce = true, source = 'map' } = {}) {
-    const clamped = world.clampToWorld(x, z);
+    const clamped = activeWorld.clampToWorld(x, z);
     const dx = clamped.x - playerRoot.position.x;
     const dz = clamped.z - playerRoot.position.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -475,7 +476,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   function updatePointSteer(x, z) {
     if (!holdSteer.active) return;
-    const clamped = world.clampToWorld(x, z);
+    const clamped = activeWorld.clampToWorld(x, z);
     const dx = clamped.x - playerRoot.position.x;
     const dz = clamped.z - playerRoot.position.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -854,7 +855,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     if (keys.KeyF && !input._fLatch) {
       input._fLatch = true;
       input.flyToggled = true;
-      const gY = world.sampleHeight(playerRoot.position.x, playerRoot.position.z);
+      const gY = activeWorld.sampleHeight(playerRoot.position.x, playerRoot.position.z);
       if (flying) exitFly(gY);
       else enterFly(gY);
     }
@@ -938,7 +939,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       if (holdSteer.sprint) input.sprint = true;
     }
     if (navMarker?.visible && holdSteer.active && holdSteer.hasAim) {
-      const gy = world.sampleHeight(holdSteer.aimX, holdSteer.aimZ);
+      const gy = activeWorld.sampleHeight(holdSteer.aimX, holdSteer.aimZ);
       navMarker.position.set(holdSteer.aimX, gy + 0.05, holdSteer.aimZ);
       navMarker.rotation.y += dt * 2.2;
     }
@@ -1058,11 +1059,11 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
     let nextX = playerRoot.position.x + vel.x * dt;
     let nextZ = playerRoot.position.z + vel.z * dt;
-    const clamped = world.clampToWorld(nextX, nextZ);
+    const clamped = activeWorld.clampToWorld(nextX, nextZ);
     nextX = clamped.x;
     nextZ = clamped.z;
     const radial = Math.hypot(nextX, nextZ);
-    const limit = world.playRadius || 140;
+    const limit = activeWorld.playRadius || 140;
     if (radial > limit) {
       const nx = nextX / radial;
       const nz = nextZ / radial;
@@ -1074,8 +1075,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
         vel.z -= outward * nz;
       }
     }
-    if (world.collision) {
-      const resolved = world.collision.resolve(nextX, nextZ, playerRoot.position.y, 0.48);
+    if (activeWorld.collision) {
+      const resolved = activeWorld.collision.resolve(nextX, nextZ, playerRoot.position.y, 0.48);
       nextX = resolved.x;
       nextZ = resolved.z;
       if (resolved.stuck) {
@@ -1089,7 +1090,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     playerRoot.position.z = nextZ;
     if (!airborne && !flying) {
       playerRoot.position.y = feetY(nextX, nextZ);
-      if (!world.collision?.overlaps(nextX, nextZ, playerRoot.position.y, 0.35)) {
+      if (!activeWorld.collision?.overlaps(nextX, nextZ, playerRoot.position.y, 0.35)) {
         lastSafe = { x: nextX, z: nextZ, y: playerRoot.position.y };
       }
     }
@@ -1163,8 +1164,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     let camX = headX + Math.sin(yaw) * camDist;
     let camY = playerRoot.position.y + camH;
     let camZ = headZ + Math.cos(yaw) * camDist;
-    if (world.collision?.segmentHit) {
-      const hit = world.collision.segmentHit(headX, headY, headZ, camX, camY, camZ);
+    if (activeWorld.collision?.segmentHit) {
+      const hit = activeWorld.collision.segmentHit(headX, headY, headZ, camX, camY, camZ);
       if (hit && hit.t < 0.92) {
         const dist = Math.hypot(camX - headX, camY - headY, camZ - headZ) || 1;
         const stop = Math.min(dist * 0.92, Math.max(1.7, dist * (hit.t - 0.07)));
@@ -1218,6 +1219,15 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     }
   }
 
+  function setWorld(next) {
+    if (!next) return;
+    activeWorld = next;
+    lastSafe = {
+      x: playerRoot.position.x,
+      z: playerRoot.position.z,
+      y: playerRoot.position.y
+    };
+  }
   function setYaw(v) { yaw = v; }
   function getYaw() { return yaw; }
   function getFacing() { return playerRoot.rotation.y; }
@@ -1228,11 +1238,11 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   function resetView() {
     syncCameraToFacing();
     applyZoomScale(0.78, { toastChange: false });
-    const spawn = world.config?.spawn || { x: 0, z: -2 };
+    const spawn = activeWorld.config?.spawn || { x: 0, z: -2 };
     let x = lastSafe?.x ?? spawn.x ?? 0;
     let z = lastSafe?.z ?? spawn.z ?? 0;
     let y = feetY(x, z);
-    if (world.collision?.overlaps(x, z, y, 0.45)) {
+    if (activeWorld.collision?.overlaps(x, z, y, 0.45)) {
       x = spawn.x || 0;
       z = spawn.z ?? -2;
       y = feetY(x, z);
@@ -1258,7 +1268,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   function setCharacter(c) { activeCharacter = c; }
   function isFlying() { return flying; }
   function setFlying(v) {
-    const groundY = world.sampleHeight(playerRoot.position.x, playerRoot.position.z);
+    const groundY = activeWorld.sampleHeight(playerRoot.position.x, playerRoot.position.z);
     if (v) enterFly(groundY);
     else exitFly(groundY);
   }
@@ -1315,7 +1325,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   applyZoomScale(zoomScale, { toastChange: false });
 
   return {
-    update, setYaw, getYaw, getFacing, syncCameraToFacing, resetView, setCharacter,
+    update, setWorld, getWorld: () => activeWorld, setYaw, getYaw, getFacing, syncCameraToFacing, resetView, setCharacter,
     queueAttack, bindAttack, bumpShake,
     getFlyStamina: () => flyStamina / FLY_STAMINA_MAX,
     bindStick, bindInteract, bindJump, bindFly, bindDescend, bindNavSurface,

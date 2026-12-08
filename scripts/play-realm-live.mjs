@@ -167,5 +167,101 @@ await page.screenshot({ path: `${OUT}/live-hud-427.png` });
 
 const realErrors = errors.filter((line) => !/favicon|blob:nodedata|Couldn't load texture/i.test(line));
 if (realErrors.length) console.log('console', realErrors.slice(0, 8));
+
+await page.goto('about:blank');
+const zone = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const zoneErrors = [];
+zone.on('pageerror', (err) => zoneErrors.push(String(err)));
+await zone.addInitScript(() => {
+  localStorage.setItem('realmQuestProgress', JSON.stringify({
+    schemaVersion: 1,
+    xp: 40,
+    completedMissions: ['plaza_briefing'],
+    activeMissionId: 'forest_relics',
+    relics: 0,
+    wins: 1,
+    avatarId: 'ren_kai',
+    flags: { tutorialDone: true },
+    inventory: []
+  }));
+});
+await zone.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&hero=vrm&splat=on', { waitUntil: 'domcontentloaded' });
+await zone.click('#play-now');
+await zone.waitForFunction(() => window.__realmDebug?.hero && window.__realmDebug.world?.markers?.['splat-gate'], null, { timeout: 25000 });
+await zone.evaluate(() => {
+  const dbg = window.__realmDebug;
+  const gate = dbg.world.markers['splat-gate'];
+  dbg.playerRoot.position.set(gate.position.x, gate.position.y, gate.position.z + 1.2);
+});
+await zone.keyboard.press('KeyE');
+await zone.waitForFunction(() => {
+  const group = window.__realmDebug?.scene?.getObjectByName('forest-clearing');
+  return group && group.visible;
+}, null, { timeout: 40000 });
+await zone.waitForTimeout(800);
+const perf = await zone.evaluate(async () => {
+  const dbg = window.__realmDebug;
+  const samples = [];
+  let last = performance.now();
+  await new Promise((resolve) => {
+    const step = (now) => {
+      samples.push(now - last);
+      last = now;
+      if (samples.length < 12) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+  samples.sort((a, b) => a - b);
+  const mid = samples[Math.floor(samples.length / 2)];
+  const original = dbg.explorer.update.bind(dbg.explorer);
+  dbg.explorer.update = (dt) => {
+    const input = original(dt);
+    if (window.__shot) {
+      const p = dbg.playerRoot.position;
+      dbg.camera.position.set(p.x + 2.4, p.y + 1.7, p.z + 2.6);
+      dbg.camera.lookAt(p.x, p.y + 1.05, p.z);
+    }
+    return input;
+  };
+  const relic = dbg.explorer.getWorld().relics[0];
+  dbg.playerRoot.position.set(relic.position.x, relic.position.y - 0.7, relic.position.z + 0.8);
+  window.__shot = true;
+  return { medianMs: mid, frames: samples.length };
+});
+console.log('splatFrame', JSON.stringify(perf));
+await zone.waitForTimeout(250);
+await zone.screenshot({ path: `${OUT}/live-forest-clearing.png` });
+await zone.evaluate(() => {
+  const dbg = window.__realmDebug;
+  window.__shot = false;
+  const relic = dbg.explorer.getWorld().relics.find((item) => !item.userData.taken);
+  dbg.playerRoot.position.set(relic.position.x, dbg.explorer.getWorld().groundY(relic.position.x, relic.position.z), relic.position.z + 0.6);
+});
+await zone.keyboard.press('KeyE');
+await zone.waitForTimeout(15000);
+const taken = await zone.evaluate(() => window.__realmDebug.explorer.getWorld().relics.filter((item) => item.userData.taken).length);
+console.log('collected', taken);
+if (taken < 1) throw new Error('could not collect a clearing relic');
+await zone.evaluate(() => {
+  const dbg = window.__realmDebug;
+  const exit = dbg.explorer.getWorld().markers.exit;
+  const x = exit.position.x;
+  const z = exit.position.z + 0.4;
+  dbg.playerRoot.position.set(x, dbg.explorer.getWorld().groundY(x, z), z);
+});
+await zone.keyboard.press('KeyE');
+await zone.waitForTimeout(15000);
+const back = await zone.evaluate(() => {
+  const group = window.__realmDebug.scene.getObjectByName('forest-clearing');
+  return {
+    clearing: !!group?.visible,
+    terra: window.__realmDebug.world.root.visible,
+    toast: document.getElementById('toast')?.textContent || ''
+  };
+});
+console.log('exit', JSON.stringify(back));
+if (back.clearing || !back.terra) throw new Error(`exit portal did not return (${back.toast})`);
+if (zoneErrors.length) console.log('zoneErrors', zoneErrors.slice(0, 6));
 console.log('PLAY_OK');
 await browser.close();

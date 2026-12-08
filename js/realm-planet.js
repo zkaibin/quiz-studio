@@ -830,6 +830,28 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   ringPost.position.set(lessonRingPos.x, groundY(lessonRingPos.x, lessonRingPos.z) + 1.6, lessonRingPos.z);
   root.add(tutorialRing, ringPost);
 
+  const gate = new THREE.Group();
+  gate.name = 'splat-gate';
+  gate.userData = { id: 'splat-gate', label: 'Forest clearing', kind: 'splat' };
+  const gateX = 48;
+  const gateZ = 26;
+  const gateY = groundY(gateX, gateZ);
+  gate.position.set(gateX, gateY, gateZ);
+  const gateRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.35, 0.08, 10, 28),
+    new THREE.MeshBasicMaterial({ color: 0x86efac })
+  );
+  gateRing.position.y = 1.45;
+  const gateGlow = new THREE.Mesh(
+    new THREE.CircleGeometry(1.2, 24),
+    new THREE.MeshBasicMaterial({ color: 0xbbf7d0, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+  );
+  gateGlow.position.y = 1.45;
+  gate.add(gateRing, gateGlow);
+  gate.traverse((obj) => { obj.frustumCulled = false; });
+  root.add(gate);
+  markers['splat-gate'] = gate;
+
   const trainingDummy = buildTrainingDummy();
   trainingDummy.position.set(4.6, groundY(4.6, 8.5), 8.5);
   trainingDummy.visible = false;

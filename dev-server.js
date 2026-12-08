@@ -21,7 +21,9 @@ const mimeTypes = {
   '.ico': 'image/x-icon',
   '.vrm': 'model/gltf-binary',
   '.glb': 'model/gltf-binary',
-  '.gltf': 'model/gltf+json'
+  '.gltf': 'model/gltf+json',
+  '.spz': 'application/octet-stream',
+  '.sog': 'application/octet-stream'
 };
 
 const server = http.createServer((req, res) => {
