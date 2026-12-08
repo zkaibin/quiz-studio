@@ -1,8 +1,22 @@
 // Procedural Realm Quest characters — cartoon toon shading, clear neck, male/female kits.
 import * as THREE from './vendor/three/three.module.min.js';
+import { mergeGeometries } from './vendor/three/BufferGeometryUtils.js';
 
 /** Shared 3-step cel shade ramp (black / mid / lit) for MeshToonMaterial. */
 let sharedGradientMap = null;
+const MATERIAL_CACHE = new Map();
+let sharedOutlineMaterial = null;
+
+function outlineMaterial() {
+  if (sharedOutlineMaterial) return sharedOutlineMaterial;
+  sharedOutlineMaterial = new THREE.MeshBasicMaterial({
+    color: 0x1a1520,
+    side: THREE.BackSide
+  });
+  sharedOutlineMaterial.userData.shared = true;
+  return sharedOutlineMaterial;
+}
+
 function toonGradientMap() {
   if (sharedGradientMap) return sharedGradientMap;
   const data = new Uint8Array([
@@ -19,21 +33,33 @@ function toonGradientMap() {
 }
 
 function mat(color, opts = {}) {
-  if (opts.basic) {
-    return new THREE.MeshBasicMaterial({
+  const key = [
+    color,
+    opts.basic ? 1 : 0,
+    opts.emissive || 0,
+    opts.emissiveIntensity || 0,
+    opts.transparent ? 1 : 0,
+    opts.opacity ?? 1,
+    opts.depthWrite === false ? 0 : 1
+  ].join('|');
+  const cached = MATERIAL_CACHE.get(key);
+  if (cached) return cached;
+  const material = opts.basic
+    ? new THREE.MeshBasicMaterial({
       color,
       transparent: !!opts.transparent,
       opacity: opts.opacity ?? 1,
       depthWrite: opts.depthWrite !== false
+    })
+    : new THREE.MeshToonMaterial({
+      color,
+      gradientMap: toonGradientMap(),
+      emissive: opts.emissive ?? 0x000000,
+      emissiveIntensity: opts.emissiveIntensity ?? 0
     });
-  }
-  // Cartoon look via Three.js MeshToonMaterial + stepped gradientMap
-  return new THREE.MeshToonMaterial({
-    color,
-    gradientMap: toonGradientMap(),
-    emissive: opts.emissive ?? 0x000000,
-    emissiveIntensity: opts.emissiveIntensity ?? 0
-  });
+  material.userData.shared = true;
+  MATERIAL_CACHE.set(key, material);
+  return material;
 }
 
 function limb(geo, material, name) {
@@ -47,13 +73,7 @@ function limb(geo, material, name) {
 /** Soft black outline (inverted hull) for cartoon edges. */
 function withOutline(mesh, scale = 1.06) {
   if (!mesh?.geometry) return mesh;
-  const outline = new THREE.Mesh(
-    mesh.geometry,
-    new THREE.MeshBasicMaterial({
-      color: 0x1a1520,
-      side: THREE.BackSide
-    })
-  );
+  const outline = new THREE.Mesh(mesh.geometry, outlineMaterial());
   outline.name = `${mesh.name || 'mesh'}_outline`;
   outline.scale.setScalar(scale);
   outline.castShadow = false;
@@ -816,6 +836,55 @@ function buildFace(head, {
   }
 }
 
+/** Bake a static prop group (hair) into one mesh per material. Keeps object names for tests. */
+function mergeStaticGroup(group) {
+  if (!group?.traverse) return;
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const buckets = new Map();
+  const names = [];
+  group.traverse((obj) => {
+    if (obj !== group && obj.name) names.push(obj.name);
+    if (!obj.isMesh || !obj.geometry || obj.material === sharedOutlineMaterial) return;
+    let geo = null;
+    try { geo = obj.geometry.clone(); } catch { geo = null; }
+    if (!geo) return;
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, obj.matrixWorld));
+    const key = obj.material?.uuid || 'm';
+    if (!buckets.has(key)) buckets.set(key, { mat: obj.material, geos: [] });
+    buckets.get(key).geos.push(geo);
+  });
+  if (buckets.size === 0) return;
+  const built = [];
+  for (const { mat, geos } of buckets.values()) {
+    let merged = null;
+    try { merged = mergeGeometries(geos, false); } catch { merged = null; }
+    if (!merged) {
+      geos.forEach((g) => g.dispose?.());
+      built.forEach((mesh) => mesh.geometry.dispose());
+      return;
+    }
+    geos.forEach((g) => g.dispose?.());
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    built.push(mesh);
+  }
+  const oldGeos = new Set();
+  group.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) oldGeos.add(obj.geometry);
+  });
+  for (const child of [...group.children]) group.remove(child);
+  for (const geo of oldGeos) geo.dispose?.();
+  for (const mesh of built) group.add(withOutline(mesh, 1.04));
+  for (const name of names) {
+    if (!name || group.getObjectByName(name)) continue;
+    const keep = new THREE.Object3D();
+    keep.name = name;
+    group.add(keep);
+  }
+}
+
 /**
  * Build a stylized cartoon humanoid from a visual kit.
  * @returns {{ root, setAnim, animate, setFacing, dispose, height, kind, figure }}
@@ -1054,6 +1123,7 @@ export function buildRealmCharacter(def = {}) {
     : (figure === 'feminine' ? 'long' : 'short');
   const hairMesh = HAIR_BUILDERS[hairStyle](hair, figure);
   hairMesh.name = 'hair';
+  mergeStaticGroup(hairMesh);
   // Crown placement — do not bury the face
   hairMesh.position.y = 0.02 * buildScale;
   hairMesh.scale.setScalar(buildScale * metrics.head);
@@ -1383,9 +1453,9 @@ export function buildRealmCharacter(def = {}) {
     if (pose === 'punch') {
       const t = Math.min(1, attackT / 0.28);
       const strike = t < 0.5 ? t * 2 : (1 - t) * 2;
-      rightArm.upper.rotation.set(-1.4 * strike, -0.2, -0.3);
-      rightArm.forearm.rotation.x = -0.4 * strike;
-      torso.rotation.y = 0.35 * strike * facing;
+      rightArm.upper.rotation.set(-1.7 * strike, -0.35, -0.55);
+      rightArm.forearm.rotation.x = -0.7 * strike;
+      torso.rotation.y = 0.55 * strike * facing;
       hips.rotation.y = 0.2 * strike * facing;
       leftArm.upper.rotation.x = 0.3;
       if (t >= 1) setAnim(moving ? 'walk' : 'idle');
@@ -1451,11 +1521,11 @@ export function buildRealmCharacter(def = {}) {
   }
 
   function dispose() {
+    const seen = new Set();
     root.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
-      if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+      if (obj.geometry && !seen.has(obj.geometry.uuid)) {
+        seen.add(obj.geometry.uuid);
+        obj.geometry.dispose();
       }
     });
   }

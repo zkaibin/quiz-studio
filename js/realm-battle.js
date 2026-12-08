@@ -5,6 +5,7 @@ import {
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH
 } from './realm-combat.js';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js';
+import { sfx, unlockAudio } from './realm-audio.js';
 
 /**
  * Run a one-shot boss fight inside `hostEl`.
@@ -54,6 +55,39 @@ export async function runRealmBattle({
   const onKeyUp = (e) => { keys[e.code] = false; };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  unlockAudio();
+
+  const touchMap = [
+    ['battle-punch', 'KeyJ'],
+    ['battle-kick', 'KeyK'],
+    ['battle-special', 'KeyO'],
+    ['battle-guard', 'ShiftLeft']
+  ];
+  const touchCleanups = [];
+  const battleTouch = document.getElementById('battle-touch');
+  if (battleTouch) battleTouch.hidden = false;
+  for (const [id, code] of touchMap) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    const down = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      keys[code] = true;
+      unlockAudio();
+    };
+    const up = (e) => {
+      e?.preventDefault?.();
+      keys[code] = false;
+    };
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    touchCleanups.push(() => {
+      btn.removeEventListener('pointerdown', down);
+      btn.removeEventListener('pointerup', up);
+      btn.removeEventListener('pointercancel', up);
+    });
+  }
 
   function syncHuman(f) {
     f.input.left = !!(keys.KeyA || keys.ArrowLeft);
@@ -91,6 +125,9 @@ export async function runRealmBattle({
   let ended = null;
   let raf = 0;
   let last = performance.now();
+  let hitStop = 0;
+  let shake = 0;
+  let prevAttack = null;
 
   function paintHud() {
     if (!hud) return;
@@ -111,20 +148,32 @@ export async function runRealmBattle({
 
   function frame(now) {
     if (ended) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const realDt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    timeLeft -= dt;
+    timeLeft -= realDt;
+    if (hitStop > 0) hitStop = Math.max(0, hitStop - realDt);
+    const dt = hitStop > 0 ? 0 : realDt;
 
     syncHuman(p1);
-    updateCombatCpu(p2, p1, cpuDifficulty);
+    if (dt > 0) updateCombatCpu(p2, p1, cpuDifficulty);
     updateCombatant(p1, dt, stage.bounds);
     updateCombatant(p2, dt, stage.bounds);
-    resolveRealmCombat(p1, p2, fx, dt);
-    fx.update(dt);
+    if (p1.attackId && p1.attackTimer > 0 && p1.attackId !== prevAttack) sfx.swing();
+    prevAttack = p1.attackTimer > 0 ? p1.attackId : null;
+    const hits = resolveRealmCombat(p1, p2, fx, dt) || [];
+    if (hits.length) {
+      hitStop = 0.07;
+      shake = 0.28;
+      sfx.hit();
+    }
+    fx.update(realDt);
 
     const midX = (p1.x + p2.x) * 0.5;
     const midY = Math.max(p1.y, p2.y) * 0.5 + 1.3;
-    camera.position.set(midX, midY + 4.8, 13.5);
+    const jx = (Math.random() - 0.5) * shake;
+    const jy = (Math.random() - 0.5) * shake;
+    shake *= Math.max(0, 1 - realDt * 8);
+    camera.position.set(midX + jx, midY + 4.8 + jy, 13.5);
     camera.lookAt(midX, midY, 0);
 
     paintHud();
@@ -155,6 +204,8 @@ export async function runRealmBattle({
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('resize', resize);
+  touchCleanups.forEach((fn) => fn());
+  if (battleTouch) battleTouch.hidden = true;
   disposeCombatant(p1, scene);
   disposeCombatant(p2, scene);
   stage.dispose();

@@ -17,6 +17,10 @@ import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
 import { lockBrowserZoom } from './realm-browser-zoom.js';
+import { sfx, unlockAudio } from './realm-audio.js';
+import {
+  tutorialSkipped, tutorialStep, tutorialInfo, nextTutorialStep, markTutorial
+} from './realm-tutorial.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -68,14 +72,97 @@ let positionSaveAcc = 0;
 let googleTiles = null;
 let minimap = null;
 let unlockBrowserZoom = null;
+let explorePaused = false;
+let flyLessonDist = 0;
+const sparkles = [];
 
 function toast(msg) {
   if (!els.toast) return;
-  els.toast.textContent = msg;
-  els.toast.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => els.toast.classList.remove('show'), 2600);
+  if (!msg) {
+    els.toast.classList.remove('show');
+    return;
+  }
+  els.toast.textContent = msg;
+  const lesson = $('tutorial');
+  els.toast.style.top = lesson && !lesson.hidden ? '210px' : '';
+  els.toast.classList.add('show');
+  toast._t = setTimeout(() => els.toast.classList.remove('show'), 2200);
   runtime?.bus.emit(RealmEvents.TOAST, { message: msg });
+}
+
+function floatText(text, cls) {
+  const host = document.querySelector('.realm-game');
+  if (!host) return;
+  const el = document.createElement('div');
+  el.className = `pop-float ${cls || ''}`;
+  el.textContent = text;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 1200);
+}
+
+function grantXp(amount) {
+  const before = levelFromXp(progress.xp).level;
+  progress = awardXp(progress, amount);
+  const after = levelFromXp(progress.xp).level;
+  floatText(`+${amount} XP`, 'xp-pop');
+  sfx.xp();
+  if (after > before) {
+    floatText(`Level ${after}!`, 'level-pop');
+    sfx.level();
+  }
+  paintProgressHud();
+  runtime?.bus.emit(RealmEvents.PROGRESS, progress);
+  return progress;
+}
+
+function burst(x, y, z, color = 0xfde68a) {
+  if (!scene) return;
+  for (let i = 0; i < 8; i++) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 5, 4),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 })
+    );
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    sparkles.push({
+      mesh,
+      vx: (Math.random() - 0.5) * 3.5,
+      vy: 1.8 + Math.random() * 2.4,
+      vz: (Math.random() - 0.5) * 3.5,
+      life: 0.55
+    });
+  }
+}
+
+function paintTutorial() {
+  const banner = $('tutorial');
+  if (!banner) return;
+  const show = mode === 'explore' && !explorePaused && !tutorialSkipped(progress);
+  banner.hidden = !show;
+  if (!show) return;
+  const info = tutorialInfo(tutorialStep(progress));
+  const kicker = $('tutorial-kicker');
+  const title = $('tutorial-title');
+  const body = $('tutorial-body');
+  if (kicker) kicker.textContent = info.kicker;
+  if (title) title.textContent = info.title;
+  if (body) body.textContent = info.body;
+}
+
+function advanceTutorial() {
+  const next = nextTutorialStep(tutorialStep(progress));
+  if (!next) {
+    progress = markTutorial(progress, 'done', true);
+    progress = saveProgress(progress);
+    sfx.level();
+    toast('Lesson done. Follow the arrow to the Realm Guide.');
+  } else {
+    progress = markTutorial(progress, next, false);
+    progress = saveProgress(progress);
+    sfx.ui();
+  }
+  paintTutorial();
 }
 
 function currentAvatar() {
@@ -217,24 +304,66 @@ async function startExplore() {
     renderer.shadowMap.enabled = true;
     els.scene.appendChild(renderer.domElement);
 
-    world = createRealmWorld({
+    const loading = $('loading-overlay');
+    const loadingBar = $('loading-bar');
+    const loadingLabel = $('loading-label');
+    if (loading) {
+      loading.classList.remove('hidden');
+      loading.hidden = false;
+    }
+    world = await createRealmWorld({
       scene,
-      worldConfig: runtime?.content?.world || null
+      worldConfig: runtime?.content?.world || null,
+      onProgress: (amount, text) => {
+        if (loadingBar) loadingBar.style.transform = `scaleX(${Math.max(0.04, Math.min(1, amount))})`;
+        if (loadingLabel) loadingLabel.textContent = text || 'Building the realm';
+      }
     });
+    if (loading) {
+      loading.classList.add('hidden');
+      loading.hidden = true;
+    }
 
-    const spawn = progress.lastPosition || runtime?.content?.world?.spawn || { x: 0, z: 2 };
+    const intro = !tutorialSkipped(progress);
+    const spawn = (!intro && progress.lastPosition) || runtime?.content?.world?.spawn || { x: 0, z: -2 };
     playerRoot = new THREE.Group();
-    playerRoot.position.set(
-      spawn.x || 0,
-      world.sampleHeight(spawn.x || 0, spawn.z || 2),
-      spawn.z || 2
-    );
+    const sx = spawn.x || 0;
+    const sz = spawn.z ?? -2;
+    playerRoot.position.set(sx, world.groundY ? world.groundY(sx, sz) : world.sampleHeight(sx, sz), sz);
     if (spawn.yaw) playerRoot.rotation.y = spawn.yaw;
     scene.add(playerRoot);
 
-    explorer = createExplorer({ camera, playerRoot, world, character: null });
+    explorer = createExplorer({
+      camera,
+      playerRoot,
+      world,
+      character: null,
+      hooks: {
+        onSwing: () => sfx.swing(),
+        onJump: () => sfx.jump(),
+        onLand: () => sfx.land(),
+        onFlyStart: () => sfx.fly(),
+        onMelee: (hit) => {
+          const dummy = world.trainingDummy;
+          const dx = (dummy?.position.x || 0) - hit.x;
+          const dz = (dummy?.position.z || 0) - hit.z;
+          const dist = Math.hypot(dx, dz);
+          if (dummy && dist < hit.reach + 0.5) {
+            dummy.userData.hits = (dummy.userData.hits || 0) + 1;
+            dummy.userData.hp = Math.max(0, (dummy.userData.hp ?? 3) - 1);
+            dummy.rotation.z = (Math.random() - 0.5) * 0.5;
+            burst(dummy.position.x, dummy.position.y + 1.6, dummy.position.z, 0xfca5a5);
+            floatText(dummy.userData.hp > 0 ? 'Hit!' : 'Down!', 'hit-pop');
+            sfx.hit();
+          } else {
+            floatText('Whoosh', 'hit-pop');
+          }
+        }
+      }
+    });
     explorer.bindStick(els.touchStick);
     explorer.bindInteract(els.touchInteract);
+    explorer.bindAttack?.($('touch-attack'));
     explorer.bindJump?.($('touch-jump'));
     explorer.bindDescend?.($('touch-descend'));
     explorer.bindZoomControls?.({
@@ -280,7 +409,7 @@ async function startExplore() {
       key: resolveGoogleMapsKey()
     }).then((layer) => {
       googleTiles = layer;
-      if (layer?.message) toast(layer.message);
+      if (layer?.ok && layer?.message) toast(layer.message);
     });
 
     runtime?.spawnLocalPlayer({
@@ -303,10 +432,11 @@ async function startExplore() {
   last = performance.now();
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(exploreFrame);
+  paintTutorial();
   const netMode = runtime?.config?.netMode || 'solo';
-  toast(netMode === 'solo'
-    ? 'Explore the realm — press E near markers'
-    : `Online mode: ${netMode}`);
+  if (tutorialSkipped(progress)) {
+    toast(netMode === 'solo' ? 'Follow the gold arrow.' : `Online mode: ${netMode}`);
+  }
 }
 
 function resizeExplore() {
@@ -320,7 +450,7 @@ function resizeExplore() {
 
 function advanceMission(mission, extra = {}) {
   progress = completeMission(progress, mission.id);
-  progress = awardXp(progress, mission.xp || 0);
+  if (mission.xp) grantXp(mission.xp);
   if (mission.unlocks) progress.activeMissionId = mission.unlocks;
   else progress.activeMissionId = nextMissionId(progress);
   Object.assign(progress.flags, extra.flags || {});
@@ -345,6 +475,8 @@ function tryInteract() {
     relic.visible = false;
     progress.relics += 1;
     progress = saveProgress(progress);
+    burst(relic.position.x, relic.position.y, relic.position.z, 0xc4b5fd);
+    sfx.pickup();
     toast(`Relic found (${progress.relics})`);
     if (mission?.kind === 'collect' && progress.relics >= mission.collectNeed) {
       advanceMission(mission);
@@ -375,15 +507,19 @@ function tryInteract() {
   if (bossId) {
     runtime?.net.sendIntent({ type: 'interact', targetId: id, bossId });
     const bossMission = MISSIONS.find((m) => m.bossId === bossId);
-    if (bossMission && progress.activeMissionId === bossMission.id) {
+    const firstRival = bossId === 'city_echo';
+    const ready = firstRival
+      || (bossMission && (
+        progress.activeMissionId === bossMission.id
+        || progress.completedMissions.includes(bossMission.id)
+      ));
+    if (ready) {
       beginBattle(bossId);
       return;
     }
-    if (bossMission && progress.completedMissions.includes(bossMission.id)) {
-      toast('Echo already defeated — rematch from Missions');
-      return;
-    }
-    toast('This echo awakens later in your mission path');
+    toast(bossMission
+      ? `${bossMission.title} is later. Follow the gold arrow.`
+      : 'That rival is not ready.');
     return;
   }
 
@@ -421,17 +557,40 @@ function syncRemotePresence() {
 }
 
 function exploreFrame(now) {
-  if (mode !== 'explore') return;
+  if (mode !== 'explore' || explorePaused) return;
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const input = explorer.update(dt);
-  world.update(now * 0.001);
+  world.update(now * 0.001, playerRoot.position);
   googleTiles?.update?.();
+  for (let i = sparkles.length - 1; i >= 0; i--) {
+    const s = sparkles[i];
+    s.life -= dt;
+    s.vy -= 6 * dt;
+    s.mesh.position.x += s.vx * dt;
+    s.mesh.position.y += s.vy * dt;
+    s.mesh.position.z += s.vz * dt;
+    s.mesh.material.opacity = Math.max(0, s.life * 1.6);
+    if (s.life <= 0) {
+      scene.remove(s.mesh);
+      s.mesh.geometry.dispose();
+      sparkles.splice(i, 1);
+    }
+  }
+
+  const flyBar = $('fly-bar');
+  const flyFill = $('fly-fill');
+  if (flyBar && flyFill) {
+    const stamina = input.flyStamina ?? 1;
+    flyBar.hidden = !(explorer.isFlying?.() || stamina < 0.98);
+    flyFill.style.transform = `scaleX(${Math.max(0, Math.min(1, stamina))})`;
+  }
+  $('speed-lines')?.classList.toggle('on', !!input.sprinting);
 
   if (input.flyToggled) {
     toast(explorer.isFlying?.()
-      ? 'Flying — keep holding Jump/Space to stay up · release to land'
-      : 'Landed');
+      ? 'Flying. You go where the camera looks. A/D turn. Tap Space to land.'
+      : (input.flyEmpty ? 'Out of flight energy. It refills on the ground.' : 'Landed'));
   }
   if (input.zoomChanged) {
     toast(`Camera · ${input.zoomLabel || explorer.getZoom?.()?.label || 'view'}`);
@@ -450,6 +609,33 @@ function exploreFrame(now) {
   }
   minimap?.update?.(dt);
 
+  if (
+    mission?.kind === 'collect'
+    && !progress.completedMissions.includes(mission.id)
+    && progress.relics >= (mission.collectNeed || 3)
+  ) {
+    advanceMission(mission);
+  }
+
+  if (!tutorialSkipped(progress) && playerRoot) {
+    const step = tutorialStep(progress);
+    const px = playerRoot.position.x;
+    const pz = playerRoot.position.z;
+    if (step === 'walk' && world.lessonRing) {
+      if (Math.hypot(px - world.lessonRing.x, pz - world.lessonRing.z) < 2.8) advanceTutorial();
+    } else if (step === 'run' && input.sprinting) {
+      advanceTutorial();
+    } else if (step === 'jump' && input.jumpPressed) {
+      advanceTutorial();
+    } else if (step === 'fly' && explorer.isFlying?.()) {
+      flyLessonDist += Math.hypot(explorer.velocity?.x || 0, explorer.velocity?.z || 0) * dt;
+      if (flyLessonDist > 10) advanceTutorial();
+    } else if (step === 'dummy' && (world.trainingDummy?.userData.hits || 0) > 0) {
+      advanceTutorial();
+    }
+  }
+  paintTutorial();
+
   // Auto-pickup relics when close (collect missions feel less fiddly)
   if (mission?.kind === 'collect' && world?.relics) {
     const autoRelic = explorer.nearestRelic(world.relics, 6);
@@ -459,6 +645,8 @@ function exploreFrame(now) {
       progress.relics += 1;
       progress = saveProgress(progress);
       toast(`Relic found (${progress.relics})`);
+      burst(autoRelic.position.x, autoRelic.position.y, autoRelic.position.z, 0xc4b5fd);
+      sfx.pickup();
       if (progress.relics >= (mission.collectNeed || 3)) advanceMission(mission);
       paintProgressHud();
     }
@@ -550,8 +738,6 @@ function exploreFrame(now) {
   if (near) {
     els.prompt.hidden = false;
     els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
-    // Avoid stacking with the nearby waypoint chip
-    if (els.waypointHud) els.waypointHud.hidden = true;
   } else {
     els.prompt.hidden = true;
   }
@@ -564,6 +750,9 @@ function exploreFrame(now) {
 
 async function beginBattle(bossId) {
   mode = 'battle';
+  explorePaused = false;
+  const tutorialEl = $('tutorial');
+  if (tutorialEl) tutorialEl.hidden = true;
   runtime?.bus.emit(RealmEvents.MODE, { mode });
   runtime?.bus.emit(RealmEvents.BATTLE_START, { bossId });
   runtime?.net.sendIntent({ type: 'battle', bossId, op: 'challenge' });
@@ -626,8 +815,7 @@ async function beginBattle(bossId) {
     if (mission && !progress.completedMissions.includes(mission.id)) {
       advanceMission(mission);
     } else if (boss) {
-      progress = awardXp(progress, boss.xpReward);
-      paintProgressHud();
+      grantXp(boss.xpReward || 0);
     }
     progress = saveProgress(progress);
   } else if (outcome.result === 'draw') {
@@ -696,8 +884,47 @@ function closeAvatarOverlay() {
 }
 
 function wireUi() {
+  $('play-now')?.addEventListener('click', async () => {
+    unlockAudio();
+    const btn = $('play-now');
+    if (btn) btn.disabled = true;
+    try {
+      showOverlay(null);
+      await startExplore();
+    } catch (err) {
+      console.error(err);
+      toast('The realm could not start. Try again.');
+      showOverlay('welcome');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
   $('enter-avatar')?.addEventListener('click', () => {
     openAvatarOverlay({ fromExplore: false });
+  });
+
+  $('tutorial-skip')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    progress = markTutorial(progress, 'done', true);
+    progress = saveProgress(progress);
+    paintTutorial();
+    sfx.ui();
+    toast('Lesson skipped. Follow the gold arrow.');
+  });
+
+  $('reset-view')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    explorer?.resetView?.();
+    toast('View reset');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && mode === 'explore' && !explorePaused) {
+      openMissions(e);
+    }
   });
 
   $('save-avatar')?.addEventListener('click', async () => {
@@ -731,23 +958,42 @@ function wireUi() {
     closeAvatarOverlay();
   });
 
-  const openMissions = () => {
+  const openMissions = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
     paintMissionList();
     showOverlay('missionPanel');
+    if (els.missionPanel) {
+      els.missionPanel.classList.remove('hidden');
+      els.missionPanel.hidden = false;
+    }
+    if (mode === 'explore') {
+      explorePaused = true;
+      const lesson = $('tutorial');
+      if (lesson) lesson.hidden = true;
+      cancelAnimationFrame(raf);
+    }
   };
-  $('open-missions-welcome')?.addEventListener('click', openMissions);
-  $('open-missions-hud')?.addEventListener('click', openMissions);
-  $('close-missions')?.addEventListener('click', () => {
+  const closeMissions = () => {
+    explorePaused = false;
     if (mode === 'explore' || scene) {
       mode = 'explore';
       showOverlay(null);
+      paintTutorial();
       last = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(exploreFrame);
     } else {
       showOverlay('welcome');
     }
-  });
+  };
+  for (const id of ['open-missions-welcome', 'open-missions-hud']) {
+    const btn = $(id);
+    if (!btn) continue;
+    btn.addEventListener('click', openMissions);
+    btn.addEventListener('pointerup', openMissions);
+  }
+  $('close-missions')?.addEventListener('click', closeMissions);
 
   $('resume-explore')?.addEventListener('click', async () => {
     showOverlay(null);

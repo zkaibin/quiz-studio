@@ -7,10 +7,10 @@
   "segment": 192,
   "chunkSize": 96,
   "streamRadiusChunks": 2,
-  "spawn": { "x": 0, "z": 2 },
+  "spawn": { "x": 0, "z": -2 },
   "biomes": ["city", "forest", "desert", "lake", "river", "mountain", "sea", "beach"],
   "markers": [
-    { "id": "guide", "x": 2, "z": 4, "color": "#38bdf8", "label": "Realm Guide", "kind": "npc" },
+    { "id": "guide", "x": 0, "z": 38, "color": "#38bdf8", "label": "Realm Guide", "kind": "npc" },
     { "id": "lake_dock", "x": -32, "z": 42, "color": "#2dd4bf", "label": "Lake Dock", "kind": "landmark" },
     { "id": "mountain_shrine", "x": 18, "z": 92, "color": "#fbbf24", "label": "Mountain Shrine", "kind": "landmark" },
     { "id": "boss_city", "x": 20, "z": 14, "color": "#f472b6", "label": "Street Phantom", "kind": "boss", "bossId": "city_echo" },

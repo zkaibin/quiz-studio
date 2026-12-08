@@ -37,6 +37,24 @@
       <p class="minimap-dest" id="minimap-dest-label">—</p>
     </aside>
 
+    <section id="tutorial" class="tutorial-banner" hidden>
+      <p class="tutorial-kicker" id="tutorial-kicker">1 of 5</p>
+      <h2 id="tutorial-title">Walk to the ring</h2>
+      <p id="tutorial-body">Press W and walk into the golden ring.</p>
+      <button type="button" id="tutorial-skip">Skip lesson</button>
+    </section>
+
+    <div id="speed-lines" aria-hidden="true"></div>
+
+    <section id="loading-overlay" class="overlay hidden" aria-label="Loading">
+      <div class="panel loading-panel">
+        <p class="eyebrow">Realm Quest</p>
+        <h2>Building the realm</h2>
+        <div class="bar loading-bar"><i id="loading-bar"></i></div>
+        <p class="intro" id="loading-label">Shaping the land</p>
+      </div>
+    </section>
+
     <div class="zoom-controls" id="zoom-controls" hidden aria-label="Camera zoom">
       <button type="button" id="zoom-in" title="Zoom in (double-tap)">＋</button>
       <span id="zoom-label">close</span>
@@ -49,6 +67,10 @@
         <span class="biome" id="biome-tag">CITY</span>
         <span class="biome fly" id="fly-tag" hidden>FLY</span>
       </div>
+      <div class="fly-bar" id="fly-bar" hidden>
+        <span>Flight</span>
+        <div class="bar"><i id="fly-fill"></i></div>
+      </div>
       <div class="xp-wrap">
         <div class="bar"><i id="hud-xp"></i></div>
         <small id="hud-xp-text">0 / 100 XP</small>
@@ -60,6 +82,7 @@
     <div class="hud-actions" id="hud-actions" hidden>
       <button type="button" id="open-missions-hud">Missions</button>
       <button type="button" id="open-avatar-ingame">Avatar</button>
+      <button type="button" id="reset-view">Reset view</button>
     </div>
 
     <div class="waypoint-hud" id="waypoint-hud" hidden aria-label="Mission waypoint">
@@ -104,7 +127,13 @@
         </div>
       </div>
     </section>
-    <p class="battle-hint" id="battle-hint" hidden>A/D move · W/Space jump · J punch · K kick · I dash · O special · U/Shift guard</p>
+    <p class="battle-hint" id="battle-hint" hidden>A/D move · W jump · J punch · K kick · O special · U guard</p>
+    <div class="battle-touch" id="battle-touch" hidden>
+      <button type="button" id="battle-guard">GUARD</button>
+      <button type="button" id="battle-punch">PUNCH</button>
+      <button type="button" id="battle-kick">KICK</button>
+      <button type="button" id="battle-special">SPECIAL</button>
+    </div>
 
     <div class="touch-controls" id="touch-controls" hidden aria-label="Touch explore controls">
       <div class="virtual-stick" id="virtual-stick" role="application" aria-label="Move">
@@ -113,6 +142,7 @@
       </div>
       <div class="touch-right-actions">
         <button type="button" class="touch-btn touch-descend" id="touch-descend" aria-label="Descend" hidden>↓</button>
+        <button type="button" class="touch-btn touch-attack" id="touch-attack" aria-label="Punch">PUNCH</button>
         <button type="button" class="touch-btn touch-jump" id="touch-jump" aria-label="Jump, hold to fly">JUMP</button>
         <button type="button" class="touch-btn" id="touch-interact" aria-label="Interact">E</button>
       </div>
@@ -124,22 +154,20 @@
           <p class="eyebrow">Open Virtual World</p>
           <h1>Realm <span>Quest</span></h1>
           <p class="intro">
-            Create an avatar, roam one contiguous world of cities, forests, lakes, rivers, mountains, and sea,
-            then complete missions that culminate in arena-style boss duels against legend echoes.
-            Built on a modular runtime (content packs, chunk interest, net session) ready for larger maps and multiplayer shards.
+            Walk, jump, and fly, then duel Street Phantom.
+            A short lesson shows each move. You can skip it.
           </p>
           <div class="meta-row">
             <div class="meta-chip">Level <b id="welcome-level">1</b></div>
             <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
           </div>
           <p class="intro controls-note">
-            Mini Terra (~1/100 Earth): WASD relative to camera · Shift run · Space jump · hold Space/JUMP to fly (release to land) · pinch/＋－ camera zoom (page locked; Reset view if stuck) · hold anywhere to steer (release stops; iPhone long-press callout disabled) · Q/R orbit · E interact.
-            Touch: hold-point steers the avatar only — minimap + goal arrow match camera view (not avatar facing) · stick snaps back on release.
-            Fights: J/K punch/kick · I dash · O special · U/Shift guard.
+            WASD move · Shift run · Space jump · hold Space to fly · J punch.
           </p>
         </div>
         <div class="panel-actions">
-          <button type="button" class="primary-button" id="enter-avatar">Choose / create avatar</button>
+          <button type="button" class="primary-button" id="play-now">Play</button>
+          <button type="button" class="secondary-button" id="enter-avatar">Choose avatar</button>
           <button type="button" class="secondary-button" id="open-missions-welcome">View missions</button>
           <button type="button" class="danger-button" id="reset-progress">Reset progress</button>
         </div>
@@ -180,7 +208,7 @@
         <div class="panel-scroll">
           <p class="eyebrow">Campaign</p>
           <h2>Mission path</h2>
-          <p class="intro">Explore biomes, collect relics, then duel City, Forest, and Peak echoes.</p>
+          <p class="intro">Say hello to the guide, duel Street Phantom, then keep exploring.</p>
           <ul id="mission-list"></ul>
         </div>
         <div class="panel-actions">

@@ -1,0 +1,65 @@
+// First-session lesson. Stored on progress.flags so it survives reload and can be skipped.
+
+export const TUTORIAL_STEPS = [
+  {
+    id: 'walk',
+    kicker: '1 of 5',
+    title: 'Walk to the ring',
+    body: 'Press W, or hold the ground ahead. Walk into the golden ring.'
+  },
+  {
+    id: 'run',
+    kicker: '2 of 5',
+    title: 'Run',
+    body: 'Hold Shift and move. On a phone, push the stick all the way.'
+  },
+  {
+    id: 'jump',
+    kicker: '3 of 5',
+    title: 'Jump',
+    body: 'Tap Space, or the JUMP button.'
+  },
+  {
+    id: 'fly',
+    kicker: '4 of 5',
+    title: 'Fly where you look',
+    body: 'Hold Space to take off. You fly the way the camera looks. A and D turn. Tap Space to land.'
+  },
+  {
+    id: 'dummy',
+    kicker: '5 of 5',
+    title: 'Hit the dummy',
+    body: 'Stand next to the training dummy and press J, or PUNCH.'
+  }
+];
+
+export function tutorialSkipped(progress) {
+  if (!progress) return false;
+  if (progress.flags?.tutorialDone) return true;
+  if ((progress.completedMissions || []).length > 0) return true;
+  if ((progress.wins | 0) > 0) return true;
+  return false;
+}
+
+export function tutorialStep(progress) {
+  const id = progress?.flags?.tutorialStep;
+  if (TUTORIAL_STEPS.some((s) => s.id === id)) return id;
+  return TUTORIAL_STEPS[0].id;
+}
+
+export function tutorialInfo(id) {
+  return TUTORIAL_STEPS.find((s) => s.id === id) || TUTORIAL_STEPS[0];
+}
+
+export function nextTutorialStep(id) {
+  const i = TUTORIAL_STEPS.findIndex((s) => s.id === id);
+  if (i < 0 || i >= TUTORIAL_STEPS.length - 1) return null;
+  return TUTORIAL_STEPS[i + 1].id;
+}
+
+export function markTutorial(progress, step, done = false) {
+  const flags = { ...(progress.flags || {}) };
+  flags.tutorialStep = step;
+  if (done) flags.tutorialDone = true;
+  return { ...progress, flags };
+}

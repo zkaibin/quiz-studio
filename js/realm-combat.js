@@ -108,7 +108,7 @@ function startAttack(c, id) {
 }
 
 function applyHit(attacker, defender, dmg, knock, lift = 0) {
-  if (!defender.alive || defender.invuln > 0) return;
+  if (!defender.alive || defender.invuln > 0) return 0;
   let damage = dmg;
   if (defender.guarding) {
     damage *= 0.28;
@@ -124,6 +124,7 @@ function applyHit(attacker, defender, dmg, knock, lift = 0) {
     defender.alive = false;
     defender.model.setAnim('hit');
   }
+  return damage;
 }
 
 export function updateCombatant(c, dt, bounds) {
@@ -190,6 +191,7 @@ export function updateCombatant(c, dt, bounds) {
 }
 
 export function resolveRealmCombat(a, b, fx, dt) {
+  const hits = [];
   // Melee windows
   for (const [atk, def] of [[a, b], [b, a]]) {
     if (!atk.attackId || atk.attackTimer <= 0 || atk.attackHit) continue;
@@ -205,9 +207,13 @@ export function resolveRealmCombat(a, b, fx, dt) {
     const dmg = id === 'kick' ? 14 : id === 'dash' ? 16 : id === 'special' ? 22 : 9;
     const knock = id === 'special' ? 8 : id === 'dash' ? 7 : 4.5;
     const lift = id === 'kick' ? 5 : id === 'special' ? 3 : 1.5;
-    applyHit(atk, def, dmg, knock, lift);
+    const dealt = applyHit(atk, def, dmg, knock, lift);
     fx?.flash?.(def.x, def.y + 1.1, atk.def?.visual?.aura || 0x38bdf8);
     fx?.spark?.(def.x, def.y + 1.1);
+    if (dealt > 0) {
+      fx?.number?.(def.x, def.y + 1.6, Math.round(dealt));
+      hits.push({ x: def.x, y: def.y + 1.5, dmg: dealt, victim: def.id, id });
+    }
   }
 
   // Face each other lightly
@@ -215,6 +221,7 @@ export function resolveRealmCombat(a, b, fx, dt) {
     a.facing = b.x >= a.x ? 1 : -1;
     b.facing = a.x >= b.x ? 1 : -1;
   }
+  return hits;
 }
 
 export function updateCombatCpu(cpu, foe, difficulty = 'normal') {
@@ -284,6 +291,30 @@ export function createBattleFx(scene) {
     }
   }
 
+  const numbers = [];
+  function number(x, y, value) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 80;
+    const ctx = canvas.getContext('2d');
+    ctx.font = '800 56px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.fillStyle = '#fff7ed';
+    ctx.strokeText(String(value), 80, 58);
+    ctx.fillText(String(value), 80, 58);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(canvas),
+      transparent: true,
+      depthTest: false
+    }));
+    sprite.position.set(x, y, 0.4);
+    sprite.scale.set(1.4, 0.7, 1);
+    scene.add(sprite);
+    numbers.push({ sprite, life: 0.7 });
+  }
+
   function update(dt) {
     for (let i = flashes.length - 1; i >= 0; i--) {
       const f = flashes[i];
@@ -295,6 +326,18 @@ export function createBattleFx(scene) {
         f.mesh.geometry.dispose();
         f.mesh.material.dispose();
         flashes.splice(i, 1);
+      }
+    }
+    for (let i = numbers.length - 1; i >= 0; i--) {
+      const n = numbers[i];
+      n.life -= dt;
+      n.sprite.position.y += dt * 1.4;
+      n.sprite.material.opacity = Math.max(0, n.life / 0.7);
+      if (n.life <= 0) {
+        scene.remove(n.sprite);
+        n.sprite.material.map?.dispose();
+        n.sprite.material.dispose();
+        numbers.splice(i, 1);
       }
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -327,7 +370,7 @@ export function createBattleFx(scene) {
     sparks.length = 0;
   }
 
-  return { flash, spark, update, dispose };
+  return { flash, spark, number, update, dispose };
 }
 
 export function createBattleStage(scene, biome = 'city') {
