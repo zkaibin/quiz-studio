@@ -115,20 +115,164 @@ function tintHair(vrm, amount, gold) {
   });
 }
 
-/** Local +X on these bones drops a T-pose arm. The exported idle only twists it. */
-function dropArms(clip) {
-  const tracks = clip.tracks.filter((item) => !/upper_arm\.quaternion$/.test(item.name));
-  const times = new Float32Array([0, Math.max(0.4, clip.duration * 0.5), Math.max(0.8, clip.duration)]);
-  for (const name of ['left_upper_arm', 'right_upper_arm']) {
-    const down = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.15, 0, 0));
-    const lifted = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.72, 0, 0));
-    const values = new Float32Array(12);
-    down.toArray(values, 0);
-    lifted.toArray(values, 4);
-    down.toArray(values, 8);
-    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, values));
+/**
+ * On these raw arm bones, negative local X drops a T-pose arm and local Z
+ * swings it forward and back. The exported clips only twist the bone.
+ */
+const WORLD_POSES = {
+  idle: {
+    duration: 1.6,
+    bones: {
+      leftUpperArm: [[0, -1.28, 0, -0.18], [0.8, -1.46, 0, -0.28], [1.6, -1.28, 0, -0.18]],
+      rightUpperArm: [[0, -1.28, 0, 0.18], [0.8, -1.42, 0, 0.26], [1.6, -1.28, 0, 0.18]],
+      leftLowerArm: [[0, -0.35, 0, 0], [0.8, -0.5, 0, 0], [1.6, -0.35, 0, 0]],
+      rightLowerArm: [[0, -0.35, 0, 0], [0.8, -0.48, 0, 0], [1.6, -0.35, 0, 0]]
+    }
+  },
+  walk: {
+    duration: 0.84,
+    bones: {
+      leftUpperArm: [[0, -1.12, 0, -0.9], [0.42, -1.18, 0, 0.85], [0.84, -1.12, 0, -0.9]],
+      rightUpperArm: [[0, -1.18, 0, 0.85], [0.42, -1.12, 0, -0.9], [0.84, -1.18, 0, 0.85]],
+      leftLowerArm: [[0, -0.25, 0, 0], [0.42, -0.7, 0, 0], [0.84, -0.25, 0, 0]],
+      rightLowerArm: [[0, -0.7, 0, 0], [0.42, -0.25, 0, 0], [0.84, -0.7, 0, 0]],
+      leftUpperLeg: [[0, 0.7, 0, 0], [0.42, -0.55, 0, 0], [0.84, 0.7, 0, 0]],
+      rightUpperLeg: [[0, -0.55, 0, 0], [0.42, 0.7, 0, 0], [0.84, -0.55, 0, 0]],
+      leftLowerLeg: [[0, 0.15, 0, 0], [0.42, 0.95, 0, 0], [0.84, 0.15, 0, 0]],
+      rightLowerLeg: [[0, 0.95, 0, 0], [0.42, 0.15, 0, 0], [0.84, 0.95, 0, 0]],
+      spine: [[0, 0.08, 0.08, 0], [0.42, 0.08, -0.08, 0], [0.84, 0.08, 0.08, 0]]
+    }
+  },
+  run: {
+    duration: 0.56,
+    bones: {
+      leftUpperArm: [[0, -1.0, 0, -1.15], [0.28, -1.2, 0, 1.05], [0.56, -1.0, 0, -1.15]],
+      rightUpperArm: [[0, -1.2, 0, 1.05], [0.28, -1.0, 0, -1.15], [0.56, -1.2, 0, 1.05]],
+      leftLowerArm: [[0, -0.3, 0, 0], [0.28, -0.9, 0, 0], [0.56, -0.3, 0, 0]],
+      rightLowerArm: [[0, -0.9, 0, 0], [0.28, -0.3, 0, 0], [0.56, -0.9, 0, 0]],
+      leftUpperLeg: [[0, 0.95, 0, 0], [0.28, -0.75, 0, 0], [0.56, 0.95, 0, 0]],
+      rightUpperLeg: [[0, -0.75, 0, 0], [0.28, 0.95, 0, 0], [0.56, -0.75, 0, 0]],
+      leftLowerLeg: [[0, 0.2, 0, 0], [0.28, 1.2, 0, 0], [0.56, 0.2, 0, 0]],
+      rightLowerLeg: [[0, 1.2, 0, 0], [0.28, 0.2, 0, 0], [0.56, 1.2, 0, 0]],
+      spine: [[0, 0.18, 0.1, 0], [0.28, 0.18, -0.1, 0], [0.56, 0.18, 0.1, 0]]
+    }
+  },
+  punch: {
+    duration: 0.36,
+    bones: {
+      rightUpperArm: [[0, -1.2, 0, 0.25], [0.16, -0.35, 0, 1.2], [0.36, -1.25, 0, 0.2]],
+      rightLowerArm: [[0, -0.3, 0, 0], [0.16, -0.15, 0, 0], [0.36, -0.4, 0, 0]],
+      leftUpperArm: [[0, -1.3, 0, -0.25], [0.16, -1.15, 0, -0.45], [0.36, -1.3, 0, -0.2]],
+      spine: [[0, 0, 0, 0], [0.16, 0.05, 0.35, 0], [0.36, 0, 0, 0]]
+    }
+  },
+  kick: {
+    duration: 0.42,
+    bones: {
+      rightUpperLeg: [[0, 0.1, 0, 0], [0.18, -1.35, 0, 0], [0.42, 0.15, 0, 0]],
+      rightLowerLeg: [[0, 0.15, 0, 0], [0.18, 0.45, 0, 0], [0.42, 0.2, 0, 0]],
+      leftUpperArm: [[0, -1.15, 0, -0.55], [0.18, -0.7, 0, -0.8], [0.42, -1.25, 0, -0.2]],
+      rightUpperArm: [[0, -1.25, 0, 0.2], [0.18, -1.4, 0, 0.55], [0.42, -1.25, 0, 0.2]]
+    }
+  },
+  fly: {
+    duration: 0.8,
+    bones: {
+      leftUpperArm: [[0, -0.45, 0, 0.75], [0.4, -0.3, 0, 0.95], [0.8, -0.45, 0, 0.75]],
+      rightUpperArm: [[0, -0.45, 0, -0.75], [0.4, -0.3, 0, -0.95], [0.8, -0.45, 0, -0.75]],
+      leftUpperLeg: [[0, -0.35, 0, 0], [0.8, -0.35, 0, 0]],
+      rightUpperLeg: [[0, 0.2, 0, 0], [0.8, 0.2, 0, 0]],
+      spine: [[0, 0.45, 0, 0], [0.8, 0.45, 0, 0]]
+    }
+  },
+  jump: {
+    duration: 0.4,
+    bones: {
+      leftUpperArm: [[0, 0.45, 0, -0.25], [0.4, 0.45, 0, -0.25]],
+      rightUpperArm: [[0, 0.35, 0, 0.25], [0.4, 0.35, 0, 0.25]],
+      leftUpperLeg: [[0, -0.5, 0, 0], [0.4, -0.5, 0, 0]],
+      rightUpperLeg: [[0, -0.3, 0, 0], [0.4, -0.3, 0, 0]],
+      spine: [[0, 0.12, 0, 0], [0.4, 0.12, 0, 0]]
+    }
+  },
+  dawn: {
+    duration: 1.2,
+    bones: {
+      leftUpperArm: [[0, 0.55, 0, -0.7], [0.6, 0.75, 0, -0.95], [1.2, 0.55, 0, -0.7]],
+      rightUpperArm: [[0, 0.55, 0, 0.7], [0.6, 0.75, 0, 0.95], [1.2, 0.55, 0, 0.7]],
+      leftLowerArm: [[0, -0.45, 0, 0], [0.6, -0.7, 0, 0], [1.2, -0.45, 0, 0]],
+      rightLowerArm: [[0, -0.45, 0, 0], [0.6, -0.7, 0, 0], [1.2, -0.45, 0, 0]],
+      spine: [[0, -0.08, 0, 0], [0.6, -0.14, 0, 0], [1.2, -0.08, 0, 0]]
+    }
+  },
+  guard: {
+    duration: 0.4,
+    bones: {
+      leftUpperArm: [[0, -0.7, 0, -0.95], [0.4, -0.7, 0, -0.95]],
+      rightUpperArm: [[0, -0.7, 0, 0.95], [0.4, -0.7, 0, 0.95]],
+      leftLowerArm: [[0, -0.9, 0, 0], [0.4, -0.9, 0, 0]],
+      rightLowerArm: [[0, -0.9, 0, 0], [0.4, -0.9, 0, 0]]
+    }
+  },
+  special: {
+    duration: 0.55,
+    bones: {
+      leftUpperArm: [[0, -1.15, 0, -0.3], [0.28, 0.4, 0, -0.7], [0.55, -1.2, 0, -0.25]],
+      rightUpperArm: [[0, -1.2, 0, 0.25], [0.28, -0.2, 0, 1.15], [0.55, -1.2, 0, 0.2]],
+      rightLowerArm: [[0, -0.3, 0, 0], [0.28, -0.15, 0, 0], [0.55, -0.4, 0, 0]]
+    }
+  },
+  hit: {
+    duration: 0.35,
+    bones: {
+      spine: [[0, -0.35, 0, 0], [0.35, 0, 0, 0]],
+      leftUpperArm: [[0, -0.55, 0, -0.45], [0.35, -1.3, 0, -0.2]],
+      rightUpperArm: [[0, -0.55, 0, 0.45], [0.35, -1.3, 0, 0.2]]
+    }
+  },
+  victory: {
+    duration: 0.8,
+    bones: {
+      leftUpperArm: [[0, 1.15, 0, -0.25], [0.4, 1.35, 0, -0.15], [0.8, 1.15, 0, -0.25]],
+      rightUpperArm: [[0, 1.15, 0, 0.25], [0.4, 1.35, 0, 0.15], [0.8, 1.15, 0, 0.25]]
+    }
+  },
+  dash: {
+    duration: 0.3,
+    bones: {
+      spine: [[0, 0.4, 0, 0], [0.3, 0.4, 0, 0]],
+      leftUpperArm: [[0, -0.55, 0, -0.4], [0.3, -0.55, 0, -0.4]],
+      rightUpperArm: [[0, -0.45, 0, 0.4], [0.3, -0.45, 0, 0.4]]
+    }
   }
-  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+};
+
+function neutralEuler(boneName) {
+  if (boneName === 'leftUpperArm') return [-1.32, 0, -0.16];
+  if (boneName === 'rightUpperArm') return [-1.32, 0, 0.16];
+  if (boneName === 'leftLowerArm' || boneName === 'rightLowerArm') return [-0.35, 0, 0];
+  return [0, 0, 0];
+}
+
+function eulerQuat(x, y, z, target) {
+  return target.setFromEuler(_euler.set(x, y, z));
+}
+
+const _euler = new THREE.Euler();
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+
+function sampleEuler(keys, t, fallback) {
+  const series = keys || [[0, fallback[0], fallback[1], fallback[2]]];
+  let i = 0;
+  while (i < series.length - 1 && series[i + 1][0] <= t) i += 1;
+  const a = series[i];
+  const b = series[Math.min(series.length - 1, i + 1)];
+  const span = Math.max(0.0001, b[0] - a[0]);
+  const u = THREE.MathUtils.clamp((t - a[0]) / span, 0, 1);
+  eulerQuat(a[1], a[2], a[3], _qa);
+  eulerQuat(b[1], b[2], b[3], _qb);
+  return _qa.slerp(_qb, u);
 }
 
 function calmMaterials(vrm) {
@@ -191,38 +335,76 @@ export async function loadVrmHero(def = {}) {
   root.scale.setScalar(height / builtHeight);
 
     calmMaterials(vrm);
-  const clips = new Map();
-  for (const clip of gltf.animations || []) {
-    const key = String(clip.name || '').toLowerCase().split('|')[0].trim();
-    if (!key) continue;
-    // Play on the skinned bones. vrm.update must not copy the normalized
-    // rest pose back over them, or the mesh stays in the bind T-pose.
-    clips.set(key, key === 'idle' ? dropArms(clip) : clip);
-  }
-  const mixer = new THREE.AnimationMixer(vrm.scene);
-  let clipAction = null;
-  let clipKey = '';
-  let clipHold = 0;
-  function playClip(name, dt) {
-    const clip = clips.get(name);
-    if (!clip || !vrm.humanoid) return false;
-    vrm.humanoid.autoUpdateHumanBones = false;
-    clipHold += dt;
-    const attack = name === 'punch' || name === 'kick' || name === 'special';
-    if (clipKey !== name && (attack || clipHold > 0.12 || !clipKey)) {
-      clipAction?.stop();
-      clipAction = mixer.clipAction(clip);
-      clipAction.reset().play();
-      clipAction.timeScale = attack ? Math.max(1.6, clip.duration / 0.36) : 1;
-      clipKey = name;
-      clipHold = 0;
-    }
-    mixer.update(dt);
-    return true;
-  }
 
   const bone = (name) => vrm.humanoid?.getNormalizedBoneNode(name) || null;
   const raw = (name) => vrm.humanoid?.getRawBoneNode(name) || null;
+  const poseNodes = {
+    hips: raw('hips'),
+    spine: raw('spine'),
+    chest: raw('chest'),
+    head: raw('head'),
+    leftUpperArm: raw('leftUpperArm'),
+    leftLowerArm: raw('leftLowerArm'),
+    rightUpperArm: raw('rightUpperArm'),
+    rightLowerArm: raw('rightLowerArm'),
+    leftUpperLeg: raw('leftUpperLeg'),
+    leftLowerLeg: raw('leftLowerLeg'),
+    rightUpperLeg: raw('rightUpperLeg'),
+    rightLowerLeg: raw('rightLowerLeg')
+  };
+  const mixer = new THREE.AnimationMixer(vrm.scene);
+  root.userData.mixer = mixer;
+  const poseClips = new Map();
+  for (const [name, spec] of Object.entries(WORLD_POSES)) {
+    const tracks = [];
+    for (const [boneName, node] of Object.entries(poseNodes)) {
+      if (!node) continue;
+      const series = spec.bones[boneName] || [
+        [0, ...neutralEuler(boneName)],
+        [spec.duration, ...neutralEuler(boneName)]
+      ];
+      const times = new Float32Array(series.length);
+      const values = new Float32Array(series.length * 4);
+      series.forEach((key, index) => {
+        times[index] = key[0];
+        eulerQuat(key[1], key[2], key[3], _qa).toArray(values, index * 4);
+      });
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${node.name}.quaternion`, times, values));
+    }
+    poseClips.set(name, new THREE.AnimationClip(name, spec.duration, tracks));
+  }
+  let clipAction = null;
+  let clipKey = '';
+  let poseClock = 0;
+  function writeBones(name, time) {
+    const spec = WORLD_POSES[name] || WORLD_POSES.idle;
+    const looped = ['punch', 'kick', 'special', 'dash', 'hit'].includes(name)
+      ? Math.min(time, spec.duration)
+      : ((time % spec.duration) + spec.duration) % spec.duration;
+    for (const [boneName, node] of Object.entries(poseNodes)) {
+      if (!node) continue;
+      const fallback = neutralEuler(boneName);
+      const q = sampleEuler(spec.bones[boneName], looped, fallback);
+      node.quaternion.copy(q);
+    }
+  }
+  function playClip(name, dt) {
+    const clip = poseClips.get(name) || poseClips.get('idle');
+    if (!clip || !poseNodes.leftUpperArm) return false;
+    if (vrm.humanoid) vrm.humanoid.autoUpdateHumanBones = false;
+    if (clipKey !== name) {
+      clipAction?.stop();
+      clipAction = mixer.clipAction(clip);
+      clipAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+      clipAction.timeScale = 1;
+      clipKey = name;
+      poseClock = 0;
+    }
+    poseClock += dt;
+    mixer.update(dt);
+    writeBones(name, poseClock);
+    return true;
+  }
   const hips = bone('hips');
   const spine = bone('spine');
   const chest = bone('chest');
@@ -253,6 +435,45 @@ export async function loadVrmHero(def = {}) {
   aura.position.y = 0.9;
   aura.scale.set(1, 1.7, 1);
   root.add(aura);
+
+  const auraShell = new THREE.Mesh(
+    new THREE.SphereGeometry(0.62, 20, 16),
+    new THREE.MeshBasicMaterial({
+      color: 0xf6d56a,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.BackSide
+    })
+  );
+  auraShell.name = 'ren-aura-shell';
+  auraShell.position.y = 0.95;
+  auraShell.scale.set(1.15, 1.85, 1.15);
+  root.add(auraShell);
+
+  const auraLight = new THREE.PointLight(0xf6d56a, 0, 6, 2);
+  auraLight.position.y = 1.1;
+  auraLight.name = 'ren-aura-light';
+  root.add(auraLight);
+
+  const motes = new THREE.Group();
+  motes.name = 'ren-aura-motes';
+  for (let i = 0; i < 10; i += 1) {
+    const mote = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 6),
+      new THREE.MeshBasicMaterial({
+        color: i % 2 ? 0xfff4c4 : 0x7dd3fc,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    mote.userData.orbit = i / 10;
+    motes.add(mote);
+  }
+  root.add(motes);
 
   const blast = new THREE.Mesh(
     new THREE.SphereGeometry(0.14, 16, 12),
@@ -342,22 +563,14 @@ export async function loadVrmHero(def = {}) {
       else pose = 'idle';
     }
 
-    const clipPose = powerOn && clips.has('dawn') && (pose === 'idle' || pose === 'victory') ? 'dawn' : pose;
-    if (playClip(clipPose, dt)) {
-      const targetPower = powerOn || pose === 'special' ? 1 : 0;
-      powerAmt += (targetPower - powerAmt) * Math.min(1, dt * 6);
-      tintHair(vrm, powerAmt, gold);
-      const cycle = blinkT % 3.8;
-      const blink = cycle > 3.55 ? Math.sin(((cycle - 3.55) / 0.25) * Math.PI) : 0;
-      setExpr('blink', pose === 'punch' || pose === 'special' ? 0 : blink);
-      setExpr('aa', pose === 'punch' || pose === 'special' ? 0.8 : 0);
-      setExpr('happy', pose === 'victory' ? 0.8 : 0);
-      setExpr('determined', pose === 'punch' || pose === 'special' || powerOn ? 0.85 : 0);
-      blast.scale.setScalar(0.01);
-      blast.material.opacity = 0;
-      vrm.update(dt);
-      return;
+    const clipPose = powerOn && (pose === 'idle' || pose === 'victory') ? 'dawn' : pose;
+    const clipPlayed = playClip(clipPose, dt);
+    if (clipPlayed && ['punch', 'kick', 'special', 'dash', 'hit'].includes(pose)) {
+      const limit = pose === 'kick' ? 0.42 : pose === 'special' ? 0.55 : pose === 'dash' ? 0.32 : 0.36;
+      if (attackT >= limit) setAnim(moving ? 'walk' : 'idle');
     }
+    let shout = 0;
+    if (!clipPlayed) {
     if (vrm.humanoid) vrm.humanoid.autoUpdateHumanBones = true;
     resetPose();
 
@@ -419,7 +632,6 @@ export async function loadVrmHero(def = {}) {
       aura.scale.set(1, 1.7, 1);
     }
 
-    let shout = 0;
     if (pose === 'guard') {
       poseBone(lUpper, -1.2, 0.2, 0.6);
       poseBone(rUpper, -1.2, -0.2, -0.6);
@@ -500,15 +712,31 @@ export async function loadVrmHero(def = {}) {
       if (hips) hips.position.y = hipRest.y + Math.abs(Math.sin(animT * 6)) * 0.05;
       aura.material.opacity = 0.32;
     }
+    }
 
     const targetPower = powerOn || pose === 'special' ? 1 : 0;
     powerAmt += (targetPower - powerAmt) * Math.min(1, dt * 6);
     tintHair(vrm, powerAmt, gold);
     if (powerAmt > 0.05) {
       aura.material.color.copy(gold).lerp(auraColor, 1 - powerAmt);
-      aura.material.opacity = Math.max(aura.material.opacity, 0.12 + powerAmt * 0.28);
+      const pulse = 0.5 + Math.sin(animT * 7) * 0.18;
+      aura.material.opacity = Math.max(aura.material.opacity, 0.34 + powerAmt * pulse);
+      aura.scale.set(1.35 + powerAmt * 0.45, 2.15 + powerAmt * 0.35, 1.35 + powerAmt * 0.45);
+      auraShell.material.opacity = 0.28 + powerAmt * 0.4 + Math.sin(animT * 5) * 0.08;
+      auraShell.scale.setScalar(1.2 + powerAmt * 0.55 + Math.sin(animT * 5) * 0.06);
+      auraLight.intensity = 1.4 + powerAmt * 2.4;
+      motes.children.forEach((mote, index) => {
+        const ang = animT * 1.7 + mote.userData.orbit * Math.PI * 2;
+        const radius = 0.55 + (index % 3) * 0.16;
+        mote.position.set(Math.cos(ang) * radius, 0.7 + Math.sin(ang * 1.3) * 0.45, Math.sin(ang) * radius);
+        mote.material.opacity = 0.45 + powerAmt * 0.45;
+      });
     } else {
       aura.material.color.setHex(hexOf(visual.aura, AUTHORED.aura));
+      aura.scale.set(1, 1.7, 1);
+      auraShell.material.opacity = 0;
+      auraLight.intensity = 0;
+      motes.children.forEach((mote) => { mote.material.opacity = 0; });
     }
 
     const cycle = blinkT % 3.8;
@@ -518,6 +746,7 @@ export async function loadVrmHero(def = {}) {
     setExpr('determined', Math.max(powerAmt * 0.7, pose === 'punch' || pose === 'special' ? 0.85 : 0));
 
     vrm.update(dt);
+    if (clipPlayed) writeBones(clipPose, poseClock);
   }
 
   function dispose() {
@@ -559,6 +788,7 @@ export async function loadVrmHero(def = {}) {
     dispose,
     height,
     kind: 'vrm',
+    vrmUrl: url,
     figure: visual.figure || 'masculine',
     get anim() { return anim; },
     get power() { return powerOn; }

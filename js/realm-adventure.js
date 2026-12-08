@@ -175,9 +175,9 @@ function placeDummyAhead() {
     dummy.userData.hits = 0;
   }
   const fill = dummy.getObjectByName('dummyHpFill');
-  if (fill) {
+  if (fill && !hits) {
     fill.scale.x = 1;
-    fill.position.x = 0;
+    fill.material?.color?.setHex(0x4ade80);
   }
 }
 
@@ -343,7 +343,9 @@ function attachRealmGuide() {
   const marker = world?.markers?.guide;
   if (!marker || marker.userData.guideLoaded) return;
   marker.userData.guideLoaded = true;
-  if (marker.userData.beam?.material) marker.userData.beam.material.opacity = 0.18;
+  for (const key of ['beam', 'orb', 'tip']) {
+    if (marker.userData[key]) marker.userData[key].visible = false;
+  }
   const stand = marker.getObjectByName('realm-guide');
   if (stand) stand.visible = false;
   const pia = {
@@ -365,22 +367,22 @@ function attachRealmGuide() {
       vrm: 'assets/realm/pia-brook.vrm'
     }
   };
-  const mesh = buildRealmCharacter(pia);
-  // Stand on the spawn side of the beam, feet on the marker, facing the plaza.
-  mesh.root.position.set(0, 0.15, -2.4);
-  mesh.root.rotation.y = Math.PI;
-  marker.add(mesh.root);
-  marker.userData.guideAvatar = mesh;
-  if (prefersProceduralHero()) return;
-  loadVrmHero(pia).then((hero) => {
-    mesh.root.visible = false;
-    hero.root.position.set(0, 0.15, -2.4);
+  const groundY = marker.position.y;
+  const spot = new THREE.Vector3(marker.position.x, groundY + 0.02, marker.position.z - 2.6);
+  const place = (hero) => {
+    hero.root.position.copy(spot);
     hero.root.rotation.y = Math.PI;
-    marker.add(hero.root);
+    hero.root.visible = true;
+    scene.add(hero.root);
     marker.userData.guideAvatar = hero;
-  }).catch((err) => {
+  };
+  if (prefersProceduralHero()) {
+    place(buildRealmCharacter(pia));
+    return;
+  }
+  loadVrmHero(pia).then(place).catch((err) => {
     console.warn('Realm Guide VRM failed, keeping the mesh mentor.', err);
-    mesh.root.visible = true;
+    place(buildRealmCharacter(pia));
   });
 }
 
@@ -426,41 +428,40 @@ function publishHeroDebug() {
 
 async function spawnPlayerModel() {
   const generation = ++heroGeneration;
+  const def = buildPlayerDef(currentAvatar());
+  const expectVrm = isVrmHero(def) && !prefersProceduralHero();
+  if (expectVrm && playerModel?.kind === 'vrm' && playerModel.vrmUrl === def.visual?.vrm) {
+    playerModel.root.visible = true;
+    if (playerModel.root.parent !== playerRoot) playerRoot.add(playerModel.root);
+    explorer?.setCharacter?.(playerModel);
+    publishHeroDebug();
+    return;
+  }
   if (playerModel) {
     playerRoot.remove(playerModel.root);
     playerModel.dispose?.();
     playerModel = null;
   }
   clearHeroPlaceholder();
-  const def = buildPlayerDef(currentAvatar());
-  // Mesh hero shows immediately. Ren Kai's VRM replaces it when the file loads.
   playerModel = buildRealmCharacter(def);
   playerModel.root.name = 'hero-placeholder';
   playerRoot.add(playerModel.root);
+  // The blocky fallback stays hidden until the VRM is ready. It only shows
+  // for ?hero=mesh or when the VRM file fails to load.
+  playerModel.root.visible = !expectVrm;
   explorer?.setCharacter?.(playerModel);
   publishHeroDebug();
-  if (!isVrmHero(def) || prefersProceduralHero()) return;
-
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.55, 28),
-    new THREE.MeshBasicMaterial({
-      color: 0x14b8a6,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.04;
-  ring.name = 'hero-loading';
-  playerRoot.add(ring);
+  if (!expectVrm) return;
 
   scheduleHeroUpgrade(playerModel, def).then((next) => {
     if (generation !== heroGeneration) return;
     clearHeroPlaceholder();
-    if (!next) return;
+    if (!next) {
+      if (playerModel) playerModel.root.visible = true;
+      return;
+    }
     playerModel = next;
+    playerModel.root.visible = true;
     explorer?.setCharacter?.(next);
     publishHeroDebug();
   });
@@ -554,7 +555,8 @@ async function startExplore() {
             const ratio = Math.max(0, dummy.userData.hp / (dummy.userData.maxHp || 3));
             if (fill) {
               fill.scale.x = Math.max(0.04, ratio);
-              fill.position.x = (ratio - 1) * 0.5;
+              const green = ratio > 0.55 ? 0x4ade80 : ratio > 0.28 ? 0xfbbf24 : 0xf87171;
+              fill.material?.color?.setHex(green);
             }
             burst(dummy.position.x, dummy.position.y + 1.7, dummy.position.z, 0xfca5a5);
             floatText(`-${dealt}`, 'hit-pop');
@@ -682,7 +684,21 @@ function advanceMission(mission, extra = {}) {
   runtime?.bus.emit(RealmEvents.PROGRESS, progress);
   paintProgressHud();
   const lvl = levelFromXp(progress.xp).level;
-  toast(`Mission complete! +${mission.xp} XP · Level ${lvl}`);
+  faceActiveGoal();
+  const next = getMission(progress.activeMissionId);
+  toast(next
+    ? `Mission complete! +${mission.xp} XP · Next: ${next.title}`
+    : `Mission complete! +${mission.xp} XP · Level ${lvl}`);
+}
+
+function faceActiveGoal() {
+  const mission = getMission(progress.activeMissionId);
+  const dest = resolveMissionDestination(mission, world);
+  if (!dest || !playerRoot || !explorer?.setYaw) return;
+  const dx = dest.x - playerRoot.position.x;
+  const dz = dest.z - playerRoot.position.z;
+  if (Math.hypot(dx, dz) < 1.2) return;
+  explorer.setYaw(Math.atan2(-dx, -dz));
 }
 
 function showLoading(text, amount) {
@@ -1000,7 +1016,7 @@ function exploreFrame(now) {
     } else if (step === 'fly' && explorer.isFlying?.()) {
       flyLessonDist += Math.hypot(explorer.velocity?.x || 0, explorer.velocity?.z || 0) * dt;
       if (flyLessonDist > 10) advanceTutorial();
-    } else if (step === 'dummy' && world.trainingDummy && !(world.trainingDummy.userData.hits > 0)) {
+    } else if (!window.__realmHoldShot && step === 'dummy' && world.trainingDummy && !(world.trainingDummy.userData.hits > 0)) {
       // Keep it in front of the camera until the first hit. A one-shot place
       // during the fly step left it inside a building or behind the player.
       placeDummyAhead();

@@ -147,7 +147,7 @@ const FALLBACK_BOSSES = [
     blurb: 'A precise street champion waits near the plaza towers.',
     xpReward: 80,
     difficulty: 'normal',
-    hpMul: 1,
+    hpMul: 0.6,
     visual: {
       model: 'vrm', vrm: 'assets/realm/mira-sol.vrm', figure: 'feminine',
       hairStyle: 'bob', hair: 0xdbad47, skin: 0xedbda0,
@@ -248,9 +248,11 @@ export function buildPlayerFighterDef(avatar) {
 
 export function getBossDef(boss) {
   const b = typeof boss === 'string' ? getBoss(boss) : boss;
+  const title = b.title || b.name || 'Boss';
+  const wearer = AVATAR_PRESETS.find((preset) => preset.visual?.vrm && preset.visual.vrm === b.visual?.vrm);
   return {
     id: b.characterId || b.id,
-    name: b.title || b.name || 'Boss',
+    name: wearer ? `${wearer.name}, ${title}` : title,
     blurb: b.blurb || '',
     visual: { ...(b.visual || getAvatarPreset('grove').visual) }
   };
