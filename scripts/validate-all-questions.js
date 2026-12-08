@@ -276,18 +276,122 @@ function validateMoney(template, answer) {
   return null;
 }
 
+const { applyToQuestion, hasUnreplacedToken } = require('./../js/token-replace');
+
+const SAMPLE_PEOPLE = [
+  [
+    { name: 'Aisha', gender: 'female' },
+    { name: 'Mei', gender: 'female' },
+    { name: 'Nora', gender: 'female' }
+  ],
+  [
+    { name: 'Ben', gender: 'male' },
+    { name: 'Omar', gender: 'male' },
+    { name: 'Leo', gender: 'male' }
+  ]
+];
+
+const PLACEHOLDER_DIAGRAM = /Visual Guide|Visual Representation|See question|refer to text|Part\/Option|Component X|Configuration A|Diagram - /;
+
+function collectTokenIssues(q) {
+  const found = [];
+  SAMPLE_PEOPLE.forEach((people, pass) => {
+    const rendered = applyToQuestion(q, people);
+    const fields = ['template', 'explanation', 'correct_answer', 'experiment_setup', 'experiment_data', 'diagram'];
+    fields.forEach((field) => {
+      if (hasUnreplacedToken(rendered[field])) {
+        found.push(`Unreplaced token in ${field} after substitution (sample ${pass + 1})`);
+      }
+    });
+    (rendered.options || []).forEach((option, index) => {
+      if (hasUnreplacedToken(option)) {
+        found.push(`Unreplaced token in option ${index} after substitution (sample ${pass + 1})`);
+      }
+    });
+    if (rendered.options && rendered.answer != null && rendered.correct_answer !== rendered.options[rendered.answer]) {
+      found.push('Substituted correct answer does not match the checked option');
+    }
+  });
+  return found;
+}
+
+function isCleanPrimaryAnswer(text) {
+  const value = String(text || '').trim();
+  if (/^\d+$/.test(value)) return true;
+  if (/^\$\d+(?:\.\d{1,2})?$/.test(value)) return true;
+  if (/^\d+(?:\.\d+)?\s*(?:ml|cm|m|km|kg|g|min|mins|minutes|h|hr|hrs|hours?)$/i.test(value)) return true;
+  if (/^\d+\s*:\s*\d+$/.test(value)) return true;
+  if (/^\d{1,2}:\d{2}/.test(value)) return true;
+  return false;
+}
+
+function mathAnswerIssues(q) {
+  const found = [];
+  const answer = q.correct_answer != null ? String(q.correct_answer).trim() : '';
+  const displayed = [q.template, answer].concat(q.options || []).join('\n');
+  if (/\d+\.0+\b/.test(displayed)) {
+    found.push(`Trailing .0 in a displayed number (${answer || 'see template'})`);
+  }
+  if (q.category === 'Ratios' || q.category === 'Averages') {
+    if (!isCleanPrimaryAnswer(answer)) {
+      found.push(`Ratio/average answer is not a whole number or a clean primary value: ${answer}`);
+    }
+  }
+  const fraction = answer.match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (fraction) {
+    const numerator = Number(fraction[1]);
+    const denominator = Number(fraction[2]);
+    const divisor = (function gcd(a, b) { return b ? gcd(b, a % b) : a; })(numerator, denominator);
+    if (divisor !== 1) found.push(`Fraction answer is not in lowest terms: ${answer}`);
+    if (denominator > 20 && numerator % denominator !== 0) {
+      found.push(`Fraction answer is not sensible for primary level: ${answer}`);
+    }
+  }
+  return found;
+}
+
+function pushIssues(q, questionIssues) {
+  if (!questionIssues.length) return;
+  issues.push({
+    id: q.id,
+    difficulty: q.difficulty,
+    category: q.category,
+    template: q.template ? q.template.substring(0, 80) + '...' : 'N/A',
+    issues: questionIssues
+  });
+}
+
 // Validate all questions
 allQuestions.forEach(q => {
-  const questionIssues = validateQuestion(q);
-  if (questionIssues.length > 0) {
-    issues.push({
-      id: q.id,
-      difficulty: q.difficulty,
-      category: q.category,
-      template: q.template ? q.template.substring(0, 80) + '...' : 'N/A',
-      issues: questionIssues
-    });
+  pushIssues(q, validateQuestion(q).concat(collectTokenIssues(q), mathAnswerIssues(q)));
+});
+
+const seenMathIds = new Map();
+allQuestions.forEach((q) => {
+  const key = String(q.id);
+  if (seenMathIds.has(key)) {
+    pushIssues(q, [`Duplicate math id ${key} also used in ${seenMathIds.get(key)}`]);
+  } else {
+    seenMathIds.set(key, q.difficulty || 'unknown');
   }
+});
+
+const otherBanks = [
+  ['../data/questions-english.json', 'english'],
+  ['../data/questions-chinese.json', 'chinese'],
+  ['../data/questions-science.json', 'science'],
+  ['../data/questions-science-p6.json', 'science']
+];
+
+otherBanks.forEach(([rel]) => {
+  const bank = JSON.parse(fs.readFileSync(path.join(__dirname, rel), 'utf8'));
+  bank.forEach((q) => {
+    const questionIssues = collectTokenIssues(q);
+    if (PLACEHOLDER_DIAGRAM.test(q.diagram || '')) {
+      questionIssues.push('Placeholder diagram refers to a figure that is not in the question');
+    }
+    pushIssues(q, questionIssues);
+  });
 });
 
 // Report results
@@ -337,3 +441,7 @@ if (issues.length === 0) {
 }
 
 console.log(`\n${'='.repeat(80)}\n`);
+
+if (issues.length > 0) {
+  process.exit(1);
+}

@@ -29,9 +29,10 @@
     var { onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
     onAuthStateChanged(auth, async function (user) {
       if (!user) {
-        window.location.href = 'index.html';
+        if (window.qsRequireSignIn) window.qsRequireSignIn(['.records-wrap']);
         return;
       }
+      if (window.qsClearSignInGate) window.qsClearSignInGate(['.records-wrap']);
       currentUser = user;
       await loadRecords();
     });

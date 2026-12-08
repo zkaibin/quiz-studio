@@ -113,11 +113,11 @@
     }
   };
 
-  QuizEngine.prototype.assignCharactersToRoles = function (roles, themeId) {
+  QuizEngine.prototype.assignPeople = function (roles, themeId) {
     var characters = this.getCharacters(themeId) || [];
     if (!characters.length) characters = this.getCharacters('all') || [];
     var used = {};
-    return (roles || []).map(function (role) {
+    return (roles || []).map(function (role, index) {
       var matching = characters.filter(function (c) {
         return c.roles && c.roles.indexOf(role) !== -1 && !used[c.name];
       });
@@ -125,66 +125,116 @@
         ? matching
         : characters.filter(function (c) { return !used[c.name]; });
       if (!candidates.length) candidates = characters;
-      var pick = candidates[Math.floor(Math.random() * candidates.length)];
-      var name = pick && pick.name ? pick.name : 'Student';
+      var pick = candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+      var name = pick && pick.name ? pick.name : ('Student ' + (index + 1));
       used[name] = true;
-      return name;
+      return { name: name, gender: pick && pick.gender === 'female' ? 'female' : 'male' };
     });
   };
 
+  QuizEngine.prototype._maxTokenIndex = function (question) {
+    var blob = JSON.stringify(question);
+    var re = /\{[A-Z][A-Z0-9_]*_(\d+)\}/g;
+    var max = -1;
+    var match;
+    while ((match = re.exec(blob))) {
+      var index = parseInt(match[1], 10);
+      if (index > max) max = index;
+    }
+    return max;
+  };
+
+  QuizEngine.prototype._people = function (question) {
+    var names = question.placeholders || [];
+    var genders = question.placeholderGenders || [];
+    return names.map(function (name, index) {
+      if (name && typeof name === 'object') {
+        return { name: name.name || ('Student ' + (index + 1)), gender: name.gender === 'female' ? 'female' : 'male' };
+      }
+      return { name: name || ('Student ' + (index + 1)), gender: genders[index] === 'female' ? 'female' : 'male' };
+    });
+  };
+
+  QuizEngine.prototype._fill = function (text, people) {
+    if (typeof text !== 'string') return text;
+    if (global.QuizTokens && typeof global.QuizTokens.substituteTokens === 'function') {
+      return global.QuizTokens.substituteTokens(text, people);
+    }
+    return text;
+  };
+
+  QuizEngine.prototype._localiseFeedback = function (text) {
+    if (this.subject !== 'chinese' || typeof text !== 'string') return text;
+    return text.replace(/^The correct answer is\s+/i, '正确答案是 ');
+  };
+
   QuizEngine.prototype.buildQuestionText = function (question) {
+    var people = this._people(question);
     var html = '';
     if (question.experiment_setup) {
-      var setup = question.experiment_setup;
-      if (question.placeholders) {
-        question.placeholders.forEach(function (placeholder, index) {
-          setup = setup.replace(new RegExp('\\{CHARACTER_' + index + '\\}', 'g'), '<strong>' + escapeHtml(placeholder) + '</strong>');
-        });
-      }
+      var setup = this._fill(question.experiment_setup, people);
+      people.forEach(function (person) {
+        if (!person.name) return;
+        setup = setup.split(person.name).join('<strong>' + escapeHtml(person.name) + '</strong>');
+      });
       html += '<div class="experiment-setup"><strong>Experiment setup</strong><br>' + setup + '</div>';
     }
     if (question.experiment_data) {
-      html += '<div class="experiment-data">' + question.experiment_data + '</div>';
+      html += '<div class="experiment-data">' + this._fill(question.experiment_data, people) + '</div>';
     }
     if (question.diagram) {
-      var diagram = question.diagram;
-      if (question.placeholders) {
-        question.placeholders.forEach(function (placeholder, index) {
-          diagram = diagram.replace(new RegExp('\\{CHARACTER_' + index + '\\}', 'g'), escapeHtml(placeholder));
-        });
-      }
+      var diagram = this._fill(question.diagram, people);
       html += '<div class="question-diagram" role="img" aria-label="Question diagram">' + diagram + '</div>';
     }
-    var text = question.template || '';
-    if (question.placeholders) {
-      question.placeholders.forEach(function (placeholder, index) {
-        text = text.replace(new RegExp('\\{CHARACTER_' + index + '\\}', 'g'), '<strong>' + escapeHtml(placeholder) + '</strong>');
-        text = text.replace(new RegExp('\\{DESCRIPTOR_' + index + '\\}', 'g'), '<strong>' + escapeHtml(placeholder) + '</strong>');
-      });
-    }
+    var text = this._fill(question.template || '', people);
+    people.forEach(function (person) {
+      if (!person.name || person.name.length < 2) return;
+      text = text.split(person.name).join('<strong>' + escapeHtml(person.name) + '</strong>');
+    });
     html += text;
     return html;
   };
 
   QuizEngine.prototype.prepareQuestion = function (raw, theme) {
     var question = clone(raw);
-    if (question.placeholder_roles && question.placeholder_roles.length) {
-      question.placeholders = this.assignCharactersToRoles(question.placeholder_roles, theme);
+    var roles = (question.placeholder_roles || []).slice();
+    var needed = this._maxTokenIndex(question);
+    while (roles.length <= needed) roles.push('protagonist');
+    var people = roles.length ? this.assignPeople(roles, theme) : [];
+    question.placeholders = people.map(function (person) { return person.name; });
+    question.placeholderGenders = people.map(function (person) { return person.gender; });
+
+    var self = this;
+    ['template', 'explanation', 'correct_answer', 'experiment_setup', 'experiment_data', 'diagram'].forEach(function (field) {
+      if (typeof question[field] === 'string') question[field] = self._fill(question[field], people);
+    });
+    if (Array.isArray(question.options)) {
+      question.options = question.options.map(function (option) {
+        return self._fill(String(option), people);
+      });
     }
-    if ((!question.correct_answer || question.correct_answer === '') && question.options && question.answer != null) {
+    if (question.options && question.answer != null && question.options[question.answer] != null) {
       question.correct_answer = question.options[question.answer];
     }
     if (!question.explanation) {
       question.explanation = this.fallbackExplanation(question);
     }
+    question.explanation = this._localiseFeedback(question.explanation);
+
     var shuffled = shuffleOptions(question.options || [], question.answer);
     question.options = shuffled.options;
     question.answer = shuffled.answerIndex;
+    if (question.options && question.answer != null && question.options[question.answer] != null) {
+      question.correct_answer = question.options[question.answer];
+    }
     return question;
   };
 
   QuizEngine.prototype.fallbackExplanation = function (question) {
     var correct = (question.options && question.options[question.answer]) || question.correct_answer || 'the highlighted option';
+    if (this.subject === 'chinese') {
+      return '正确答案是 ' + correct + '。';
+    }
     var category = question.category || 'this topic';
     return 'The correct answer is ' + correct + '. Review the ' + category + ' steps and try a similar question to lock in the method.';
   };
@@ -302,7 +352,7 @@
       feedback =
         '<div class="instant-feedback ' + (ok ? 'is-correct' : 'is-incorrect') + '" role="status">' +
         '<div class="instant-feedback-title">' + (ok ? 'Correct' : 'Not quite') + '</div>' +
-        '<p class="instant-feedback-body">' + escapeHtml(question.explanation || this.fallbackExplanation(question)) + '</p>' +
+        '<p class="instant-feedback-body">' + escapeHtml(this._localiseFeedback(question.explanation || this.fallbackExplanation(question))) + '</p>' +
         '</div>';
     }
 
@@ -619,7 +669,7 @@
         '<div class="review-answer-label">Correct answer</div>' +
         '<div class="review-answer-value">' + LETTERS[question.answer] + ' — ' + escapeHtml(correctAnswerText) + '</div></div>' +
         '</div>' +
-        '<div class="review-explanation"><strong>Why</strong><p>' + escapeHtml(question.explanation || this.fallbackExplanation(question)) + '</p></div>';
+        '<div class="review-explanation"><strong>Why</strong><p>' + escapeHtml(this._localiseFeedback(question.explanation || this.fallbackExplanation(question))) + '</p></div>';
       reviewContainer.appendChild(item);
     }.bind(this));
   };

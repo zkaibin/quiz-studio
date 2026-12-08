@@ -909,7 +909,7 @@
     "options": [
       "2/6",
       "3/6",
-      "4/6",
+      "2/3",
       "5/6"
     ],
     "answer": 2,
@@ -917,8 +917,8 @@
       "protagonist",
       "helper"
     ],
-    "correct_answer": "4/6",
-    "explanation": "The correct answer is 4/6. Keep the whole in mind and compare equal parts."
+    "correct_answer": "2/3",
+    "explanation": "The correct answer is 2/3. Keep the whole in mind and compare equal parts."
   },
   {
     "id": 155,
@@ -1026,7 +1026,7 @@
       "protagonist"
     ],
     "correct_answer": "6:10 PM",
-    "explanation": "The correct answer is 6:10 PM. Convert hours and minutes carefully before calculating."
+    "explanation": "The correct answer is 6:10 PM. PM. Convert hours and minutes carefully before calculating."
   },
   {
     "id": 174,
@@ -1034,7 +1034,7 @@
     "difficulty": "P3-P4",
     "template": "If {CHARACTER_0} trains from 7:30 AM to 11:45 AM, how many hours and minutes is that?",
     "options": [
-      "4.00",
+      "4",
       "4 hours 15 minutes",
       "4.50",
       "4.75"
@@ -1044,7 +1044,7 @@
       "protagonist"
     ],
     "correct_answer": "4 hours 15 minutes",
-    "explanation": "The correct answer is 4 hours 15 minutes. Convert hours and minutes carefully before calculating."
+    "explanation": "The correct answer is 4 hours 15 minutes. hours 15 minutes. Convert hours and minutes carefully before calculating."
   },
   {
     "id": 179,
@@ -1623,7 +1623,7 @@
     "id": 317,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} has 26.0 meters of rope and {CHARACTER_1} has 15.0 meters. How many meters together?",
+    "template": "{CHARACTER_0} has 26 meters of rope and {CHARACTER_1} has 15 meters. How many meters together?",
     "options": [
       "39",
       "40",
@@ -1642,7 +1642,7 @@
     "id": 318,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} ran 22.0 kilometers and {CHARACTER_1} ran 22.0 kilometers. What is the total distance?",
+    "template": "{CHARACTER_0} ran 22 kilometers and {CHARACTER_1} ran 22 kilometers. What is the total distance?",
     "options": [
       "42",
       "43",
@@ -1661,7 +1661,7 @@
     "id": 319,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} bought items for $22.0 and $35.0. What is the total cost?",
+    "template": "{CHARACTER_0} bought items for $22 and $35. What is the total cost?",
     "options": [
       "55",
       "56",
@@ -1679,7 +1679,7 @@
     "id": 320,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} has 21.0 meters of rope and {CHARACTER_1} has 43.0 meters. How many meters together?",
+    "template": "{CHARACTER_0} has 21 meters of rope and {CHARACTER_1} has 43 meters. How many meters together?",
     "options": [
       "62",
       "63",
@@ -1698,7 +1698,7 @@
     "id": 321,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} ran 26.0 kilometers and {CHARACTER_1} ran 28.0 kilometers. What is the total distance?",
+    "template": "{CHARACTER_0} ran 26 kilometers and {CHARACTER_1} ran 28 kilometers. What is the total distance?",
     "options": [
       "52",
       "53",
@@ -1717,7 +1717,7 @@
     "id": 322,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} bought items for $46.0 and $22.0. What is the total cost?",
+    "template": "{CHARACTER_0} bought items for $46 and $22. What is the total cost?",
     "options": [
       "66",
       "67",
@@ -1735,7 +1735,7 @@
     "id": 323,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} has 13.0 meters of rope and {CHARACTER_1} has 50.0 meters. How many meters together?",
+    "template": "{CHARACTER_0} has 13 meters of rope and {CHARACTER_1} has 50 meters. How many meters together?",
     "options": [
       "61",
       "62",
@@ -1754,7 +1754,7 @@
     "id": 324,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} ran 44.0 kilometers and {CHARACTER_1} ran 26.0 kilometers. What is the total distance?",
+    "template": "{CHARACTER_0} ran 44 kilometers and {CHARACTER_1} ran 26 kilometers. What is the total distance?",
     "options": [
       "68",
       "69",
@@ -1773,7 +1773,7 @@
     "id": 325,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} bought items for $12.0 and $6.0. What is the total cost?",
+    "template": "{CHARACTER_0} bought items for $12 and $6. What is the total cost?",
     "options": [
       "16",
       "17",
@@ -1791,7 +1791,7 @@
     "id": 326,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} has 22.0 meters of rope and {CHARACTER_1} has 22.0 meters. How many meters together?",
+    "template": "{CHARACTER_0} has 22 meters of rope and {CHARACTER_1} has 22 meters. How many meters together?",
     "options": [
       "42",
       "43",
@@ -1810,7 +1810,7 @@
     "id": 327,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} ran 46.0 kilometers and {CHARACTER_1} ran 15.0 kilometers. What is the total distance?",
+    "template": "{CHARACTER_0} ran 46 kilometers and {CHARACTER_1} ran 15 kilometers. What is the total distance?",
     "options": [
       "59",
       "60",
@@ -1829,7 +1829,7 @@
     "id": 328,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} bought items for $26.0 and $12.0. What is the total cost?",
+    "template": "{CHARACTER_0} bought items for $26 and $12. What is the total cost?",
     "options": [
       "36",
       "37",
@@ -1847,7 +1847,7 @@
     "id": 329,
     "category": "Decimals",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} has 25.0 meters of rope and {CHARACTER_1} has 13.0 meters. How many meters together?",
+    "template": "{CHARACTER_0} has 25 meters of rope and {CHARACTER_1} has 13 meters. How many meters together?",
     "options": [
       "36",
       "37",
@@ -2118,19 +2118,19 @@
     "id": 400,
     "category": "Averages",
     "difficulty": "P3-P4",
-    "template": "If {CHARACTER_0} walks 48 km, 21 km, and 29 km on three days, what is the average distance?",
+    "template": "If {CHARACTER_0} walks 48 km, 21 km, and 27 km on three days, what is the average distance?",
     "options": [
-      "30",
+      "33",
       "31",
-      "98/3",
-      "33"
+      "32",
+      "34"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist"
     ],
-    "correct_answer": "98/3",
-    "explanation": "The correct answer is 98/3. Average = sum of values ÷ number of values."
+    "correct_answer": "32",
+    "explanation": "The correct answer is 32. Average = sum of values ÷ number of values."
   },
   {
     "id": 401,
@@ -2154,55 +2154,55 @@
     "id": 402,
     "category": "Averages",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} scored 27, 25, and 27 points. What is the average score?",
+    "template": "{CHARACTER_0} scored 27, 25, and 26 points. What is the average score?",
     "options": [
-      "24",
-      "25",
-      "79/3",
-      "27"
-    ],
-    "answer": 2,
-    "placeholder_roles": [
-      "protagonist"
-    ],
-    "correct_answer": "79/3",
-    "explanation": "The correct answer is 79/3. Average = sum of values ÷ number of values."
-  },
-  {
-    "id": 403,
-    "category": "Averages",
-    "difficulty": "P3-P4",
-    "template": "If {CHARACTER_0} walks 40 km, 36 km, and 37 km on three days, what is the average distance?",
-    "options": [
-      "35",
-      "36",
-      "113/3",
-      "38"
-    ],
-    "answer": 2,
-    "placeholder_roles": [
-      "protagonist"
-    ],
-    "correct_answer": "113/3",
-    "explanation": "The correct answer is 113/3. Average = sum of values ÷ number of values."
-  },
-  {
-    "id": 404,
-    "category": "Averages",
-    "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} collected 14, 15, 49, and 32 items. What is the average?",
-    "options": [
+      "27",
       "25",
       "26",
-      "27.5",
       "28"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist"
     ],
-    "correct_answer": "27.5",
-    "explanation": "The correct answer is 27.5. Average = sum of values ÷ number of values."
+    "correct_answer": "26",
+    "explanation": "The correct answer is 26. Average = sum of values ÷ number of values."
+  },
+  {
+    "id": 403,
+    "category": "Averages",
+    "difficulty": "P3-P4",
+    "template": "If {CHARACTER_0} walks 40 km, 36 km, and 35 km on three days, what is the average distance?",
+    "options": [
+      "38",
+      "36",
+      "37",
+      "39"
+    ],
+    "answer": 2,
+    "placeholder_roles": [
+      "protagonist"
+    ],
+    "correct_answer": "37",
+    "explanation": "The correct answer is 37. Average = sum of values ÷ number of values."
+  },
+  {
+    "id": 404,
+    "category": "Averages",
+    "difficulty": "P3-P4",
+    "template": "{CHARACTER_0} collected 14, 15, 49, and 30 items. What is the average?",
+    "options": [
+      "28",
+      "26",
+      "27",
+      "29"
+    ],
+    "answer": 2,
+    "placeholder_roles": [
+      "protagonist"
+    ],
+    "correct_answer": "27",
+    "explanation": "The correct answer is 27. Average = sum of values ÷ number of values."
   },
   {
     "id": 405,
@@ -2262,19 +2262,19 @@
     "id": 408,
     "category": "Averages",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} scored 37, 41, and 47 points. What is the average score?",
+    "template": "{CHARACTER_0} scored 37, 41, and 45 points. What is the average score?",
     "options": [
-      "40",
-      "125/3",
       "42",
+      "41",
+      "40",
       "43"
     ],
     "answer": 1,
     "placeholder_roles": [
       "protagonist"
     ],
-    "correct_answer": "125/3",
-    "explanation": "The correct answer is 125/3. Average = sum of values ÷ number of values."
+    "correct_answer": "41",
+    "explanation": "The correct answer is 41. Average = sum of values ÷ number of values."
   },
   {
     "id": 409,
@@ -2298,234 +2298,122 @@
     "id": 410,
     "category": "Averages",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} collected 12, 36, 26, and 24 items. What is the average?",
+    "template": "{CHARACTER_0} collected 12, 36, 26, and 22 items. What is the average?",
     "options": [
-      "22",
+      "25",
       "23",
-      "24.5",
-      "25"
+      "24",
+      "26"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist"
     ],
-    "correct_answer": "24.5",
-    "explanation": "The correct answer is 24.5. Average = sum of values ÷ number of values."
+    "correct_answer": "24",
+    "explanation": "The correct answer is 24. Average = sum of values ÷ number of values."
   },
   {
     "id": 411,
     "category": "Averages",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} scored 46, 37, and 45 points. What is the average score?",
+    "template": "{CHARACTER_0} scored 46, 37, and 43 points. What is the average score?",
     "options": [
-      "40",
+      "43",
       "41",
-      "128/3",
-      "43"
+      "42",
+      "44"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist"
     ],
-    "correct_answer": "128/3",
-    "explanation": "The correct answer is 128/3. Average = sum of values ÷ number of values."
+    "correct_answer": "42",
+    "explanation": "The correct answer is 42. Average = sum of values ÷ number of values."
   },
   {
     "id": 438,
     "category": "Ratios",
     "difficulty": "P3-P4",
-    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 35:41. If {CHARACTER_0} has 41, how many does {CHARACTER_1} have?",
+    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 35:41. If {CHARACTER_0} has 35, how many does {CHARACTER_1} have?",
     "options": [
-      "46",
-      "47",
-      "1681/35",
-      "49"
+      "42",
+      "40",
+      "41",
+      "43"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist",
       "helper"
     ],
-    "correct_answer": "1681/35",
-    "explanation": "The correct answer is 1681/35. Keep the ratio parts in the same order."
+    "correct_answer": "41",
+    "explanation": "The correct answer is 41. Keep the ratio parts in the same order."
   },
   {
     "id": 439,
     "category": "Ratios",
     "difficulty": "P3-P4",
-    "template": "For every 42 items {CHARACTER_0} collects, {CHARACTER_1} collects 11. If {CHARACTER_0} collected 40, how many did {CHARACTER_1} collect?",
+    "template": "For every 42 items {CHARACTER_0} collects, {CHARACTER_1} collects 11. If {CHARACTER_0} collected 42, how many did {CHARACTER_1} collect?",
     "options": [
-      "8",
-      "9",
-      "220/21",
-      "11"
+      "12",
+      "10",
+      "11",
+      "13"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist",
       "helper"
     ],
-    "correct_answer": "220/21",
-    "explanation": "The correct answer is 220/21. Keep the ratio parts in the same order."
+    "correct_answer": "11",
+    "explanation": "The correct answer is 11. Keep the ratio parts in the same order."
   },
   {
     "id": 440,
     "category": "Ratios",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} mixes items in a 35:12 ratio. If using 14 of the first item, how many of the second?",
+    "template": "{CHARACTER_0} mixes items in a 35:12 ratio. If using 35 of the first item, how many of the second?",
     "options": [
-      "2",
-      "3",
-      "4.8",
-      "5"
+      "13",
+      "11",
+      "12",
+      "14"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist"
     ],
-    "correct_answer": "4.8",
-    "explanation": "The correct answer is 4.8. Keep the ratio parts in the same order."
+    "correct_answer": "12",
+    "explanation": "The correct answer is 12. Keep the ratio parts in the same order."
   },
   {
     "id": 441,
     "category": "Ratios",
     "difficulty": "P3-P4",
-    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 28:22. If {CHARACTER_0} has 24, how many does {CHARACTER_1} have?",
+    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 14:11. If {CHARACTER_0} has 14, how many does {CHARACTER_1} have?",
     "options": [
-      "16",
-      "17",
-      "132/7",
-      "19"
+      "12",
+      "10",
+      "11",
+      "13"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist",
       "helper"
     ],
-    "correct_answer": "132/7",
-    "explanation": "The correct answer is 132/7. Keep the ratio parts in the same order."
+    "correct_answer": "11",
+    "explanation": "The correct answer is 11. Keep the ratio parts in the same order."
   },
   {
     "id": 442,
     "category": "Ratios",
     "difficulty": "P3-P4",
-    "template": "For every 11 items {CHARACTER_0} collects, {CHARACTER_1} collects 32. If {CHARACTER_0} collected 26, how many did {CHARACTER_1} collect?",
+    "template": "For every 11 items {CHARACTER_0} collects, {CHARACTER_1} collects 32. If {CHARACTER_0} collected 11, how many did {CHARACTER_1} collect?",
     "options": [
-      "73",
-      "74",
-      "832/11",
-      "76"
-    ],
-    "answer": 2,
-    "placeholder_roles": [
-      "protagonist",
-      "helper"
-    ],
-    "correct_answer": "832/11",
-    "explanation": "The correct answer is 832/11. Keep the ratio parts in the same order."
-  },
-  {
-    "id": 443,
-    "category": "Ratios",
-    "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} mixes items in a 15:12 ratio. If using 24 of the first item, how many of the second?",
-    "options": [
-      "17",
-      "18",
-      "19.2",
-      "20"
-    ],
-    "answer": 2,
-    "placeholder_roles": [
-      "protagonist"
-    ],
-    "correct_answer": "19.2",
-    "explanation": "The correct answer is 19.2. Keep the ratio parts in the same order."
-  },
-  {
-    "id": 444,
-    "category": "Ratios",
-    "difficulty": "P3-P4",
-    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 45:29. If {CHARACTER_0} has 10, how many does {CHARACTER_1} have?",
-    "options": [
-      "4",
-      "5",
-      "58/9",
-      "7"
-    ],
-    "answer": 2,
-    "placeholder_roles": [
-      "protagonist",
-      "helper"
-    ],
-    "correct_answer": "58/9",
-    "explanation": "The correct answer is 58/9. Keep the ratio parts in the same order."
-  },
-  {
-    "id": 445,
-    "category": "Ratios",
-    "difficulty": "P3-P4",
-    "template": "For every 26 items {CHARACTER_0} collects, {CHARACTER_1} collects 22. If {CHARACTER_0} collected 16, how many did {CHARACTER_1} collect?",
-    "options": [
-      "11",
-      "12",
-      "176/13",
-      "14"
-    ],
-    "answer": 2,
-    "placeholder_roles": [
-      "protagonist",
-      "helper"
-    ],
-    "correct_answer": "176/13",
-    "explanation": "The correct answer is 176/13. Keep the ratio parts in the same order."
-  },
-  {
-    "id": 446,
-    "category": "Ratios",
-    "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} mixes items in a 39:42 ratio. If using 43 of the first item, how many of the second?",
-    "options": [
-      "44",
-      "45",
-      "602/13",
-      "47"
-    ],
-    "answer": 2,
-    "placeholder_roles": [
-      "protagonist"
-    ],
-    "correct_answer": "602/13",
-    "explanation": "The correct answer is 602/13. Keep the ratio parts in the same order."
-  },
-  {
-    "id": 447,
-    "category": "Ratios",
-    "difficulty": "P3-P4",
-    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 34:33. If {CHARACTER_0} has 42, how many does {CHARACTER_1} have?",
-    "options": [
-      "38",
-      "39",
-      "693/17",
-      "41"
-    ],
-    "answer": 2,
-    "placeholder_roles": [
-      "protagonist",
-      "helper"
-    ],
-    "correct_answer": "693/17",
-    "explanation": "The correct answer is 693/17. Keep the ratio parts in the same order."
-  },
-  {
-    "id": 448,
-    "category": "Ratios",
-    "difficulty": "P3-P4",
-    "template": "For every 23 items {CHARACTER_0} collects, {CHARACTER_1} collects 43. If {CHARACTER_0} collected 18, how many did {CHARACTER_1} collect?",
-    "options": [
+      "33",
       "31",
       "32",
-      "774/23",
       "34"
     ],
     "answer": 2,
@@ -2533,45 +2421,157 @@
       "protagonist",
       "helper"
     ],
-    "correct_answer": "774/23",
-    "explanation": "The correct answer is 774/23. Keep the ratio parts in the same order."
+    "correct_answer": "32",
+    "explanation": "The correct answer is 32. Keep the ratio parts in the same order."
   },
   {
-    "id": 449,
+    "id": 443,
     "category": "Ratios",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} mixes items in a 17:15 ratio. If using 21 of the first item, how many of the second?",
+    "template": "{CHARACTER_0} mixes items in a 20:16 ratio. If using 20 of the first item, how many of the second?",
     "options": [
-      "16",
       "17",
-      "315/17",
-      "19"
+      "15",
+      "16",
+      "18"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist"
     ],
-    "correct_answer": "315/17",
-    "explanation": "The correct answer is 315/17. Keep the ratio parts in the same order."
+    "correct_answer": "16",
+    "explanation": "The correct answer is 16. Keep the ratio parts in the same order."
   },
   {
-    "id": 450,
+    "id": 444,
     "category": "Ratios",
     "difficulty": "P3-P4",
-    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 13:24. If {CHARACTER_0} has 25, how many does {CHARACTER_1} have?",
+    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 45:29. If {CHARACTER_0} has 45, how many does {CHARACTER_1} have?",
     "options": [
-      "44",
-      "45",
-      "600/13",
-      "47"
+      "30",
+      "28",
+      "29",
+      "31"
     ],
     "answer": 2,
     "placeholder_roles": [
       "protagonist",
       "helper"
     ],
-    "correct_answer": "600/13",
-    "explanation": "The correct answer is 600/13. Keep the ratio parts in the same order."
+    "correct_answer": "29",
+    "explanation": "The correct answer is 29. Keep the ratio parts in the same order."
+  },
+  {
+    "id": 445,
+    "category": "Ratios",
+    "difficulty": "P3-P4",
+    "template": "For every 13 items {CHARACTER_0} collects, {CHARACTER_1} collects 11. If {CHARACTER_0} collected 13, how many did {CHARACTER_1} collect?",
+    "options": [
+      "12",
+      "10",
+      "11",
+      "13"
+    ],
+    "answer": 2,
+    "placeholder_roles": [
+      "protagonist",
+      "helper"
+    ],
+    "correct_answer": "11",
+    "explanation": "The correct answer is 11. Keep the ratio parts in the same order."
+  },
+  {
+    "id": 446,
+    "category": "Ratios",
+    "difficulty": "P3-P4",
+    "template": "{CHARACTER_0} mixes items in a 13:14 ratio. If using 13 of the first item, how many of the second?",
+    "options": [
+      "15",
+      "13",
+      "14",
+      "16"
+    ],
+    "answer": 2,
+    "placeholder_roles": [
+      "protagonist"
+    ],
+    "correct_answer": "14",
+    "explanation": "The correct answer is 14. Keep the ratio parts in the same order."
+  },
+  {
+    "id": 447,
+    "category": "Ratios",
+    "difficulty": "P3-P4",
+    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 34:33. If {CHARACTER_0} has 34, how many does {CHARACTER_1} have?",
+    "options": [
+      "34",
+      "32",
+      "33",
+      "35"
+    ],
+    "answer": 2,
+    "placeholder_roles": [
+      "protagonist",
+      "helper"
+    ],
+    "correct_answer": "33",
+    "explanation": "The correct answer is 33. Keep the ratio parts in the same order."
+  },
+  {
+    "id": 448,
+    "category": "Ratios",
+    "difficulty": "P3-P4",
+    "template": "For every 23 items {CHARACTER_0} collects, {CHARACTER_1} collects 43. If {CHARACTER_0} collected 23, how many did {CHARACTER_1} collect?",
+    "options": [
+      "44",
+      "42",
+      "43",
+      "45"
+    ],
+    "answer": 2,
+    "placeholder_roles": [
+      "protagonist",
+      "helper"
+    ],
+    "correct_answer": "43",
+    "explanation": "The correct answer is 43. Keep the ratio parts in the same order."
+  },
+  {
+    "id": 449,
+    "category": "Ratios",
+    "difficulty": "P3-P4",
+    "template": "{CHARACTER_0} mixes items in a 17:15 ratio. If using 17 of the first item, how many of the second?",
+    "options": [
+      "16",
+      "14",
+      "15",
+      "17"
+    ],
+    "answer": 2,
+    "placeholder_roles": [
+      "protagonist"
+    ],
+    "correct_answer": "15",
+    "explanation": "The correct answer is 15. Keep the ratio parts in the same order."
+  },
+  {
+    "id": 450,
+    "category": "Ratios",
+    "difficulty": "P3-P4",
+    "template": "The ratio of {CHARACTER_0}'s items to {CHARACTER_1}'s items is 13:24. If {CHARACTER_0} has 13, how many does {CHARACTER_1} have?",
+    "options": [
+      "25",
+      "23",
+      "24",
+      "26"
+    ],
+    "answer": 2,
+    "placeholder_roles": [
+      "protagonist",
+      "helper"
+    ],
+    "correct_answer": "24",
+    "explanation": "The correct answer is 24. Keep the ratio parts in the same order."
   },
   {
     "id": 477,
@@ -3274,18 +3274,18 @@
     "id": "Q605",
     "category": "Averages",
     "difficulty": "P3-P4",
-    "template": "{CHARACTER_0} scored 85, 90, and 88 points in three battles. What is the average score?",
+    "template": "{CHARACTER_0} scored 85, 90, and 86 points in three battles. What is the average score?",
     "placeholder_roles": [
       "protagonist"
     ],
     "options": [
-      "86",
-      "87.67",
       "88",
-      "87"
+      "87",
+      "86",
+      "89"
     ],
     "answer": 1,
-    "correct_answer": "87.67",
-    "explanation": "The correct answer is 87.67. Average = sum of values ÷ number of values."
+    "correct_answer": "87",
+    "explanation": "The correct answer is 87. Average = sum of values ÷ number of values."
   }
 ]

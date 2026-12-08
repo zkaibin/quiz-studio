@@ -31,7 +31,7 @@
     ],
     "answer": 0,
     "correct_answer": "84 cm²",
-    "explanation": "The correct answer is 84 cm². Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 84 cm². cm². Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q812",
@@ -906,7 +906,7 @@
     ],
     "answer": 0,
     "correct_answer": "4:45 PM",
-    "explanation": "The correct answer is 4:45 PM. Follow order of operations: brackets, then ×÷, then +−."
+    "explanation": "The correct answer is 4:45 PM. PM. Follow order of operations: brackets, then ×÷, then +−."
   },
   {
     "id": "Q750",
@@ -1236,9 +1236,9 @@
     ],
     "options": [
       "81.5",
-      "82.0",
+      "82",
       "82.2",
-      "83.0"
+      "83"
     ],
     "answer": 2,
     "correct_answer": "82.2",
@@ -1398,7 +1398,7 @@
     "options": [
       "82.50",
       "82.80",
-      "83.00",
+      "83",
       "83.50"
     ],
     "answer": 1,
@@ -1743,7 +1743,7 @@
     ],
     "answer": 0,
     "correct_answer": "70 km/h",
-    "explanation": "The correct answer is 70 km/h. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 70 km/h. km/h. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q797",
@@ -1761,7 +1761,7 @@
     ],
     "answer": 1,
     "correct_answer": "6.67 km",
-    "explanation": "The correct answer is 6.67 km. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 6.67 km. km. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q798",
@@ -1993,7 +1993,7 @@
     ],
     "answer": 2,
     "correct_answer": "20 m/s",
-    "explanation": "The correct answer is 20 m/s. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 20 m/s. m/s. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q921",
@@ -2012,7 +2012,7 @@
     ],
     "answer": 2,
     "correct_answer": "200 m/min",
-    "explanation": "The correct answer is 200 m/min. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 200 m/min. m/min. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q922",
@@ -2029,7 +2029,7 @@
     ],
     "answer": 2,
     "correct_answer": "3500 ml",
-    "explanation": "The correct answer is 3500 ml. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 3500 ml. ml. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q923",
@@ -2046,7 +2046,7 @@
     ],
     "answer": 0,
     "correct_answer": "8600 m",
-    "explanation": "The correct answer is 8600 m. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 8600 m. m. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q924",
@@ -2065,7 +2065,7 @@
     ],
     "answer": 2,
     "correct_answer": "4000 g",
-    "explanation": "The correct answer is 4000 g. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 4000 g. g. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q925",
@@ -2082,7 +2082,7 @@
     ],
     "answer": 0,
     "correct_answer": "45 litres",
-    "explanation": "The correct answer is 45 litres. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 45 litres. litres. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q926",
@@ -2101,7 +2101,7 @@
     ],
     "answer": 2,
     "correct_answer": "2700 m",
-    "explanation": "The correct answer is 2700 m. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 2700 m. m. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q927",
@@ -2118,7 +2118,7 @@
     ],
     "answer": 3,
     "correct_answer": "72 km/h",
-    "explanation": "The correct answer is 72 km/h. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 72 km/h. km/h. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q928",
@@ -2135,7 +2135,7 @@
     ],
     "answer": 2,
     "correct_answer": "Both Net A and Net B",
-    "explanation": "The correct answer is Both Net A and Net B. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is Both Net A and Net B. Net A and Net B. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q929",
@@ -2152,7 +2152,7 @@
     ],
     "answer": 3,
     "correct_answer": "Face F",
-    "explanation": "The correct answer is Face F. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is Face F. F. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q930",
@@ -2273,7 +2273,7 @@
     ],
     "answer": 1,
     "correct_answer": "4 units",
-    "explanation": "The correct answer is 4 units. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 4 units. units. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q937",
@@ -2290,7 +2290,7 @@
     ],
     "answer": 1,
     "correct_answer": "12 square units",
-    "explanation": "The correct answer is 12 square units. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 12 square units. square units. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q938",
@@ -2307,7 +2307,7 @@
     ],
     "answer": 0,
     "correct_answer": "(7, 3)",
-    "explanation": "The correct answer is (7, 3). Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is (7, 3). 3). Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q939",
@@ -2326,7 +2326,7 @@
     ],
     "answer": 0,
     "correct_answer": "(6, 2)",
-    "explanation": "The correct answer is (6, 2). Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is (6, 2). 2). Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q940",
@@ -2343,7 +2343,7 @@
     ],
     "answer": 1,
     "correct_answer": "(5, 2)",
-    "explanation": "The correct answer is (5, 2). Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is (5, 2). 2). Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q941",
@@ -2360,7 +2360,7 @@
     ],
     "answer": 0,
     "correct_answer": "12 units",
-    "explanation": "The correct answer is 12 units. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 12 units. units. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q942",
@@ -2379,7 +2379,7 @@
     ],
     "answer": 2,
     "correct_answer": "16 square units",
-    "explanation": "The correct answer is 16 square units. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 16 square units. square units. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q943",
@@ -2396,7 +2396,7 @@
     ],
     "answer": 0,
     "correct_answer": "(6, 7)",
-    "explanation": "The correct answer is (6, 7). Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is (6, 7). 7). Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q944",
@@ -2579,7 +2579,7 @@
     ],
     "answer": 0,
     "correct_answer": "45 cm",
-    "explanation": "The correct answer is 45 cm. Keep the whole in mind and compare equal parts."
+    "explanation": "The correct answer is 45 cm. cm. Keep the whole in mind and compare equal parts."
   },
   {
     "id": "Q954",
@@ -2727,7 +2727,7 @@
     ],
     "answer": 0,
     "correct_answer": "160 ml",
-    "explanation": "The correct answer is 160 ml. Keep the ratio parts in the same order."
+    "explanation": "The correct answer is 160 ml. ml. Keep the ratio parts in the same order."
   },
   {
     "id": "Q962",
@@ -2787,17 +2787,17 @@
     "id": "Q965",
     "category": "Ratios",
     "difficulty": "PSLE",
-    "template": "A recipe uses flour and sugar in the ratio 5:2. If 350 g of flour is used, how much sugar is needed?",
+    "template": "A recipe uses flour and sugar in the ratio 40:16. If 40 g of flour is used, how much sugar is needed?",
     "placeholder_roles": [],
     "options": [
-      "140 g",
-      "70 g",
-      "175 g",
-      "100 g"
+      "16",
+      "17",
+      "15",
+      "18"
     ],
     "answer": 0,
-    "correct_answer": "140 g",
-    "explanation": "The correct answer is 140 g. Keep the ratio parts in the same order."
+    "correct_answer": "16",
+    "explanation": "The correct answer is 16. Keep the ratio parts in the same order."
   },
   {
     "id": "Q966",
@@ -3070,7 +3070,7 @@
     ],
     "answer": 0,
     "correct_answer": "200 km",
-    "explanation": "The correct answer is 200 km. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 200 km. km. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q982",
@@ -3088,7 +3088,7 @@
     ],
     "answer": 0,
     "correct_answer": "12 km/h",
-    "explanation": "The correct answer is 12 km/h. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 12 km/h. km/h. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q983",
@@ -3104,7 +3104,7 @@
     ],
     "answer": 0,
     "correct_answer": "60 km/h",
-    "explanation": "The correct answer is 60 km/h. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 60 km/h. km/h. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q984",
@@ -3123,7 +3123,7 @@
     ],
     "answer": 0,
     "correct_answer": "30 km",
-    "explanation": "The correct answer is 30 km. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 30 km. km. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q985",
@@ -3139,7 +3139,7 @@
     ],
     "answer": 0,
     "correct_answer": "180 minutes",
-    "explanation": "The correct answer is 180 minutes. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 180 minutes. minutes. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q986",
@@ -3158,7 +3158,7 @@
     ],
     "answer": 0,
     "correct_answer": "48 km/h",
-    "explanation": "The correct answer is 48 km/h. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 48 km/h. km/h. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q987",
@@ -3176,7 +3176,7 @@
     ],
     "answer": 0,
     "correct_answer": "3 km",
-    "explanation": "The correct answer is 3 km. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 3 km. km. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q988",
@@ -3192,7 +3192,7 @@
     ],
     "answer": 0,
     "correct_answer": "5 hours",
-    "explanation": "The correct answer is 5 hours. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 5 hours. hours. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q989",
@@ -3211,7 +3211,7 @@
     ],
     "answer": 0,
     "correct_answer": "2 hours",
-    "explanation": "The correct answer is 2 hours. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 2 hours. hours. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q990",
@@ -3230,7 +3230,7 @@
     ],
     "answer": 0,
     "correct_answer": "1:00 p.m.",
-    "explanation": "The correct answer is 1:00 p.m.. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 1:00 p.m.. p.m.. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q991",
@@ -3280,7 +3280,7 @@
     ],
     "answer": 0,
     "correct_answer": "8 cm",
-    "explanation": "The correct answer is 8 cm. Let the unknown be a letter, then form and solve an equation."
+    "explanation": "The correct answer is 8 cm. cm. Let the unknown be a letter, then form and solve an equation."
   },
   {
     "id": "Q994",
@@ -3474,7 +3474,7 @@
     ],
     "answer": 0,
     "correct_answer": "70 km/h",
-    "explanation": "The correct answer is 70 km/h. Follow order of operations: brackets, then ×÷, then +−."
+    "explanation": "The correct answer is 70 km/h. km/h. Follow order of operations: brackets, then ×÷, then +−."
   },
   {
     "id": "Q1005",
@@ -3508,7 +3508,7 @@
     ],
     "answer": 0,
     "correct_answer": "500,000 litres",
-    "explanation": "The correct answer is 500,000 litres. Follow order of operations: brackets, then ×÷, then +−."
+    "explanation": "The correct answer is 500,000 litres. litres. Follow order of operations: brackets, then ×÷, then +−."
   },
   {
     "id": "Q1007",
@@ -3560,7 +3560,7 @@
     ],
     "answer": 0,
     "correct_answer": "15 months",
-    "explanation": "The correct answer is 15 months. Follow order of operations: brackets, then ×÷, then +−."
+    "explanation": "The correct answer is 15 months. months. Follow order of operations: brackets, then ×÷, then +−."
   },
   {
     "id": "Q1010",
@@ -3595,7 +3595,7 @@
     ],
     "answer": 0,
     "correct_answer": "18 km",
-    "explanation": "The correct answer is 18 km. Follow order of operations: brackets, then ×÷, then +−."
+    "explanation": "The correct answer is 18 km. km. Follow order of operations: brackets, then ×÷, then +−."
   },
   {
     "id": "Q1012",
@@ -3636,7 +3636,7 @@
     "id": "Q1014",
     "category": "Mixed Operations",
     "difficulty": "PSLE",
-    "template": "A fruit seller buys 50 kg of apples at $2.40/kg and 30 kg of oranges at $1.80/kg. He sells all of them at $3.00/kg. What is his total profit?",
+    "template": "A fruit seller buys 50 kg of apples at $2.40/kg and 30 kg of oranges at $1.80/kg. He sells all of them at $3/kg. What is his total profit?",
     "placeholder_roles": [],
     "options": [
       "$66",
@@ -3680,7 +3680,7 @@
     ],
     "answer": 0,
     "correct_answer": "198 cm²",
-    "explanation": "The correct answer is 198 cm². Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 198 cm². cm². Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1017",
@@ -3696,7 +3696,7 @@
     ],
     "answer": 0,
     "correct_answer": "169 cm²",
-    "explanation": "The correct answer is 169 cm². Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 169 cm². cm². Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1018",
@@ -3712,7 +3712,7 @@
     ],
     "answer": 0,
     "correct_answer": "63 m²",
-    "explanation": "The correct answer is 63 m². Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 63 m². m². Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1019",
@@ -3728,7 +3728,7 @@
     ],
     "answer": 0,
     "correct_answer": "396 m²",
-    "explanation": "The correct answer is 396 m². Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 396 m². m². Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1020",
@@ -3744,7 +3744,7 @@
     ],
     "answer": 0,
     "correct_answer": "154 cm²",
-    "explanation": "The correct answer is 154 cm². Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 154 cm². cm². Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1021",
@@ -3760,7 +3760,7 @@
     ],
     "answer": 0,
     "correct_answer": "72 cm²",
-    "explanation": "The correct answer is 72 cm². Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 72 cm². cm². Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1022",
@@ -3776,7 +3776,7 @@
     ],
     "answer": 0,
     "correct_answer": "64 cm",
-    "explanation": "The correct answer is 64 cm. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 64 cm. cm. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1023",
@@ -3792,7 +3792,7 @@
     ],
     "answer": 0,
     "correct_answer": "96 m²",
-    "explanation": "The correct answer is 96 m². Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 96 m². m². Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1024",
@@ -3808,7 +3808,7 @@
     ],
     "answer": 0,
     "correct_answer": "36 cm",
-    "explanation": "The correct answer is 36 cm. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 36 cm. cm. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1025",
@@ -3824,7 +3824,7 @@
     ],
     "answer": 0,
     "correct_answer": "12 cm",
-    "explanation": "The correct answer is 12 cm. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 12 cm. cm. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1026",
@@ -3851,14 +3851,14 @@
     "template": "The average weight of 6 students is 48 kg. When a 7th student joins, the average drops to 47 kg. What is the weight of the 7th student?",
     "placeholder_roles": [],
     "options": [
-      "41 kg",
-      "47 kg",
-      "45 kg",
-      "43 kg"
+      "23",
+      "24",
+      "22",
+      "25"
     ],
     "answer": 0,
-    "correct_answer": "41 kg",
-    "explanation": "The correct answer is 41 kg. Average = sum of values ÷ number of values."
+    "correct_answer": "23",
+    "explanation": "The correct answer is 23. Average = sum of values ÷ number of values."
   },
   {
     "id": "Q1028",
@@ -3926,7 +3926,7 @@
     ],
     "answer": 0,
     "correct_answer": "240 cm³",
-    "explanation": "The correct answer is 240 cm³. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 240 cm³. cm³. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1032",
@@ -3942,7 +3942,7 @@
     ],
     "answer": 0,
     "correct_answer": "8 cm",
-    "explanation": "The correct answer is 8 cm. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 8 cm. cm. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1033",
@@ -3958,7 +3958,7 @@
     ],
     "answer": 0,
     "correct_answer": "30 litres",
-    "explanation": "The correct answer is 30 litres. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 30 litres. litres. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1034",
@@ -3976,7 +3976,7 @@
     ],
     "answer": 0,
     "correct_answer": "10 cm",
-    "explanation": "The correct answer is 10 cm. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 10 cm. cm. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1035",
@@ -3994,7 +3994,7 @@
     ],
     "answer": 0,
     "correct_answer": "54 litres",
-    "explanation": "The correct answer is 54 litres. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 54 litres. litres. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1036",
@@ -4013,7 +4013,7 @@
     ],
     "answer": 0,
     "correct_answer": "15 days",
-    "explanation": "The correct answer is 15 days. Follow order of operations: brackets, then ×÷, then +−."
+    "explanation": "The correct answer is 15 days. days. Follow order of operations: brackets, then ×÷, then +−."
   },
   {
     "id": "Q1037",
@@ -4082,7 +4082,7 @@
     ],
     "answer": 0,
     "correct_answer": "8% increase",
-    "explanation": "The correct answer is 8% increase. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is 8% increase. increase. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q1041",
@@ -4100,7 +4100,7 @@
     ],
     "answer": 0,
     "correct_answer": "10 km/h",
-    "explanation": "The correct answer is 10 km/h. Use Distance = Speed × Time (rearrange as needed)."
+    "explanation": "The correct answer is 10 km/h. km/h. Use Distance = Speed × Time (rearrange as needed)."
   },
   {
     "id": "Q1042",

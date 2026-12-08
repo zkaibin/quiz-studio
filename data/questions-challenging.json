@@ -98,7 +98,7 @@
     "id": "Q705",
     "category": "Averages",
     "difficulty": "Challenging",
-    "template": "The average age of {CHARACTER_0}, {CHARACTER_1}, and {CHARACTER_2} is 12 years. If {CHARACTER_2} is 15 years old, what is the average age of {CHARACTER_0} and {CHARACTER_1}?",
+    "template": "The average age of {CHARACTER_0}, {CHARACTER_1}, and {CHARACTER_2} is 12 years. If {CHARACTER_2} is 16 years old, what is the average age of {CHARACTER_0} and {CHARACTER_1}?",
     "placeholder_roles": [
       "protagonist",
       "helper",
@@ -106,13 +106,13 @@
     ],
     "options": [
       "11",
-      "9.50",
-      "10",
-      "10.50"
+      "9",
+      "12",
+      "10"
     ],
     "answer": 3,
-    "correct_answer": "10.50",
-    "explanation": "The correct answer is 10.50. Average = sum of values ÷ number of values."
+    "correct_answer": "10",
+    "explanation": "The correct answer is 10. Average = sum of values ÷ number of values."
   },
   {
     "id": "Q706",
@@ -188,7 +188,7 @@
     "explanation": "The correct answer is 80. Percent means out of 100 — convert then calculate."
   },
   {
-    "id": "Q750",
+    "id": "Q1044",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} saw chickens and rabbits in a farm. There are 12 heads and 32 legs in total. How many rabbits are there?",
@@ -206,7 +206,7 @@
     "explanation": "The correct answer is 4. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q751",
+    "id": "Q1045",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} counted 20 bicycles and tricycles at the park. If there are 50 wheels in total, how many tricycles are there?",
@@ -224,7 +224,7 @@
     "explanation": "The correct answer is 10. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q752",
+    "id": "Q1046",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} bought adult tickets at $8 each and child tickets at $5 each for a total of 15 tickets. If {CHARACTER_0} spent $99, how many adult tickets were bought?",
@@ -242,7 +242,7 @@
     "explanation": "The correct answer is 8. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q753",
+    "id": "Q1047",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} has a collection of 25 coins made up of 20-cent and 50-cent coins worth $9.50 in total. How many 50-cent coins are there?",
@@ -260,7 +260,7 @@
     "explanation": "The correct answer is 15. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q754",
+    "id": "Q1048",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "In {CHARACTER_0}'s class, there are spiders (8 legs) and beetles (6 legs). There are 10 creatures with 74 legs in total. How many spiders are there?",
@@ -278,7 +278,7 @@
     "explanation": "The correct answer is 7. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q755",
+    "id": "Q1049",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} has chickens and rabbits on a farm. There are 18 animals and 52 legs in total. How many are chickens?",
@@ -296,7 +296,7 @@
     "explanation": "The correct answer is 10. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q756",
+    "id": "Q1050",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} counted chickens and rabbits. There are 15 heads total. If all were chickens, there would be 30 legs. But there are actually 44 legs. How many rabbits are there?",
@@ -314,7 +314,7 @@
     "explanation": "The correct answer is 7. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q757",
+    "id": "Q1051",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} has stamps worth either 50 cents or 80 cents each. There are 30 stamps worth $18 in total. How many 80-cent stamps does {CHARACTER_0} have?",
@@ -332,7 +332,7 @@
     "explanation": "The correct answer is 10. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q758",
+    "id": "Q1052",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} bought pens at $2 each and erasers at $1 each. If {CHARACTER_0} bought 24 items for $38, how many pens were bought?",
@@ -350,7 +350,7 @@
     "explanation": "The correct answer is 14. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q759",
+    "id": "Q1053",
     "category": "Chicken and Rabbit",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} saw chickens and cows in a farm. There are 28 legs and 9 animals. How many chickens are there?",
@@ -368,7 +368,7 @@
     "explanation": "The correct answer is 4. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q760",
+    "id": "Q1054",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} wants to pack stickers into bags. If 5 stickers are put in each bag, there will be 3 stickers left over. If 6 stickers are put in each bag, 1 more sticker is needed. How many stickers are there?",
@@ -386,7 +386,7 @@
     "explanation": "The correct answer is 23. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q761",
+    "id": "Q1055",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} is arranging students into teams. If 4 students per team, there are 2 students without a team. If 5 students per team, one team will be short of 3 students. How many students are there?",
@@ -404,7 +404,7 @@
     "explanation": "The correct answer is 22. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q762",
+    "id": "Q1056",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} wants to give candies to children. If each child gets 7 candies, {CHARACTER_0} will have 5 candies left. If each child gets 9 candies, {CHARACTER_0} will need 7 more candies. How many children are there?",
@@ -422,7 +422,7 @@
     "explanation": "The correct answer is 6. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q763",
+    "id": "Q1057",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} distributes marbles to friends. Giving 8 marbles each leaves 5 marbles remaining. Giving 11 marbles each requires 7 more marbles. How many marbles does {CHARACTER_0} have?",
@@ -440,7 +440,7 @@
     "explanation": "The correct answer is 37. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q764",
+    "id": "Q1058",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} packs books into boxes. Using 12 books per box leaves 7 books over. Using the same boxes with 15 books per box means the last box has only 4 books. How many books are there?",
@@ -458,7 +458,7 @@
     "explanation": "The correct answer is 79. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q765",
+    "id": "Q1059",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} wants to seat people at tables. With 6 people per table, 2 people have no seats. With 7 people per table, there are 5 empty seats. How many people are there?",
@@ -476,7 +476,7 @@
     "explanation": "The correct answer is 44. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q766",
+    "id": "Q1060",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} groups stickers into sets. Making sets of 8 leaves 3 stickers remaining. Making sets of 11 means the last set has only 7 stickers. What is the smallest possible number of stickers?",
@@ -494,7 +494,7 @@
     "explanation": "The correct answer is 51. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q767",
+    "id": "Q1061",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} arranges chairs in rows. With 9 chairs per row, there are 4 chairs left over. With 10 chairs per row, {CHARACTER_0} needs 5 more chairs. How many chairs are there?",
@@ -512,7 +512,7 @@
     "explanation": "The correct answer is 85. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q768",
+    "id": "Q1062",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} distributes cards to players. Giving 5 cards each leaves 8 cards unused. Giving 7 cards each means {CHARACTER_0} is short by 4 cards. How many players are there?",
@@ -530,7 +530,7 @@
     "explanation": "The correct answer is 6. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q769",
+    "id": "Q1063",
     "category": "Excess and Shortage",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} packs toys into bags. Using 6 toys per bag leaves 2 toys remaining. Using 8 toys per bag means the last bag has only 4 toys. How many toys are there?",
@@ -548,7 +548,7 @@
     "explanation": "The correct answer is 20. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q770",
+    "id": "Q1064",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} noticed a pattern: 2, 5, 11, 23, 47, ... Each number follows a rule. What is the next number?",
@@ -566,7 +566,7 @@
     "explanation": "The correct answer is 95. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q771",
+    "id": "Q1065",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} arranges squares: Row 1 has 1 square, Row 2 has 3 squares, Row 3 has 5 squares, Row 4 has 7 squares. How many squares are in Row 10?",
@@ -584,7 +584,7 @@
     "explanation": "The correct answer is 19. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q772",
+    "id": "Q1066",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} found the sequence: 1, 4, 9, 16, 25, ... What is the 8th term?",
@@ -602,7 +602,7 @@
     "explanation": "The correct answer is 64. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q773",
+    "id": "Q1067",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} observes: 3, 6, 12, 24, 48, ... What number comes next in this pattern?",
@@ -620,7 +620,7 @@
     "explanation": "The correct answer is 96. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q774",
+    "id": "Q1068",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} sees the pattern: 5, 8, 14, 26, 50, ... What is the next number?",
@@ -638,7 +638,7 @@
     "explanation": "The correct answer is 49. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q775",
+    "id": "Q1069",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} builds triangle patterns. Pattern 1 uses 3 sticks, Pattern 2 uses 5 sticks, Pattern 3 uses 7 sticks. How many sticks are needed for Pattern 12?",
@@ -656,7 +656,7 @@
     "explanation": "The correct answer is 25. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q776",
+    "id": "Q1070",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} continues the sequence: 2, 6, 12, 20, 30, ... What is the 7th term?",
@@ -674,7 +674,7 @@
     "explanation": "The correct answer is 56. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q777",
+    "id": "Q1071",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} notices: 1, 3, 7, 15, 31, 63, ... What is the next number?",
@@ -692,7 +692,7 @@
     "explanation": "The correct answer is 127. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q778",
+    "id": "Q1072",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} counts dots in patterns: Pattern 1 has 4 dots, Pattern 2 has 7 dots, Pattern 3 has 10 dots. How many dots are in Pattern 15?",
@@ -710,7 +710,7 @@
     "explanation": "The correct answer is 46. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q779",
+    "id": "Q1073",
     "category": "Pattern Recognition",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} finds the pattern: 100, 94, 87, 79, 70, ... What comes next?",
@@ -728,7 +728,7 @@
     "explanation": "The correct answer is 60. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q780",
+    "id": "Q1074",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} plants trees along a 120m road with one tree every 15m, including both ends. How many trees are planted?",
@@ -746,7 +746,7 @@
     "explanation": "The correct answer is 9. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q781",
+    "id": "Q1075",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} places lamp posts along both sides of a 200m street, with posts 25m apart. If there are posts at both ends, how many lamp posts are needed in total?",
@@ -764,7 +764,7 @@
     "explanation": "The correct answer is 18. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q782",
+    "id": "Q1076",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} plants flowers around a circular garden with circumference 96m. If flowers are planted every 8m, how many flowers are planted?",
@@ -782,7 +782,7 @@
     "explanation": "The correct answer is 12. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q783",
+    "id": "Q1077",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} hangs flags along a 180m path with a flag every 20m, but NOT at the starting point. How many flags are needed?",
@@ -800,7 +800,7 @@
     "explanation": "The correct answer is 9. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q784",
+    "id": "Q1078",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} places poles along a 150m fence with poles 10m apart, including both ends. How many poles are needed?",
@@ -818,7 +818,7 @@
     "explanation": "The correct answer is 16. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q785",
+    "id": "Q1079",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} plants trees in a straight line. The distance from the 1st tree to the 6th tree is 40m. What is the distance between consecutive trees?",
@@ -836,7 +836,7 @@
     "explanation": "The correct answer is 8. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q786",
+    "id": "Q1080",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} strings lights around a square garden. Each side is 60m long. If lights are placed every 12m including corners, how many lights are needed?",
@@ -854,7 +854,7 @@
     "explanation": "The correct answer is 20. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q787",
+    "id": "Q1081",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} cuts a log into 9 equal pieces. If each cut takes 2 minutes, how many minutes does {CHARACTER_0} take in total?",
@@ -872,7 +872,7 @@
     "explanation": "The correct answer is 16. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q788",
+    "id": "Q1082",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} plants trees along a 300m road with trees 30m apart. If there is a tree at the start but NOT at the end, how many trees are planted?",
@@ -890,7 +890,7 @@
     "explanation": "The correct answer is 10. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q789",
+    "id": "Q1083",
     "category": "Tree Planting",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} places markers along a race track every 50m. The track is 400m long (circular). How many markers are placed?",
@@ -908,7 +908,7 @@
     "explanation": "The correct answer is 8. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q790",
+    "id": "Q1084",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} is 3 times as old as {CHARACTER_1}. In 6 years, {CHARACTER_0} will be twice as old as {CHARACTER_1}. How old is {CHARACTER_0} now?",
@@ -927,7 +927,7 @@
     "explanation": "The correct answer is 18. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q791",
+    "id": "Q1085",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "The sum of {CHARACTER_0}'s and {CHARACTER_1}'s ages is 40. Four years ago, {CHARACTER_0} was 3 times as old as {CHARACTER_1}. How old is {CHARACTER_0} now?",
@@ -946,7 +946,7 @@
     "explanation": "The correct answer is 28. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q792",
+    "id": "Q1086",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} is 4 years older than {CHARACTER_1}. In 8 years, the sum of their ages will be 40. How old is {CHARACTER_1} now?",
@@ -965,7 +965,7 @@
     "explanation": "The correct answer is 10. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q793",
+    "id": "Q1087",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0}'s age is 5 times {CHARACTER_1}'s age. The difference in their ages is 24 years. How old is {CHARACTER_0}?",
@@ -984,7 +984,7 @@
     "explanation": "The correct answer is 30. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q794",
+    "id": "Q1088",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "Five years ago, {CHARACTER_0} was twice as old as {CHARACTER_1}. Now {CHARACTER_0} is 35 years old. How old is {CHARACTER_1} now?",
@@ -1003,7 +1003,7 @@
     "explanation": "The correct answer is 20. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q795",
+    "id": "Q1089",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} are 28 years old together. {CHARACTER_0} is 4 years older than {CHARACTER_1}. How old is {CHARACTER_0}?",
@@ -1022,7 +1022,7 @@
     "explanation": "The correct answer is 16. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q796",
+    "id": "Q1090",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "In 3 years, {CHARACTER_0} will be twice as old as {CHARACTER_1}. If {CHARACTER_1} is 9 years old now, how old is {CHARACTER_0} now?",
@@ -1041,7 +1041,7 @@
     "explanation": "The correct answer is 21. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q797",
+    "id": "Q1091",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} is three times as old as {CHARACTER_1}. If their total age is 48, how old is {CHARACTER_1}?",
@@ -1060,7 +1060,7 @@
     "explanation": "The correct answer is 12. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q798",
+    "id": "Q1092",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "Four years ago, {CHARACTER_0} was 20 years old. In 6 years, {CHARACTER_1} will be 30. What is the sum of their current ages?",
@@ -1079,7 +1079,7 @@
     "explanation": "The correct answer is 48. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q799",
+    "id": "Q1093",
     "category": "Age Problems",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} is 6 years older than {CHARACTER_1}. In 4 years, {CHARACTER_0} will be 22. How old is {CHARACTER_1} now?",
@@ -1098,7 +1098,7 @@
     "explanation": "The correct answer is 12. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q800",
+    "id": "Q1094",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} spent 1/4 of money on lunch, then 1/3 of the remainder on a snack, and finally 1/2 of what was left on a drink. If {CHARACTER_0} has $15 left, how much money did {CHARACTER_0} start with?",
@@ -1116,7 +1116,7 @@
     "explanation": "The correct answer is 60. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q801",
+    "id": "Q1095",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} gave away 2/5 of stickers to {CHARACTER_1}, then 1/2 of the remainder to {CHARACTER_2}. If {CHARACTER_0} has 24 stickers left, how many stickers did {CHARACTER_0} have at first?",
@@ -1136,7 +1136,7 @@
     "explanation": "The correct answer is 80. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q802",
+    "id": "Q1096",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} read 1/5 of a book on Monday, 1/4 of the remainder on Tuesday, and 1/3 of what was left on Wednesday. If 20 pages remain unread, how many pages are in the book?",
@@ -1154,7 +1154,7 @@
     "explanation": "The correct answer is 50. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q803",
+    "id": "Q1097",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} used 3/8 of beads for a bracelet, then 1/2 of the remainder for a necklace, and had 15 beads left. How many beads did {CHARACTER_0} have at the start?",
@@ -1172,7 +1172,7 @@
     "explanation": "The correct answer is 48. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q804",
+    "id": "Q1098",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} sold 2/7 of apples in the morning, then 3/5 of the remainder in the afternoon. If 12 apples are left, how many apples did {CHARACTER_0} have at first?",
@@ -1190,7 +1190,7 @@
     "explanation": "The correct answer is 42. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q805",
+    "id": "Q1099",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} spent 1/3 of money on books, then 1/2 of the remainder on games. If $20 is left, how much money did {CHARACTER_0} have originally?",
@@ -1208,7 +1208,7 @@
     "explanation": "The correct answer is 60. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q806",
+    "id": "Q1100",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} gave 2/5 of marbles to friends, then lost 1/3 of the remainder. If {CHARACTER_0} has 18 marbles left, how many marbles did {CHARACTER_0} start with?",
@@ -1226,7 +1226,7 @@
     "explanation": "The correct answer is 45. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q807",
+    "id": "Q1101",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} drank 1/4 of juice, then {CHARACTER_1} drank 1/3 of what remained. If 300ml is left, how much juice was there at first?",
@@ -1245,7 +1245,7 @@
     "explanation": "The correct answer is 600. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q808",
+    "id": "Q1102",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} completed 3/10 of homework, then 1/2 of the remainder before dinner. If 21 questions are left, how many homework questions are there in total?",
@@ -1263,7 +1263,7 @@
     "explanation": "The correct answer is 60. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q809",
+    "id": "Q1103",
     "category": "Fraction of Remainder",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} ate 1/6 of a cake, {CHARACTER_1} ate 1/5 of the remainder, and {CHARACTER_2} ate 1/4 of what was left. If 9 pieces remain, how many pieces were in the original cake?",
@@ -1283,7 +1283,7 @@
     "explanation": "The correct answer is 18. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q810",
+    "id": "Q1104",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} are 120km apart. They travel towards each other at 30km/h and 40km/h respectively. How many hours until they meet?",
@@ -1302,7 +1302,7 @@
     "explanation": "The correct answer is 1.7. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q811",
+    "id": "Q1105",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} travels 45km in 3 hours, then 60km in 2 hours. What is {CHARACTER_0}'s average speed for the entire journey?",
@@ -1320,7 +1320,7 @@
     "explanation": "The correct answer is 21. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q812",
+    "id": "Q1106",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} runs at 8km/h and {CHARACTER_1} runs at 6km/h. They start from the same point in opposite directions. After how many minutes will they be 7km apart?",
@@ -1339,7 +1339,7 @@
     "explanation": "The correct answer is 30. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q813",
+    "id": "Q1107",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} drives at 60km/h and leaves at 9am. {CHARACTER_1} leaves from the same place at 10am driving at 80km/h in the same direction. At what time will {CHARACTER_1} catch up?",
@@ -1358,7 +1358,7 @@
     "explanation": "The correct answer is 1pm. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q814",
+    "id": "Q1108",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} walks to school at 4km/h and takes 30 minutes. If {CHARACTER_0} cycles at 12km/h instead, how many minutes will it take?",
@@ -1376,7 +1376,7 @@
     "explanation": "The correct answer is 10. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q815",
+    "id": "Q1109",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} travels 180km. For the first half of the distance, speed is 60km/h. For the second half, speed is 90km/h. What is the average speed?",
@@ -1394,7 +1394,7 @@
     "explanation": "The correct answer is 72. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q816",
+    "id": "Q1110",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} start 150m apart and walk towards each other. {CHARACTER_0} walks at 2m/s and {CHARACTER_1} at 3m/s. How many seconds until they meet?",
@@ -1413,7 +1413,7 @@
     "explanation": "The correct answer is 30. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q817",
+    "id": "Q1111",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} drives 240km at 80km/h. If {CHARACTER_0} wants to reduce travel time by 1 hour, what should the new speed be?",
@@ -1431,7 +1431,7 @@
     "explanation": "The correct answer is 120. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q818",
+    "id": "Q1112",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} jogs at 9km/h for 40 minutes, then walks at 5km/h for 30 minutes. What is the total distance covered?",
@@ -1449,7 +1449,7 @@
     "explanation": "The correct answer is 8.5. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q819",
+    "id": "Q1113",
     "category": "Speed Distance Time",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} cycles at 15km/h from home to school. The return journey at 10km/h takes 15 minutes longer. How far is school from home?",
@@ -2173,7 +2173,7 @@
     ],
     "answer": 2,
     "correct_answer": "Both equal",
-    "explanation": "The correct answer is Both equal. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is Both equal. equal. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q858",
@@ -3130,7 +3130,7 @@
     ],
     "answer": 0,
     "correct_answer": "C, A, B",
-    "explanation": "The correct answer is C, A, B. Work step by step and check whether your answer is reasonable."
+    "explanation": "The correct answer is C, A, B. A, B. Work step by step and check whether your answer is reasonable."
   },
   {
     "id": "Q911",
@@ -3298,7 +3298,7 @@
     "explanation": "The correct answer is 19. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q920",
+    "id": "Q1114",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} have 100 cards total. After {CHARACTER_0} gives 15 cards to {CHARACTER_1}, {CHARACTER_0} has 10 more than {CHARACTER_1}. How many did {CHARACTER_0} have at first?",
@@ -3317,7 +3317,7 @@
     "explanation": "The correct answer is 70. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q921",
+    "id": "Q1115",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} have $180 together. If {CHARACTER_0} spends $40 and {CHARACTER_1} spends $20, {CHARACTER_0} will have twice as much as {CHARACTER_1}. How much does {CHARACTER_0} have now?",
@@ -3336,7 +3336,7 @@
     "explanation": "The correct answer is 120. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q922",
+    "id": "Q1116",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "Two boxes contain 80 balls total. After moving 12 balls from Box A to Box B, they have equal amounts. How many balls were in Box A originally?",
@@ -3352,7 +3352,7 @@
     "explanation": "The correct answer is 52. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q923",
+    "id": "Q1117",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0}, {CHARACTER_1}, and {CHARACTER_2} have 150 stickers total. {CHARACTER_0} gives 10 to {CHARACTER_1} and 5 to {CHARACTER_2}. Now all three have equal amounts. How many did {CHARACTER_0} have initially?",
@@ -3372,7 +3372,7 @@
     "explanation": "The correct answer is 65. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q924",
+    "id": "Q1118",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} have 120 marbles total. After {CHARACTER_0} loses 10 marbles, they have equal amounts. How many marbles did {CHARACTER_0} have at first?",
@@ -3391,7 +3391,7 @@
     "explanation": "The correct answer is 65. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q925",
+    "id": "Q1119",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "Three jars contain 240ml of water total. After pouring 20ml from Jar A to Jar B and 10ml from Jar B to Jar C, all have equal amounts. How much was in Jar A initially?",
@@ -3407,7 +3407,7 @@
     "explanation": "The correct answer is 100. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q926",
+    "id": "Q1120",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} have 90 stamps together. After {CHARACTER_1} receives 8 from {CHARACTER_2}, {CHARACTER_0} and {CHARACTER_1} have equal amounts. How many stamps does {CHARACTER_0} have?",
@@ -3427,7 +3427,7 @@
     "explanation": "The correct answer is 49. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q927",
+    "id": "Q1121",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} share 200 points total. After {CHARACTER_0} loses 25 points and {CHARACTER_1} gains 15 points from {CHARACTER_2}, they have equal scores. What was {CHARACTER_0}'s original score?",
@@ -3447,7 +3447,7 @@
     "explanation": "The correct answer is 120. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q928",
+    "id": "Q1122",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "Two bags contain 150 coins total. After transferring 12 coins from Bag X to Bag Y, Bag X has 30 more than Bag Y. How many coins were in Bag X originally?",
@@ -3463,7 +3463,7 @@
     "explanation": "The correct answer is 102. Work step by step and check whether your answer is reasonable."
   },
   {
-    "id": "Q929",
+    "id": "Q1123",
     "category": "Unchanging Total",
     "difficulty": "Challenging",
     "template": "{CHARACTER_0} and {CHARACTER_1} have $250 combined. After both receive $20 from {CHARACTER_2}, {CHARACTER_0} has $30 more than {CHARACTER_1}. How much did {CHARACTER_0} have initially?",
