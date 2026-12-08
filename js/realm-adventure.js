@@ -133,10 +133,11 @@ function buildAvatarCards() {
     btn.className = 'avatar-card';
     btn.dataset.id = preset.id;
     const figure = preset.visual?.figure === 'feminine' ? 'Female' : 'Male';
+    const tag = preset.tag || figure;
     btn.innerHTML = `
       <strong>${preset.name}</strong>
       <span>${preset.blurb}</span>
-      <em class="avatar-figure">${figure}</em>
+      <em class="avatar-figure">${tag}</em>
       <i style="background:linear-gradient(135deg,${colorToCssHex(preset.visual.outfit)},${colorToCssHex(preset.visual.aura)})"></i>
     `;
     btn.addEventListener('click', () => selectPreset(preset.id));
