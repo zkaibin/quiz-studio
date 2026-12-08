@@ -279,7 +279,9 @@ export function buildPlazaKit(radius = 14) {
       accent,
       { cast: false }
     );
-    rail.position.set(0, 0, -radius * 0.35);
+    // South of the plaza this railing sat in the spawn camera. Park it on the side.
+    rail.position.set(-(radius - 1.4), 0, 4);
+    rail.rotation.y = Math.PI / 2;
     g.add(rail);
   } catch { /* ignore */ }
 

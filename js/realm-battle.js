@@ -155,6 +155,8 @@ export async function runRealmBattle({
     const dt = hitStop > 0 ? 0 : realDt;
 
     syncHuman(p1);
+    p1.assistTarget = p2;
+    p2.assistTarget = p1;
     if (dt > 0) updateCombatCpu(p2, p1, cpuDifficulty);
     updateCombatant(p1, dt, stage.bounds);
     updateCombatant(p2, dt, stage.bounds);

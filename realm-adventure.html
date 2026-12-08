@@ -67,6 +67,7 @@
         <span class="biome" id="biome-tag">CITY</span>
         <span class="biome fly" id="fly-tag" hidden>FLY</span>
       </div>
+      <p id="fly-hint" class="fly-hint" hidden>Release Space to come down. A and D turn.</p>
       <div class="fly-bar" id="fly-bar" hidden>
         <span>Flight</span>
         <div class="bar"><i id="fly-fill"></i></div>
@@ -147,6 +148,19 @@
         <button type="button" class="touch-btn" id="touch-interact" aria-label="Interact">E</button>
       </div>
     </div>
+
+    <section id="boot-error" class="overlay hidden" aria-label="Start error">
+      <div class="panel">
+        <div class="panel-scroll">
+          <p class="eyebrow">Realm Quest</p>
+          <h2>Couldn't start</h2>
+          <p class="intro" id="boot-error-text">The realm could not start.</p>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="primary-button" id="boot-retry">Retry</button>
+        </div>
+      </div>
+    </section>
 
     <section id="welcome" class="overlay" aria-label="Welcome">
       <div class="panel">

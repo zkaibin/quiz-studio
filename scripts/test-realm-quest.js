@@ -354,6 +354,39 @@ async function main() {
   assert(missions.MISSIONS[0].id === 'plaza_briefing', 'hydrate missions');
   assert(roster.getAvatarPreset('tide').name.includes('Tide'), 'hydrate avatars');
 
+  const { LOCOMOTION, frameDelta } = await import('../js/realm-explore.js');
+  const { aimAssist } = await import('../js/realm-aim.js');
+  assert(LOCOMOTION.RUN_SPEED >= 6 && LOCOMOTION.RUN_SPEED <= 10, 'run speed is 6-10 U/s');
+  assert(LOCOMOTION.WALK_SPEED > 2 && LOCOMOTION.WALK_SPEED < LOCOMOTION.RUN_SPEED, 'walk is slower than run');
+  assert(LOCOMOTION.FLY_CRUISE >= 12 && LOCOMOTION.FLY_CRUISE <= 15, 'flight cruise is 12-15 U/s');
+  assert(LOCOMOTION.FLY_BOOST > LOCOMOTION.FLY_CRUISE && LOCOMOTION.FLY_BOOST <= 22, 'flight boost stays modest');
+  assert(frameDelta(0, 400) > 0.25, 'a slow frame keeps most of its delta');
+  assert(frameDelta(0, 5000) === LOCOMOTION.MAX_FRAME_DT, 'huge hitches are clamped');
+  let travelled = 0;
+  const step = 1 / 30;
+  for (let t = 0; t < 1 - 1e-6; t += step) travelled += LOCOMOTION.RUN_SPEED * Math.min(step, 1 - t);
+  assert(Math.abs(travelled - LOCOMOTION.RUN_SPEED) < 0.35, 'run speed integrates over a second');
+
+  const aimed = aimAssist({
+    x: 0, z: 0, yaw: 0,
+    targets: [{ x: 1, z: 3 }, { x: 12, z: 0 }]
+  });
+  assert(aimed && Math.abs(aimed.z - 3) < 0.01, 'aim assist picks the dummy ahead');
+  const behind = aimAssist({
+    x: 0, z: 0, yaw: 0,
+    targets: [{ x: 0, z: -3 }]
+  });
+  assert(!behind, 'aim assist ignores targets behind');
+
+  const worldPack = JSON.parse(await fs.readFile(path.join(dataDir, 'world.json'), 'utf8'));
+  const guide = worldPack.markers.find((m) => m.id === 'guide');
+  const phantom = worldPack.markers.find((m) => m.id === 'boss_city');
+  assert(guide && phantom, 'guide and street phantom markers');
+  assert(Math.hypot(guide.x - phantom.x, guide.z - phantom.z) <= 15, 'street phantom is within 15u of the guide');
+  const { PLAY_RADIUS } = world;
+  assert(PLAY_RADIUS >= 110 && PLAY_RADIUS <= 160, 'play radius hides the sea rim');
+  assert(Math.hypot(phantom.x, phantom.z) < PLAY_RADIUS, 'phantom is inside the play radius');
+
   console.log('realm-quest smoke OK');
 }
 

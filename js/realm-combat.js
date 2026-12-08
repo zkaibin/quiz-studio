@@ -104,6 +104,13 @@ function startAttack(c, id) {
   c.guarding = false;
   c.model.setAnim(id);
   if (id === 'dash') c.vx = c.facing * 16;
+  const foe = c.assistTarget;
+  if (foe && id !== 'dash') {
+    const dx = foe.x - c.x;
+    const dist = Math.abs(dx);
+    const facingThem = dist < 0.45 || Math.sign(dx || c.facing) === c.facing;
+    if (dist < 4 && facingThem) c.x += c.facing * Math.min(0.5, Math.max(0.15, dist * 0.3));
+  }
   return true;
 }
 

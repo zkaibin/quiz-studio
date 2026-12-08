@@ -100,6 +100,9 @@ function skyTexture() {
   }, { repeat: false, anisotropy: 1 });
 }
 
+/** Keep the player well inside the terrain disc so the sea rim stays in the fog. */
+export const PLAY_RADIUS = 130;
+
 export const PLANET_META = {
   name: 'Mini Terra',
   earthScale: 0.01,
@@ -282,7 +285,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   sky.position.y = 40;
   root.add(sky);
   scene.background = new THREE.Color(0x87b8d8);
-  scene.fog = new THREE.FogExp2(0xa8c9dc, 0.00105);
+  scene.fog = new THREE.FogExp2(0xb7d4e4, 0.012);
 
   const hemi = new THREE.HemisphereLight(0xc9e4ff, 0x4a5d3a, 0.85);
   root.add(hemi);
@@ -610,29 +613,30 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.12;
     group.add(ring);
+    const tall = extra.bossId || extra.kind === 'boss' || String(id).startsWith('boss_');
+    const beamH = tall ? 22 : 7;
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.45, 7, 12),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.38, depthWrite: false })
+      new THREE.CylinderGeometry(tall ? 0.45 : 0.28, tall ? 0.7 : 0.45, beamH, 12),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: tall ? 0.5 : 0.38, depthWrite: false })
     );
-    beam.position.y = 3.6;
+    beam.position.y = beamH / 2;
     group.add(beam);
     const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(1.05, 20, 16),
+      new THREE.SphereGeometry(tall ? 1.35 : 1.05, 20, 16),
       new THREE.MeshStandardMaterial({
-        color, emissive: color, emissiveIntensity: 1.15, roughness: 0.35, metalness: 0.2
+        color, emissive: color, emissiveIntensity: tall ? 1.6 : 1.15, roughness: 0.35, metalness: 0.2
       })
     );
-    orb.position.y = 7.4;
+    orb.position.y = beamH + 0.4;
     group.add(orb);
-    // Chevron pointer above orb
     const tip = new THREE.Mesh(
       new THREE.ConeGeometry(0.7, 1.4, 4),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })
     );
-    tip.position.y = 8.6;
+    tip.position.y = beamH + 1.6;
     tip.rotation.x = Math.PI;
     group.add(tip);
-    group.userData = { id, label, x, z, ...extra, beam, orb, ring, tip };
+    group.userData = { id, label, x, z, ...extra, beam, orb, ring, tip, beamH };
     root.add(group);
     markers[id] = group;
     return group;
@@ -642,7 +646,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     { id: 'guide', x: 0, z: 38, color: '#38bdf8', label: 'Realm Guide' },
     { id: 'lake_dock', x: -32, z: 42, color: '#2dd4bf', label: 'Lake Dock' },
     { id: 'mountain_shrine', x: 18, z: 92, color: '#fbbf24', label: 'Mountain Shrine' },
-    { id: 'boss_city', x: 20, z: 14, color: '#f472b6', label: 'Street Phantom', bossId: 'city_echo' },
+    { id: 'boss_city', x: 14, z: 34, color: '#f472b6', label: 'Street Phantom', bossId: 'city_echo' },
     { id: 'boss_forest', x: 72, z: 28, color: '#4ade80', label: 'Verdant Fist', bossId: 'forest_echo' },
     { id: 'boss_peak', x: 22, z: 100, color: '#f97316', label: 'Peak Sovereign', bossId: 'peak_echo' }
   ];
@@ -759,7 +763,18 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   );
   pad.position.y = 1.65;
   pad.castShadow = true;
-  trainingDummy.add(post, pad);
+  const hpBack = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 0.12, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0x1f2937 })
+  );
+  hpBack.position.y = 2.35;
+  const hpFill = new THREE.Mesh(
+    new THREE.BoxGeometry(1.02, 0.08, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0xf87171 })
+  );
+  hpFill.position.set(0, 2.35, 0.02);
+  hpFill.name = 'dummyHpFill';
+  trainingDummy.add(post, pad, hpBack, hpFill);
   trainingDummy.position.set(4.6, groundY(4.6, 8.5), 8.5);
   trainingDummy.userData = { hp: 3, maxHp: 3, hits: 0, radius: 1.6 };
   root.add(trainingDummy);
@@ -783,11 +798,13 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     sampleBiomes,
     dominantBiome,
     groundY,
+    playRadius: PLAY_RADIUS,
     clampToWorld(x, z) {
-      return {
-        x: clamp(x, -HALF + 6, HALF - 6),
-        z: clamp(z, -HALF + 6, HALF - 6)
-      };
+      const limit = Math.min(HALF - 6, PLAY_RADIUS);
+      const d = Math.hypot(x, z);
+      if (d <= limit || d < 1e-6) return { x, z };
+      const s = limit / d;
+      return { x: x * s, z: z * s };
     },
     update(t, focus) {
       if (focus) updateShadow(focus.x, focus.y || 0, focus.z);
@@ -814,8 +831,9 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
         const tip = m.userData.tip || m.children[3];
         const ring = m.userData.ring || m.children[0];
         const pulse = 0.5 + Math.sin(t * 2.4 + m.position.x) * 0.5;
-        if (orb) orb.position.y = 7.4 + Math.sin(t * 2.1 + m.position.x) * 0.28;
-        if (tip) tip.position.y = 8.6 + Math.sin(t * 2.1 + m.position.x) * 0.28;
+        const beamH = m.userData.beamH || 7;
+        if (orb) orb.position.y = beamH + 0.4 + Math.sin(t * 2.1 + m.position.x) * 0.28;
+        if (tip) tip.position.y = beamH + 1.6 + Math.sin(t * 2.1 + m.position.x) * 0.28;
         if (ring) {
           ring.scale.setScalar(1 + pulse * 0.15);
           ring.material.opacity = 0.35 + pulse * 0.35;
