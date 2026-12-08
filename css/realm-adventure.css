@@ -272,20 +272,20 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   transform: translateX(-50%);
   display: flex; align-items: center; gap: 12px;
   padding: 8px 16px 8px 10px; border-radius: 999px;
-  background: rgba(8, 20, 28, .34); border: 1px solid rgba(251, 191, 36, .45);
+  background: rgba(8, 20, 28, .78); border: 2px solid rgba(251, 191, 36, .95);
   backdrop-filter: blur(6px); color: #fff;
-  pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.16);
+  pointer-events: none; box-shadow: 0 0 18px rgba(251, 191, 36, .45);
   text-shadow: 0 1px 3px rgba(0,0,0,.5);
 }
 .waypoint-hud[hidden] { display: none !important; }
 .waypoint-compass {
   position: relative;
-  width: 44px; height: 44px;
+  width: 56px; height: 56px;
   display: grid; place-items: center;
-  filter: drop-shadow(0 0 8px rgba(251, 191, 36, .55));
+  filter: drop-shadow(0 0 12px rgba(251, 191, 36, .95));
 }
 .waypoint-arrow-rot {
-  width: 36px; height: 44px;
+  width: 48px; height: 56px;
   display: grid; place-items: center;
   transform-origin: 50% 55%;
 }
@@ -383,9 +383,9 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   pointer-events: auto; cursor: pointer;
 }
 #toast {
-  position: absolute; z-index: 90; left: 50%; top: 22px; transform: translateX(-50%) translateY(-12px);
+  position: fixed; z-index: 500; left: 50%; top: 14px; transform: translateX(-50%) translateY(-12px);
   padding: 10px 16px; border-radius: 12px;
-  background: rgba(15, 118, 110, .92); color: #fff; font-size: 13px; font-weight: 700;
+  background: rgba(15, 118, 110, .96); color: #fff; font-size: 13px; font-weight: 700;
   opacity: 0; pointer-events: none; transition: .25s ease;
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -434,7 +434,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .touch-controls[hidden] { display: none !important; }
 .touch-controls:not([hidden]) { display: flex; }
-@media (pointer: fine) and (min-width: 521px) {
+@media (pointer: fine) and (min-width: 701px) {
   .touch-controls:not([hidden]) { display: none; }
 }
 @media (pointer: fine) and (hover: none) {
@@ -807,6 +807,67 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   .touch-btn { min-width: 40px; min-height: 36px; padding: 4px; font-size: 9px; }
 }
 
-@media (pointer: coarse), (max-width: 520px) {
+@media (pointer: coarse), (max-width: 700px) {
   .touch-controls:not([hidden]) { display: flex !important; }
+}
+
+/* 300% desktop zoom lands around 427–640 CSS px. Keep every HUD piece in its own row. */
+@media (max-width: 700px) {
+  .minimap-legend, .minimap-dest { display: none !important; }
+  .realm-minimap {
+    top: 8px; left: 8px; width: 74px; padding: 3px; z-index: 14;
+  }
+  .realm-minimap canvas { width: 66px; height: 66px; }
+  .zoom-controls {
+    top: 8px; left: 90px; right: auto; bottom: auto;
+    z-index: 14; padding: 2px 4px; gap: 4px;
+  }
+  .zoom-controls button { width: 28px; height: 28px; font-size: 14px; }
+  .zoom-controls #zoom-label { min-width: 36px; font-size: 9px; }
+  .waypoint-hud {
+    top: 8px; left: auto; right: 8px; bottom: auto;
+    transform: none; max-width: 42%; z-index: 15;
+    padding: 4px 8px 4px 4px; gap: 6px;
+  }
+  .waypoint-compass { width: 36px; height: 36px; }
+  .waypoint-arrow-rot { width: 28px; height: 34px; }
+  .waypoint-meta { min-width: 0; }
+  .waypoint-meta strong { font-size: 11px; max-width: 96px; }
+  .move-hint, .fly-hint { display: none; }
+  .explore-hud {
+    top: 84px; left: 8px; right: auto;
+    width: calc(100% - 124px); max-height: none; overflow: visible;
+    z-index: 12; padding: 6px 8px;
+  }
+  .explore-hud h3 { font-size: 12px; margin: 2px 0; }
+  .explore-hud p { display: none; }
+  #interact-prompt { top: auto; bottom: 46px; z-index: 46; }
+  .hud-actions { top: 84px; right: 6px; z-index: 16; gap: 4px; max-width: 108px; }
+  .hud-actions button { padding: 6px 8px; font-size: 11px; }
+  .tutorial-banner {
+    top: auto; bottom: 64px; z-index: 40;
+    max-height: 46px; overflow: auto; padding: 4px 8px;
+  }
+  .tutorial-banner h2 { font-size: 14px; margin: 0; }
+  .tutorial-banner p { font-size: 10px; margin: 0; }
+  #tutorial-skip { padding: 4px 10px; }
+  .touch-controls:not([hidden]) {
+    display: flex !important;
+    position: fixed; z-index: 45;
+    left: 4px; right: 4px; bottom: 2px;
+    align-items: flex-end;
+  }
+  .touch-right-actions { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 72%; }
+  .virtual-stick { width: 54px; height: 54px; }
+  .stick-knob { width: 24px; height: 24px; margin: -12px; }
+  .touch-btn { min-width: 40px; min-height: 34px; padding: 3px; font-size: 9px; }
+}
+
+/* Beats the 480px short-screen rule, which is equally specific and placed the lesson over the mission card. */
+@media (max-width: 700px) and (max-height: 800px) {
+  .explore-hud { max-height: 76px; overflow: hidden; }
+  .tutorial-banner {
+    top: auto; bottom: 62px; max-height: 40px;
+    left: 8px; right: 8px; width: auto;
+  }
 }

@@ -289,36 +289,39 @@ function addGuidePerson(parent) {
 function buildTrainingDummy() {
   const trainingDummy = new THREE.Group();
   trainingDummy.name = 'trainingDummy';
-  const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.7, 0.8, 0.18, 16),
-    new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45 })
-  );
-  base.position.y = 0.09;
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.15, 8), mat(0x44403c));
-  post.position.y = 0.7;
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.78, 0.38), mat(0xf87171));
-  torso.position.y = 1.45;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mat(0xf3c7a5));
-  head.position.y = 2.05;
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.38, 4, 8), mat(0xf87171));
-  armL.position.set(-0.48, 1.5, 0);
-  armL.rotation.z = 0.4;
-  const armR = armL.clone();
-  armR.position.x = 0.48;
-  armR.rotation.z = -0.4;
+  const wood = new THREE.MeshToonMaterial({ color: 0x8a5a32 });
+  const pad = new THREE.MeshToonMaterial({ color: 0xf3d2b0 });
+  const band = new THREE.MeshToonMaterial({ color: 0xd4564e });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.16, 18), wood);
+  base.position.y = 0.08;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.7, 12), wood);
+  post.position.y = 0.95;
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), pad);
+  torso.scale.set(1.15, 0.95, 0.72);
+  torso.position.y = 1.35;
+  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 16), band);
+  wrap.position.y = 1.32;
+  wrap.scale.set(1.05, 1, 0.78);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), wood);
+  cap.position.y = 1.92;
+  const pegL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.28, 8), wood);
+  pegL.rotation.z = Math.PI / 2;
+  pegL.position.set(-0.42, 1.42, 0);
+  const pegR = pegL.clone();
+  pegR.position.x = 0.42;
   const hpBack = new THREE.Mesh(
     new THREE.BoxGeometry(1.5, 0.18, 0.08),
-    new THREE.MeshBasicMaterial({ color: 0x1f2937 })
+    new THREE.MeshBasicMaterial({ color: 0x5c3a2e })
   );
-  hpBack.position.y = 2.6;
+  hpBack.position.y = 2.35;
   const hpFill = new THREE.Mesh(
     new THREE.BoxGeometry(1.4, 0.12, 0.1),
     new THREE.MeshBasicMaterial({ color: 0x4ade80 })
   );
-  hpFill.position.set(0, 2.6, 0.04);
+  hpFill.geometry.translate(0.7, 0, 0);
+  hpFill.position.set(-0.7, 2.35, 0.04);
   hpFill.name = 'dummyHpFill';
-  trainingDummy.add(base, post, torso, head, armL, armR, hpBack, hpFill);
+  trainingDummy.add(base, post, torso, wrap, cap, pegL, pegR, hpBack, hpFill);
   trainingDummy.traverse((obj) => {
     obj.frustumCulled = false;
     if (obj.isMesh) obj.castShadow = true;

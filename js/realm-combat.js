@@ -221,7 +221,8 @@ export function resolveRealmCombat(a, b, fx, dt) {
     if (Math.sign(dx || atk.facing) !== atk.facing && Math.abs(dx) > 0.5) continue;
     if (Math.abs(dx) > reach || Math.abs(dy) > 1.6) continue;
     atk.attackHit = true;
-    const dmg = id === 'kick' ? 14 : id === 'dash' ? 16 : id === 'special' ? 22 : 9;
+    let dmg = id === 'kick' ? 14 : id === 'dash' ? 16 : id === 'special' ? 22 : 9;
+    if (atk.control === 'cpu') dmg *= 0.6;
     const knock = id === 'special' ? 8 : id === 'dash' ? 7 : 4.5;
     const lift = id === 'kick' ? 5 : id === 'special' ? 3 : 1.5;
     const dealt = applyHit(atk, def, dmg, knock, lift);

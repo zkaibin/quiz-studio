@@ -53,6 +53,8 @@ async function main() {
   assert(roster.REALM_BOSSES.length === 3, 'three bosses');
   const bossDef = roster.getBossDef(roster.REALM_BOSSES[0]);
   assert(bossDef.visual && bossDef.name, 'native boss def');
+  assert(bossDef.name.includes('Mira Sol'), `street phantom hud names Mira Sol (${bossDef.name})`);
+  assert(Number(roster.REALM_BOSSES[0].hpMul) < 1, 'street phantom has less hp than the hero');
   assert(Number(roster.REALM_BOSSES[2].hpMul) > 1, 'final boss hpMul tunable');
   assert(!Object.prototype.hasOwnProperty.call(roster.REALM_BOSSES[0], 'fighterId')
     || !roster.REALM_BOSSES[0].fighterId, 'bosses are not arena fighter ids');
@@ -141,6 +143,8 @@ async function main() {
     assert(css.includes('@media (max-width: 480px)'), 'narrow layout uses a viewport width query');
     assert(css.includes('z-index: 60'), 'lesson banner stays above the missions buttons');
     assert(css.includes('z-index: 80'), 'avatar picker sits above the lesson banner');
+    assert(css.includes('z-index: 500'), 'toasts sit above the tutorial banner');
+    assert(css.includes('max-width: 700px'), 'narrow layout includes a 700px viewport');
     assert(css.includes('realm-adventure.css?v=') || (await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'realm-adventure.html'), 'utf8')).includes('realm-adventure.css?v='), 'stylesheet link is cache-busted');
   }
   {
@@ -519,12 +523,39 @@ async function main() {
     if (obj.name === 'left_upper_arm') upperArm = obj;
   });
   assert(upperArm, 'loaded hero has an upper-arm bone');
-  posed.animate(0.05, {});
-  const armA = upperArm.quaternion.clone();
-  posed.animate(0.8, {});
-  const armB = upperArm.quaternion.clone();
-  assert(armA.angleTo(armB) > 0.35, `idle frames rotate the upper arm (${armA.angleTo(armB).toFixed(3)} rad)`);
+  const rest = new THREE.Quaternion();
+  upperArm.quaternion.copy(rest);
+  const mixer = posed.root.userData.mixer;
+  const mixerBefore = mixer.time;
+  posed.animate(0.2, {});
+  assert(mixer.time > mixerBefore, 'world mixer is ticked');
+  const idleArm = upperArm.quaternion.clone();
+  const idleDrop = idleArm.angleTo(rest);
+  assert(idleDrop > 0.6, `world idle drops the upper arm from rest (${idleDrop.toFixed(3)} rad)`);
+  posed.root.updateMatrixWorld(true);
+  const shoulder = new THREE.Vector3();
+  const handPos = new THREE.Vector3();
+  upperArm.getWorldPosition(shoulder);
+  posed.vrm.humanoid.getRawBoneNode('leftHand').getWorldPosition(handPos);
+  assert(handPos.y < shoulder.y - 0.15, `idle hand hangs below the shoulder (${handPos.y.toFixed(2)} vs ${shoulder.y.toFixed(2)})`);
+  posed.animate(0.42, { moving: true, moveSpeed: 0.6, horizSpeed: 4 });
+  const walkDrop = upperArm.quaternion.angleTo(idleArm);
+  assert(walkDrop > 0.25, `world walk swings the upper arm (${walkDrop.toFixed(3)} rad)`);
+  posed.setAnim('punch');
+  posed.animate(0.16, {});
+  const punchDrop = upperArm.quaternion.angleTo(rest);
+  assert(punchDrop > 0.45, `world punch leaves the rest pose (${punchDrop.toFixed(3)} rad)`);
+  posed.setAnim('idle');
+  posed.setPower(true);
+  posed.animate(0.4, {});
+  const shell = posed.root.getObjectByName('ren-aura-shell');
+  assert(shell && shell.material.opacity > 0.3, `dawn form shows an aura shell (${shell?.material?.opacity})`);
   posed.dispose?.();
+  const planet = await fs.readFile(path.join(root, '../js/realm-planet.js'), 'utf8');
+  assert(planet.includes('MeshToonMaterial'), 'training dummy uses a toon material');
+  assert(planet.includes('hpFill.geometry.translate'), 'dummy health bar is left-anchored');
+  const adventure = await fs.readFile(path.join(root, '../js/realm-adventure.js'), 'utf8');
+  assert(adventure.includes('playerModel.root.visible = !expectVrm'), 'blocky hero stays hidden until the vrm loads');
   assert(heroMod.isVrmHero(roster.getAvatarPreset('ren_kai')), 'ren kai is detected as a vrm hero');
   assert(heroMod.isVrmHero(roster.getAvatarPreset('kael_voss')), 'the rival loads as a vrm');
   assert(heroMod.isVrmHero(roster.getAvatarPreset('mira_sol')), 'the heroine loads as a vrm');

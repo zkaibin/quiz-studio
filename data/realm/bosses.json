@@ -11,7 +11,7 @@
       "blurb": "A precise street champion waits near the plaza towers.",
       "xpReward": 80,
       "difficulty": "normal",
-      "hpMul": 1,
+      "hpMul": 0.6,
       "visual": {
         "model": "vrm",
         "vrm": "assets/realm/mira-sol.vrm",
