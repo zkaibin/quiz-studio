@@ -23,6 +23,13 @@ function shuffle(array) {
 }
 
 // Helper to generate options with correct answer
+function formatQty(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  if (Math.abs(n - Math.round(n)) < 1e-9) return String(Math.round(n));
+  return String(parseFloat(n.toFixed(2)));
+}
+
 function generateOptions(correctAnswer, range = 3) {
   const options = [correctAnswer];
   while (options.length < 4) {
@@ -34,7 +41,7 @@ function generateOptions(correctAnswer, range = 3) {
   }
   const shuffled = shuffle(options);
   return {
-    options: shuffled.map(String),
+    options: shuffled.map(formatQty),
     answer: shuffled.indexOf(correctAnswer)
   };
 }
@@ -315,7 +322,7 @@ Object.entries(generators).forEach(([category, difficulties]) => {
           answer = questionData.answer;
         } else if (questionData.isDecimal) {
           const result = generateOptions(questionData.answer, 1.5);
-          options = result.options.map(o => parseFloat(o).toFixed(1));
+          options = result.options.map(formatQty);
           answer = result.answer;
         } else {
           const result = generateOptions(questionData.answer);

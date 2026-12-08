@@ -9,6 +9,7 @@
   // ── Injected CSS ─────────────────────────────────────────────────────────
   var CSS = [
     '#qs-auth-widget{position:fixed;top:14px;right:18px;z-index:9999;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;}',
+    '#qs-auth-widget.qs-auth-docked{position:relative;top:auto;right:auto;z-index:30;flex-shrink:0;margin-left:8px;}',
     '#qs-auth-btn{display:flex;align-items:center;gap:7px;padding:8px 16px;background:rgba(255,255,255,0.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.35);border-radius:24px;color:#fff;font-size:0.92rem;font-weight:600;cursor:pointer;transition:background 0.2s;white-space:nowrap;}',
     '#qs-auth-btn:hover{background:rgba(255,255,255,0.3);}',
     '#qs-auth-dropdown{display:none;position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,0.18);padding:20px;min-width:290px;color:#2c3e50;}',
@@ -96,12 +97,56 @@
     document.head.appendChild(style);
   }
 
+  function dockWidget(widget) {
+    var host = document.getElementById('qsSiteNav') || document.querySelector('.topbar');
+    if (!host || widget.parentElement === host) return false;
+    host.appendChild(widget);
+    widget.classList.add('qs-auth-docked');
+    return true;
+  }
+
   function injectWidget() {
     var widget = document.createElement('div');
     widget.id = 'qs-auth-widget';
     widget.innerHTML = WIDGET_HTML;
-    document.body.appendChild(widget);
+    if (!dockWidget(widget)) document.body.appendChild(widget);
+    // Site nav is often injected by a script that runs after this file.
+    var observer = new MutationObserver(function () {
+      if (dockWidget(widget)) observer.disconnect();
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(function () { observer.disconnect(); }, 4000);
   }
+
+  function showSignInGate(hideSelectors) {
+    (hideSelectors || []).forEach(function (sel) {
+      document.querySelectorAll(sel).forEach(function (el) { el.hidden = true; });
+    });
+    if (document.getElementById('qs-signin-gate')) return;
+    var gate = document.createElement('section');
+    gate.id = 'qs-signin-gate';
+    gate.className = 'qs-signin-gate';
+    gate.innerHTML = '<h2>Please sign in</h2><p>Sign in to view this page. Your records stay private until you do.</p><button type="button" class="btn btn-primary" id="qs-gate-signin">Sign in</button>';
+    var host = document.querySelector('main') || document.body;
+    host.insertBefore(gate, host.firstChild);
+    var button = document.getElementById('qs-gate-signin');
+    if (button) {
+      button.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openDropdown();
+      });
+    }
+  }
+
+  window.qsRequireSignIn = showSignInGate;
+  window.qsClearSignInGate = function (hideSelectors) {
+    var gate = document.getElementById('qs-signin-gate');
+    if (gate) gate.remove();
+    (hideSelectors || []).forEach(function (sel) {
+      document.querySelectorAll(sel).forEach(function (el) { el.hidden = false; });
+    });
+  };
 
   // ── Firebase init ─────────────────────────────────────────────────────────
   function initFirebase() {
@@ -315,6 +360,7 @@
     }
 
     document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('#qs-gate-signin')) return;
       var widget = $('qs-auth-widget');
       if (widget && !widget.contains(e.target)) closeDropdown();
     });

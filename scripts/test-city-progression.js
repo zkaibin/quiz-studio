@@ -24,9 +24,14 @@ clean.reset();
 clean.tick(1, { smashHits: 1, distance: 100 });
 assert.equal(clean.status().failed, true);
 
-const daily = dailyChallengeFor(new Date('2026-11-28T04:00:00Z'));
+// Local calendar times, so the same civil day stays the same in any TZ.
+const morning = new Date(2026, 10, 28, 4, 0, 0);
+const evening = new Date(2026, 10, 28, 20, 0, 0);
+const nextMorning = new Date(2026, 10, 29, 4, 0, 0);
+const daily = dailyChallengeFor(morning);
 assert.ok(daily.id && daily.cityId && daily.reward > 0, 'daily shape');
-assert.equal(dailyChallengeFor(new Date('2026-11-28T20:00:00Z')).id, daily.id, 'daily stable per day');
+assert.equal(dailyChallengeFor(evening).id, daily.id, 'daily stable per day');
+assert.notEqual(dailyChallengeFor(nextMorning).id, daily.id, 'daily changes on the next local day');
 
 const ghost = sampleGhostAt([
   { t: 0, x: 0, z: 0, y: 0, h: 0 },

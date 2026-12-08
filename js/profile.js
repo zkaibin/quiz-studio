@@ -121,9 +121,10 @@
 
     onAuthStateChanged(auth, async function (user) {
       if (!user) {
-        window.location.href = 'index.html';
+        if (window.qsRequireSignIn) window.qsRequireSignIn(['.profile-wrap']);
         return;
       }
+      if (window.qsClearSignInGate) window.qsClearSignInGate(['.profile-wrap']);
       currentUser = user;
       $('profileEmail').textContent = currentUser.email;
       await loadProfile();

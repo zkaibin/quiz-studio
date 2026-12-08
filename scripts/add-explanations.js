@@ -47,6 +47,9 @@ function buildExplanation(q, subject) {
     ? String(q.options[q.answer])
     : (q.correct_answer || 'the correct option');
   const tip = tipFor(q.category, subject);
+  if (subject === 'chinese') {
+    return `正确答案是 ${correct}。${tip}`;
+  }
   return `The correct answer is ${correct}. ${tip}`;
 }
 

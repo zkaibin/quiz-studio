@@ -248,7 +248,7 @@ body.games-hub .header p {
 
 @media (max-width: 800px) {
     body.games-hub {
-        padding-top: 120px;
+        padding-top: 96px;
     }
 
     .featured-city {

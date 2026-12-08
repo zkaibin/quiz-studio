@@ -59,10 +59,10 @@ body.has-site-nav {
     z-index: 1200;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    /* Leave room for the fixed #qs-auth-widget on the right */
-    padding: 14px 160px 14px 22px;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 10px 16px 10px 18px;
     background: rgba(8, 51, 68, 0.88);
     backdrop-filter: blur(14px);
     border-bottom: 1px solid rgba(255, 255, 255, 0.12);
@@ -94,6 +94,8 @@ body.has-site-nav {
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
+    min-width: 0;
+    margin-left: auto;
 }
 
 .qs-site-links a {
@@ -238,7 +240,7 @@ main {
 
 .form-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: 16px;
     margin-bottom: 18px;
 }
@@ -845,27 +847,67 @@ label {
     }
 }
 
+.qs-signin-gate {
+    max-width: 520px;
+    margin: 28px auto 8px;
+    background: #fff;
+    border-radius: 18px;
+    padding: 32px 28px;
+    text-align: center;
+    box-shadow: var(--surface-shadow);
+}
+
+.qs-signin-gate h2 {
+    font-family: var(--font-display);
+    margin-bottom: 8px;
+}
+
+.qs-signin-gate p {
+    margin-bottom: 18px;
+    color: var(--ink-soft);
+}
+
 @media (max-width: 720px) {
     body {
         padding: 12px;
     }
 
     body.has-site-nav {
-        padding-top: 120px;
+        padding-top: 96px;
     }
 
     .qs-site-nav {
-        flex-direction: column;
-        align-items: flex-start;
-        padding: 12px 14px;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 8px 10px;
+        gap: 6px 8px;
+    }
+
+    .qs-brand {
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     .qs-site-links {
+        order: 3;
+        flex: 1 1 100%;
         width: 100%;
+        margin-left: 0;
         overflow-x: auto;
         flex-wrap: nowrap;
-        padding-bottom: 2px;
-        padding-right: 0;
+        justify-content: flex-start;
+        padding: 2px 2px 4px;
+        gap: 4px;
+        scrollbar-width: thin;
+    }
+
+    .qs-site-links a {
+        flex: 0 0 auto;
+    }
+
+    .form-row {
+        grid-template-columns: 1fr;
     }
 
     main {

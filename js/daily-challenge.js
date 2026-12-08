@@ -194,6 +194,9 @@
       if (typeof q.experiment_data === 'string') {
         resolved.experiment_data = replaceThemePlaceholders(q.experiment_data, placeholders);
       }
+      if (typeof q.explanation === 'string') {
+        resolved.explanation = replaceThemePlaceholders(q.explanation, placeholders);
+      }
     } else {
       /* Fallback: use the original resolveTemplate logic */
       resolved.question = resolveTemplate(template);
@@ -208,6 +211,9 @@
       }
       if (typeof q.experiment_data === 'string') {
         resolved.experiment_data = resolveTemplate(q.experiment_data);
+      }
+      if (typeof q.explanation === 'string') {
+        resolved.explanation = resolveTemplate(q.explanation);
       }
     }
 
