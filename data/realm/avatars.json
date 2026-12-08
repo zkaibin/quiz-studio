@@ -2,9 +2,127 @@
   "schemaVersion": 1,
   "presets": [
     {
+      "id": "goku",
+      "name": "Goku",
+      "blurb": "Anime · adult Saiyan in orange training gi.",
+      "tag": "Anime",
+      "visual": {
+        "figure": "masculine",
+        "outfitStyle": "gi",
+        "hairStyle": "goku_spike",
+        "hair": "#0f0d0c",
+        "skin": "#f0c49a",
+        "outfit": "#ea580c",
+        "undershirt": "#1d4ed8",
+        "pants": "#0369a1",
+        "boots": "#1e3a8a",
+        "gloves": "#1e293b",
+        "accent": "#1d4ed8",
+        "aura": "#fde047",
+        "eyeColor": "#111827",
+        "height": 1.8,
+        "build": "athletic"
+      }
+    },
+    {
+      "id": "vegeta",
+      "name": "Vegeta",
+      "blurb": "Anime · proud prince in battle armor + scouter.",
+      "tag": "Anime",
+      "visual": {
+        "figure": "masculine",
+        "outfitStyle": "saiyan_armor",
+        "hairStyle": "vegeta_peak",
+        "hair": "#0f0d0c",
+        "skin": "#e8b896",
+        "outfit": "#1e3a8a",
+        "bodysuit": "#1e40af",
+        "pants": "#1e3a8a",
+        "boots": "#f8fafc",
+        "gloves": "#f8fafc",
+        "accent": "#f8fafc",
+        "aura": "#38bdf8",
+        "eyeColor": "#111827",
+        "height": 1.68,
+        "build": "athletic",
+        "features": { "scouter": true }
+      }
+    },
+    {
+      "id": "android17",
+      "name": "Android 17",
+      "blurb": "Anime · calm android in black jacket.",
+      "tag": "Anime",
+      "visual": {
+        "figure": "masculine",
+        "outfitStyle": "android",
+        "hairStyle": "slick17",
+        "hair": "#0f0d0c",
+        "skin": "#e0b090",
+        "outfit": "#0f172a",
+        "undershirt": "#f8fafc",
+        "pants": "#f1f5f9",
+        "boots": "#1e293b",
+        "gloves": "#0f172a",
+        "accent": "#eab308",
+        "aura": "#a3e635",
+        "eyeColor": "#111827",
+        "height": 1.78,
+        "build": "athletic"
+      }
+    },
+    {
+      "id": "piccolo",
+      "name": "Piccolo",
+      "blurb": "Anime · Namekian mentor in purple gi + cape.",
+      "tag": "Anime",
+      "visual": {
+        "figure": "masculine",
+        "outfitStyle": "namekian",
+        "hairStyle": "piccolo_antenna",
+        "hair": "#4d7c0f",
+        "skin": "#65a30d",
+        "outfit": "#5b21b6",
+        "pants": "#4c1d95",
+        "boots": "#f8fafc",
+        "cape": "#f8fafc",
+        "gloves": "#f8fafc",
+        "accent": "#f8fafc",
+        "aura": "#a3e635",
+        "eyeColor": "#14532d",
+        "height": 1.95,
+        "build": "tall",
+        "features": { "earsPointed": true }
+      }
+    },
+    {
+      "id": "frieza",
+      "name": "Frieza",
+      "blurb": "Anime · final-form emperor with bio-armor.",
+      "tag": "Anime",
+      "visual": {
+        "figure": "masculine",
+        "outfitStyle": "frieza",
+        "hairStyle": "frieza_dome",
+        "hair": "#f8fafc",
+        "skin": "#f5d0fe",
+        "outfit": "#a855f7",
+        "pants": "#e9d5ff",
+        "boots": "#f8fafc",
+        "gloves": "#f8fafc",
+        "accent": "#a855f7",
+        "aura": "#c084fc",
+        "eyeColor": "#4c1d95",
+        "height": 1.62,
+        "build": "compact",
+        "features": { "cheekMarks": true }
+      }
+    },
+    {
       "id": "scout",
       "name": "Kai River",
-      "blurb": "Male · sharp blue explorer with neat hair.",
+      "blurb": "Base · male sharp blue explorer with neat hair.",
+      "tag": "Base",
       "visual": {
         "figure": "masculine",
         "hairStyle": "short",
@@ -23,7 +141,8 @@
     {
       "id": "ember",
       "name": "Riven Ash",
-      "blurb": "Male · bold undercut and warm armor tones.",
+      "blurb": "Base · male bold undercut and warm armor tones.",
+      "tag": "Base",
       "visual": {
         "figure": "masculine",
         "hairStyle": "undercut",
@@ -42,7 +161,8 @@
     {
       "id": "lotus",
       "name": "Aria Sol",
-      "blurb": "Female · elegant bun, soft red dress silhouette.",
+      "blurb": "Base · female elegant bun, soft red dress silhouette.",
+      "tag": "Base",
       "visual": {
         "figure": "feminine",
         "hairStyle": "bun",
@@ -61,7 +181,8 @@
     {
       "id": "tide",
       "name": "Mira Tide",
-      "blurb": "Female · long seafoam hair and graceful build.",
+      "blurb": "Base · female long seafoam hair and graceful build.",
+      "tag": "Base",
       "visual": {
         "figure": "feminine",
         "hairStyle": "wavy",
@@ -80,7 +201,8 @@
     {
       "id": "nova",
       "name": "Luna Nova",
-      "blurb": "Female · violet ponytail and luminous eyes.",
+      "blurb": "Base · female violet ponytail and luminous eyes.",
+      "tag": "Base",
       "visual": {
         "figure": "feminine",
         "hairStyle": "ponytail",
@@ -99,7 +221,8 @@
     {
       "id": "grove",
       "name": "Thorn Vale",
-      "blurb": "Male · tall forest guardian silhouette.",
+      "blurb": "Base · male tall forest guardian silhouette.",
+      "tag": "Base",
       "visual": {
         "figure": "masculine",
         "hairStyle": "short",

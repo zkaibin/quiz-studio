@@ -30,11 +30,14 @@ async function main() {
   assert(missions.getMission('plaza_briefing').kind === 'talk', 'first mission talk');
   assert(missions.getMission('battle_peak').kind === 'battle', 'final mission battle');
 
-  assert(roster.AVATAR_PRESETS.length >= 5, 'avatar presets');
+  assert(roster.AVATAR_PRESETS.length >= 10, 'avatar presets include anime + base');
   const males = roster.AVATAR_PRESETS.filter((p) => p.visual?.figure === 'masculine');
   const females = roster.AVATAR_PRESETS.filter((p) => p.visual?.figure === 'feminine');
   assert(males.length >= 2, 'at least two masculine avatar presets');
   assert(females.length >= 2, 'at least two feminine avatar presets');
+  assert(roster.getAvatarPreset('goku')?.visual?.outfitStyle === 'gi', 'goku gi kit');
+  assert(roster.getAvatarPreset('vegeta')?.visual?.features?.scouter, 'vegeta scouter');
+  assert(roster.getAvatarPreset('scout')?.tag === 'Base', 'base presets kept as fallback');
   const def = roster.buildPlayerDef({ presetId: 'ember', name: 'Test' });
   assert(def.visual && def.name === 'Test', 'player def visual');
   assert(def.visual.figure === 'masculine', 'ember is masculine');
@@ -242,6 +245,26 @@ async function main() {
   assert(walker.root.getObjectByName('skull_outline') || walker.root.getObjectByName('chest_outline'),
     'cartoon outline hulls present');
 
+  const goku = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'goku' }));
+  assert(goku.root.getObjectByName('goku_spike_0') || goku.root.getObjectByName('gi_sash'),
+    'goku kit has spike hair or gi sash');
+  goku.animate(0.05, {
+    moving: true, sprint: false, moveSpeed: 0.7, horizSpeed: 7.5,
+    stridePhase: 1.0, airborne: false, flying: false
+  });
+  assert(Math.abs(goku.bones.leftLeg.thigh.rotation.x) > 0.15, 'anime kit keeps walk controls');
+  const vegeta = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'vegeta' }));
+  assert(vegeta.root.getObjectByName('armor_plate') && vegeta.root.getObjectByName('scouter_lens'),
+    'vegeta armor + scouter');
+  const seventeen = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'android17' }));
+  assert(seventeen.root.getObjectByName('android_jacket'), 'android 17 jacket');
+  const piccolo = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'piccolo' }));
+  assert(piccolo.root.getObjectByName('cape') && piccolo.root.getObjectByName('antenna_l'),
+    'piccolo cape + antennae');
+  const frieza = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'frieza' }));
+  assert(frieza.root.getObjectByName('frieza_shell') && frieza.root.getObjectByName('horn_l'),
+    'frieza bio-armor + horns');
+
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
   assert(cfg.features.chunkStreaming === true, 'chunk streaming flagged');
@@ -291,9 +314,11 @@ async function main() {
     if (file === 'manifest.json') assert(raw.schemaVersion >= 1, 'manifest schema');
     if (file === 'missions.json') assert(raw.missions.length >= 7, 'missions json count');
     if (file === 'avatars.json') {
-      assert(raw.presets.length >= 5, 'avatars json count');
+      assert(raw.presets.length >= 10, 'avatars json count');
       assert(raw.presets.some((p) => p.visual?.figure === 'masculine'), 'json has masculine preset');
       assert(raw.presets.some((p) => p.visual?.figure === 'feminine'), 'json has feminine preset');
+      assert(raw.presets.some((p) => p.id === 'goku'), 'json has goku anime preset');
+      assert(raw.presets.some((p) => p.id === 'scout' && p.tag === 'Base'), 'json keeps base fallback');
     }
     if (file === 'bosses.json') assert(raw.bosses.length === 3, 'bosses json count');
     if (file === 'world.json') {

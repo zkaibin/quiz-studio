@@ -3,9 +3,73 @@
 
 const FALLBACK_PRESETS = [
   {
+    id: 'goku',
+    name: 'Goku',
+    blurb: 'Anime · adult Saiyan in orange training gi.',
+    tag: 'Anime',
+    visual: {
+      figure: 'masculine', outfitStyle: 'gi', hairStyle: 'goku_spike',
+      hair: 0x0f0d0c, skin: 0xf0c49a, outfit: 0xea580c, undershirt: 0x1d4ed8,
+      pants: 0x0369a1, boots: 0x1e3a8a, gloves: 0x1e293b,
+      accent: 0x1d4ed8, aura: 0xfde047, eyeColor: 0x111827, height: 1.8, build: 'athletic'
+    }
+  },
+  {
+    id: 'vegeta',
+    name: 'Vegeta',
+    blurb: 'Anime · proud prince in battle armor + scouter.',
+    tag: 'Anime',
+    visual: {
+      figure: 'masculine', outfitStyle: 'saiyan_armor', hairStyle: 'vegeta_peak',
+      hair: 0x0f0d0c, skin: 0xe8b896, outfit: 0x1e3a8a, bodysuit: 0x1e40af,
+      pants: 0x1e3a8a, boots: 0xf8fafc, gloves: 0xf8fafc,
+      accent: 0xf8fafc, aura: 0x38bdf8, eyeColor: 0x111827, height: 1.68, build: 'athletic',
+      features: { scouter: true }
+    }
+  },
+  {
+    id: 'android17',
+    name: 'Android 17',
+    blurb: 'Anime · calm android in black jacket.',
+    tag: 'Anime',
+    visual: {
+      figure: 'masculine', outfitStyle: 'android', hairStyle: 'slick17',
+      hair: 0x0f0d0c, skin: 0xe0b090, outfit: 0x0f172a, undershirt: 0xf8fafc,
+      pants: 0xf1f5f9, boots: 0x1e293b, gloves: 0x0f172a,
+      accent: 0xeab308, aura: 0xa3e635, eyeColor: 0x111827, height: 1.78, build: 'athletic'
+    }
+  },
+  {
+    id: 'piccolo',
+    name: 'Piccolo',
+    blurb: 'Anime · Namekian mentor in purple gi + cape.',
+    tag: 'Anime',
+    visual: {
+      figure: 'masculine', outfitStyle: 'namekian', hairStyle: 'piccolo_antenna',
+      hair: 0x4d7c0f, skin: 0x65a30d, outfit: 0x5b21b6, cape: 0xf8fafc,
+      pants: 0x4c1d95, boots: 0xf8fafc, gloves: 0xf8fafc,
+      accent: 0xf8fafc, aura: 0xa3e635, eyeColor: 0x14532d, height: 1.95, build: 'tall',
+      features: { earsPointed: true }
+    }
+  },
+  {
+    id: 'frieza',
+    name: 'Frieza',
+    blurb: 'Anime · final-form emperor with bio-armor.',
+    tag: 'Anime',
+    visual: {
+      figure: 'masculine', outfitStyle: 'frieza', hairStyle: 'frieza_dome',
+      hair: 0xf8fafc, skin: 0xf5d0fe, outfit: 0xa855f7,
+      pants: 0xe9d5ff, boots: 0xf8fafc, gloves: 0xf8fafc,
+      accent: 0xa855f7, aura: 0xc084fc, eyeColor: 0x4c1d95, height: 1.62, build: 'compact',
+      features: { cheekMarks: true }
+    }
+  },
+  {
     id: 'scout',
     name: 'Kai River',
-    blurb: 'Male · sharp blue explorer with neat hair.',
+    blurb: 'Base · male sharp blue explorer with neat hair.',
+    tag: 'Base',
     visual: {
       figure: 'masculine', hairStyle: 'short', hair: 0x1e293b, skin: 0xe0b090,
       outfit: 0x0369a1, pants: 0x0f172a, boots: 0x1e3a8a,
@@ -15,7 +79,8 @@ const FALLBACK_PRESETS = [
   {
     id: 'ember',
     name: 'Riven Ash',
-    blurb: 'Male · bold undercut and warm armor tones.',
+    blurb: 'Base · male bold undercut and warm armor tones.',
+    tag: 'Base',
     visual: {
       figure: 'masculine', hairStyle: 'undercut', hair: 0x1c1917, skin: 0xd9a066,
       outfit: 0xea580c, pants: 0x7c2d12, boots: 0x1e293b,
@@ -25,7 +90,8 @@ const FALLBACK_PRESETS = [
   {
     id: 'lotus',
     name: 'Aria Sol',
-    blurb: 'Female · elegant bun, soft red dress silhouette.',
+    blurb: 'Base · female elegant bun, soft red dress silhouette.',
+    tag: 'Base',
     visual: {
       figure: 'feminine', hairStyle: 'bun', hair: 0xf59e0b, skin: 0xf2c7a8,
       outfit: 0xe11d48, pants: 0x9f1239, boots: 0xfef3c7,
@@ -35,7 +101,8 @@ const FALLBACK_PRESETS = [
   {
     id: 'tide',
     name: 'Mira Tide',
-    blurb: 'Female · long seafoam hair and graceful build.',
+    blurb: 'Base · female long seafoam hair and graceful build.',
+    tag: 'Base',
     visual: {
       figure: 'feminine', hairStyle: 'wavy', hair: 0x2dd4bf, skin: 0xf0c9ae,
       outfit: 0x0f766e, pants: 0x134e4a, boots: 0xecfdf5,
@@ -45,7 +112,8 @@ const FALLBACK_PRESETS = [
   {
     id: 'nova',
     name: 'Luna Nova',
-    blurb: 'Female · violet ponytail and luminous eyes.',
+    blurb: 'Base · female violet ponytail and luminous eyes.',
+    tag: 'Base',
     visual: {
       figure: 'feminine', hairStyle: 'ponytail', hair: 0x6d28d9, skin: 0xe8b896,
       outfit: 0x7c3aed, pants: 0x4c1d95, boots: 0xf5f3ff,
@@ -55,7 +123,8 @@ const FALLBACK_PRESETS = [
   {
     id: 'grove',
     name: 'Thorn Vale',
-    blurb: 'Male · tall forest guardian silhouette.',
+    blurb: 'Base · male tall forest guardian silhouette.',
+    tag: 'Base',
     visual: {
       figure: 'masculine', hairStyle: 'short', hair: 0x365314, skin: 0xc4a574,
       outfit: 0x166534, pants: 0x14532d, boots: 0xf8fafc,

@@ -236,8 +236,349 @@ const HAIR_BUILDERS = {
   },
   bald() {
     return new THREE.Group();
+  },
+  // —— Anime fighter silhouettes (procedural homage kits) ——
+  goku_spike(color) {
+    const g = new THREE.Group();
+    const m = mat(color);
+    const dark = mat(shade(color, 0.72));
+    const scalp = withOutline(limb(new THREE.SphereGeometry(0.18, 12, 10), dark, 'goku_scalp'), 1.04);
+    scalp.scale.set(1.05, 0.7, 1.05);
+    scalp.position.set(0, 0.04, -0.02);
+    g.add(scalp);
+    // Tall front spikes (adult Goku silhouette)
+    const spikes = [
+      [0.0, 0.28, 0.04, 0.055, 0.34, -0.15],
+      [-0.08, 0.22, 0.06, 0.045, 0.26, 0.35],
+      [0.09, 0.22, 0.05, 0.045, 0.26, -0.4],
+      [-0.14, 0.16, 0.0, 0.04, 0.2, 0.7],
+      [0.14, 0.16, -0.02, 0.04, 0.2, -0.75],
+      [0.0, 0.14, -0.12, 0.05, 0.22, 0.05],
+      [-0.1, 0.1, -0.14, 0.038, 0.18, 0.55],
+      [0.1, 0.1, -0.14, 0.038, 0.18, -0.55]
+    ];
+    spikes.forEach(([x, y, z, r, h, tilt], i) => {
+      const spike = withOutline(limb(new THREE.ConeGeometry(r, h, 7), m, `goku_spike_${i}`), 1.05);
+      spike.position.set(x, y, z);
+      spike.rotation.z = tilt;
+      spike.rotation.x = z < 0 ? 0.55 : -0.35;
+      g.add(spike);
+    });
+    return g;
+  },
+  vegeta_peak(color) {
+    const g = new THREE.Group();
+    const m = mat(color);
+    const dark = mat(shade(color, 0.7));
+    const scalp = withOutline(limb(new THREE.SphereGeometry(0.185, 12, 10), dark, 'vegeta_scalp'), 1.04);
+    scalp.scale.set(1.08, 0.78, 1.1);
+    scalp.position.set(0, 0.05, -0.02);
+    g.add(scalp);
+    // Bold widow's-peak blade down the forehead (clear V into the brow)
+    const peak = withOutline(limb(new THREE.ConeGeometry(0.055, 0.34, 7), m, 'vegeta_peak'), 1.05);
+    peak.position.set(0, 0.18, 0.14);
+    peak.rotation.x = -1.25;
+    g.add(peak);
+    const peakRoot = withOutline(limb(new THREE.ConeGeometry(0.07, 0.16, 7), m, 'vegeta_peak_root'), 1.05);
+    peakRoot.position.set(0, 0.14, 0.08);
+    peakRoot.rotation.x = -0.7;
+    g.add(peakRoot);
+    // Tall swept side wings (signature Vegeta silhouette)
+    const wings = [
+      [-1, 0.2, 0.02, 0.05, 0.32, 0.95],
+      [1, 0.2, 0.02, 0.05, 0.32, -0.95],
+      [-1, 0.26, -0.04, 0.045, 0.28, 1.15],
+      [1, 0.26, -0.04, 0.045, 0.28, -1.15],
+      [-1, 0.14, -0.08, 0.04, 0.22, 0.7],
+      [1, 0.14, -0.08, 0.04, 0.22, -0.7]
+    ];
+    wings.forEach(([side, y, z, r, h, tilt], i) => {
+      const wing = withOutline(limb(new THREE.ConeGeometry(r, h, 6), m, `vegeta_wing_${i}`), 1.05);
+      wing.position.set(side * 0.11, y, z);
+      wing.rotation.z = tilt;
+      wing.rotation.x = -0.15;
+      g.add(wing);
+    });
+    const back = withOutline(limb(new THREE.ConeGeometry(0.05, 0.24, 6), m, 'vegeta_back'), 1.05);
+    back.position.set(0, 0.14, -0.15);
+    back.rotation.x = 0.75;
+    g.add(back);
+    return g;
+  },
+  slick17(color) {
+    const g = new THREE.Group();
+    const m = mat(color);
+    const blue = mat(0x38bdf8);
+    const bowl = withOutline(limb(new THREE.SphereGeometry(0.2, 14, 12), m, 'android_bowl'), 1.05);
+    bowl.scale.set(1.08, 0.82, 1.1);
+    bowl.position.set(0, 0.04, -0.01);
+    g.add(bowl);
+    const fringeL = withOutline(limb(new THREE.BoxGeometry(0.12, 0.05, 0.08), m, 'fringe_l'), 1.04);
+    fringeL.position.set(-0.07, 0.08, 0.15);
+    fringeL.rotation.set(-0.4, 0.2, 0.15);
+    g.add(fringeL);
+    const fringeR = withOutline(limb(new THREE.BoxGeometry(0.12, 0.05, 0.08), m, 'fringe_r'), 1.04);
+    fringeR.position.set(0.07, 0.08, 0.15);
+    fringeR.rotation.set(-0.4, -0.2, -0.15);
+    g.add(fringeR);
+    const streak = withOutline(limb(new THREE.BoxGeometry(0.05, 0.1, 0.14), blue, 'blue_streak'), 1.04);
+    streak.position.set(0.12, 0.08, 0.02);
+    streak.rotation.y = 0.4;
+    g.add(streak);
+    return g;
+  },
+  piccolo_antenna(color) {
+    // Bald green head + antennae; color ignored for scalp (skin shows through)
+    const g = new THREE.Group();
+    const antennaMat = mat(shade(color, 1.05));
+    [-1, 1].forEach((side) => {
+      const ant = withOutline(
+        limb(new THREE.CylinderGeometry(0.012, 0.018, 0.18, 6), antennaMat, side < 0 ? 'antenna_l' : 'antenna_r'),
+        1.06
+      );
+      ant.position.set(side * 0.06, 0.2, 0.02);
+      ant.rotation.z = side * 0.35;
+      ant.rotation.x = -0.25;
+      g.add(ant);
+      const tip = withOutline(limb(new THREE.SphereGeometry(0.02, 8, 6), antennaMat, `antenna_tip_${side}`), 1.05);
+      tip.position.set(side * 0.09, 0.29, 0.0);
+      g.add(tip);
+    });
+    return g;
+  },
+  frieza_dome(color) {
+    const g = new THREE.Group();
+    const shell = mat(shade(color, 1.15));
+    const purple = mat(0xa855f7);
+    // White cranial shell plates
+    const dome = withOutline(limb(new THREE.SphereGeometry(0.2, 14, 10), shell, 'frieza_dome'), 1.04);
+    dome.scale.set(1.05, 0.7, 1.05);
+    dome.position.y = 0.08;
+    g.add(dome);
+    [-1, 1].forEach((side) => {
+      const horn = withOutline(limb(new THREE.ConeGeometry(0.035, 0.16, 6), purple, side < 0 ? 'horn_l' : 'horn_r'), 1.06);
+      horn.position.set(side * 0.12, 0.2, -0.02);
+      horn.rotation.z = side * 0.55;
+      horn.rotation.x = -0.2;
+      g.add(horn);
+    });
+    return g;
   }
 };
+
+/** Extra head/body props for anime fighter kits. */
+function applyHeadFeatures(head, features = {}, { skin, accent, buildScale }) {
+  if (features.scouter) {
+    // Orange lens over the RIGHT eye (classic Vegeta scouter)
+    const lens = withOutline(
+      limb(new THREE.SphereGeometry(0.048 * buildScale, 12, 10), mat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 0.65 }), 'scouter_lens'),
+      1.06
+    );
+    lens.scale.set(0.55, 1.05, 0.35);
+    lens.position.set(0.08 * buildScale, 0.035 * buildScale, 0.195 * buildScale);
+    head.add(lens);
+    const housing = withOutline(
+      limb(new THREE.BoxGeometry(0.05 * buildScale, 0.04 * buildScale, 0.06 * buildScale), mat(0xe2e8f0), 'scouter_housing'),
+      1.04
+    );
+    housing.position.set(0.13 * buildScale, 0.035 * buildScale, 0.16 * buildScale);
+    housing.rotation.y = 0.45;
+    head.add(housing);
+    const band = withOutline(
+      limb(new THREE.BoxGeometry(0.03 * buildScale, 0.022 * buildScale, 0.18 * buildScale), mat(0xcbd5e1), 'scouter_band'),
+      1.04
+    );
+    band.position.set(0.16 * buildScale, 0.035 * buildScale, 0.04 * buildScale);
+    band.rotation.y = 0.35;
+    head.add(band);
+  }
+  if (features.cheekMarks) {
+    [-1, 1].forEach((side) => {
+      const mark = limb(
+        new THREE.BoxGeometry(0.035 * buildScale, 0.08 * buildScale, 0.02 * buildScale),
+        mat(0x7c3aed),
+        `cheek_mark_${side}`
+      );
+      mark.position.set(side * 0.12 * buildScale, -0.02 * buildScale, 0.16 * buildScale);
+      head.add(mark);
+    });
+  }
+  if (features.earsPointed) {
+    [-1, 1].forEach((side) => {
+      const ear = withOutline(
+        limb(new THREE.ConeGeometry(0.035 * buildScale, 0.1 * buildScale, 6), mat(skin), side < 0 ? 'point_ear_l' : 'point_ear_r'),
+        1.05
+      );
+      ear.position.set(side * 0.2 * buildScale, 0.02 * buildScale, 0);
+      ear.rotation.z = side * -0.4;
+      head.add(ear);
+    });
+  }
+  if (features.turban) {
+    const wrap = withOutline(
+      limb(new THREE.SphereGeometry(0.22 * buildScale, 14, 10), mat(0xf8fafc), 'turban'),
+      1.04
+    );
+    wrap.scale.set(1.05, 0.75, 1.05);
+    wrap.position.y = 0.1 * buildScale;
+    head.add(wrap);
+  }
+}
+
+function applyOutfitKit(ctx) {
+  const {
+    style, torso, hips, chest, chestTopY, head,
+    outfit, pants, accent, undershirt, gloves, cape, boots,
+    buildScale, metrics, figure
+  } = ctx;
+  const under = undershirt ?? shade(outfit, 0.65);
+  const glove = gloves ?? 0xf8fafc;
+  const capeCol = cape ?? 0xf8fafc;
+
+  if (style === 'gi') {
+    // Blue undershirt peeking at collar
+    const underMesh = withOutline(
+      limb(new THREE.CylinderGeometry(0.09 * buildScale * metrics.neck, 0.11 * buildScale, 0.08 * buildScale, 12), mat(under), 'undershirt'),
+      1.04
+    );
+    underMesh.position.y = chestTopY - 0.02 * buildScale;
+    torso.add(underMesh);
+    // Gi lapels
+    [-1, 1].forEach((side) => {
+      const lapel = withOutline(
+        limb(new THREE.BoxGeometry(0.08 * buildScale, 0.28 * buildScale, 0.04 * buildScale), mat(shade(outfit, 1.05)), `gi_lapel_${side}`),
+        1.04
+      );
+      lapel.position.set(side * 0.08 * buildScale, 0.3 * buildScale, 0.12 * buildScale);
+      lapel.rotation.z = side * 0.25;
+      torso.add(lapel);
+    });
+    // Obis / sash
+    const sash = withOutline(
+      limb(new THREE.TorusGeometry(0.19 * buildScale * metrics.waist, 0.035, 6, 16), mat(accent), 'gi_sash'),
+      1.05
+    );
+    sash.rotation.x = Math.PI / 2;
+    sash.position.y = 0.02;
+    torso.add(sash);
+    // Wristbands
+    ctx.wristbandColor = glove;
+  } else if (style === 'saiyan_armor') {
+    // Classic white chest armor over blue bodysuit
+    const plate = withOutline(
+      limb(new THREE.BoxGeometry(0.34 * buildScale * metrics.shoulder, 0.2 * buildScale, 0.14 * buildScale), mat(0xf8fafc), 'armor_plate'),
+      1.04
+    );
+    plate.position.set(0, 0.32 * buildScale, 0.05 * buildScale);
+    torso.add(plate);
+    const ab = withOutline(
+      limb(new THREE.BoxGeometry(0.24 * buildScale, 0.14 * buildScale, 0.12 * buildScale), mat(0xf1f5f9), 'armor_abs'),
+      1.04
+    );
+    ab.position.set(0, 0.16 * buildScale, 0.04 * buildScale);
+    torso.add(ab);
+    // Yellow chest jewel
+    const jewel = withOutline(
+      limb(new THREE.SphereGeometry(0.04 * buildScale, 10, 8), mat(0xfacc15), 'armor_jewel'),
+      1.05
+    );
+    jewel.scale.set(1.2, 1, 0.6);
+    jewel.position.set(0, 0.34 * buildScale, 0.13 * buildScale);
+    torso.add(jewel);
+    [-1, 1].forEach((side) => {
+      const spaulder = withOutline(
+        limb(new THREE.SphereGeometry(0.1 * buildScale, 10, 8), mat(0xf8fafc), side < 0 ? 'spaulder_l' : 'spaulder_r'),
+        1.05
+      );
+      spaulder.scale.set(1.25, 0.75, 0.95);
+      spaulder.position.set(side * 0.24 * buildScale * metrics.shoulder, chestTopY - 0.01 * buildScale, 0);
+      torso.add(spaulder);
+    });
+    ctx.wristbandColor = glove;
+    ctx.bootOverride = boots;
+  } else if (style === 'android') {
+    // Open black jacket with gold trim
+    const jacket = withOutline(
+      limb(new THREE.BoxGeometry(0.34 * buildScale * metrics.shoulder, 0.36 * buildScale, 0.16 * buildScale), mat(outfit), 'android_jacket'),
+      1.035
+    );
+    jacket.position.set(0, 0.26 * buildScale, 0.02 * buildScale);
+    torso.add(jacket);
+    [-1, 1].forEach((side) => {
+      const trim = limb(
+        new THREE.BoxGeometry(0.03 * buildScale, 0.34 * buildScale, 0.02 * buildScale),
+        mat(accent),
+        `gold_trim_${side}`
+      );
+      trim.position.set(side * 0.1 * buildScale, 0.26 * buildScale, 0.11 * buildScale);
+      torso.add(trim);
+    });
+    const tee = withOutline(
+      limb(new THREE.BoxGeometry(0.2 * buildScale, 0.2 * buildScale, 0.08 * buildScale), mat(under), 'android_tee'),
+      1.04
+    );
+    tee.position.set(0, 0.28 * buildScale, 0.08 * buildScale);
+    torso.add(tee);
+  } else if (style === 'namekian') {
+    const sash = withOutline(
+      limb(new THREE.TorusGeometry(0.18 * buildScale * metrics.waist, 0.03, 6, 16), mat(0xf8fafc), 'namek_obi'),
+      1.05
+    );
+    sash.rotation.x = Math.PI / 2;
+    sash.position.y = 0.02;
+    torso.add(sash);
+    // White cape
+    const capeMesh = withOutline(
+      limb(new THREE.BoxGeometry(0.42 * buildScale, 0.55 * buildScale, 0.04 * buildScale), mat(capeCol), 'cape'),
+      1.03
+    );
+    capeMesh.position.set(0, 0.12 * buildScale, -0.16 * buildScale);
+    capeMesh.rotation.x = 0.15;
+    torso.add(capeMesh);
+    const collar = withOutline(
+      limb(new THREE.TorusGeometry(0.12 * buildScale, 0.03 * buildScale, 6, 14), mat(capeCol), 'cape_collar'),
+      1.04
+    );
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = chestTopY;
+    torso.add(collar);
+  } else if (style === 'frieza') {
+    // Bio-armor chest plates
+    const carapace = withOutline(
+      limb(new THREE.SphereGeometry(0.2 * buildScale, 12, 10), mat(0xf8fafc), 'frieza_shell'),
+      1.04
+    );
+    carapace.scale.set(1.15 * metrics.shoulder, 0.85, 0.95);
+    carapace.position.set(0, 0.3 * buildScale, 0.02 * buildScale);
+    torso.add(carapace);
+    const belly = withOutline(
+      limb(new THREE.SphereGeometry(0.12 * buildScale, 10, 8), mat(0xe9d5ff), 'frieza_belly'),
+      1.04
+    );
+    belly.scale.set(1.3, 0.8, 1);
+    belly.position.set(0, 0.14 * buildScale, 0.06 * buildScale);
+    torso.add(belly);
+    // Shoulder bulbs
+    [-1, 1].forEach((side) => {
+      const bulb = withOutline(
+        limb(new THREE.SphereGeometry(0.09 * buildScale, 10, 8), mat(0xf8fafc), side < 0 ? 'bulb_l' : 'bulb_r'),
+        1.05
+      );
+      bulb.position.set(side * 0.24 * buildScale, chestTopY - 0.02 * buildScale, 0);
+      torso.add(bulb);
+    });
+    // Tail stub (cosmetic)
+    const tail = withOutline(
+      limb(new THREE.CapsuleGeometry(0.04 * buildScale, 0.35 * buildScale, 4, 8), mat(ctx.skin ?? 0xf5d0fe), 'frieza_tail'),
+      1.04
+    );
+    tail.position.set(0, 0.05 * buildScale, -0.22 * buildScale);
+    tail.rotation.x = 0.9;
+    hips.add(tail);
+  }
+
+  return ctx;
+}
 
 function figureMetrics(figure, build) {
   const base = figure === 'feminine'
@@ -489,58 +830,90 @@ export function buildRealmCharacter(def = {}) {
     torso.add(pad);
   });
 
-  if (figure === 'feminine') {
-    const bust = withOutline(
-      limb(
-        new THREE.SphereGeometry(0.1 * buildScale, 10, 8),
-        mat(shade(outfit, 1.05)),
-        'bust'
-      ),
-      1.04
-    );
-    bust.scale.set(1.5, 0.65, 0.8);
-    bust.position.set(0, 0.3 * buildScale, 0.07 * buildScale);
-    torso.add(bust);
+  const outfitStyle = String(v.outfitStyle || v.kit || 'default').toLowerCase();
+  const features = v.features && typeof v.features === 'object' ? v.features : {};
+  const undershirt = hex(v.undershirt, shade(outfit, 0.65));
+  const gloves = hex(v.gloves, 0xf8fafc);
+  const cape = hex(v.cape, 0xf8fafc);
+  const useDefaultClothes = !outfitStyle || outfitStyle === 'default';
 
-    const skirt = withOutline(
+  if (useDefaultClothes) {
+    if (figure === 'feminine') {
+      const bust = withOutline(
+        limb(
+          new THREE.SphereGeometry(0.1 * buildScale, 10, 8),
+          mat(shade(outfit, 1.05)),
+          'bust'
+        ),
+        1.04
+      );
+      bust.scale.set(1.5, 0.65, 0.8);
+      bust.position.set(0, 0.3 * buildScale, 0.07 * buildScale);
+      torso.add(bust);
+
+      const skirt = withOutline(
+        limb(
+          new THREE.CylinderGeometry(0.15 * buildScale, 0.26 * buildScale, 0.26 * buildScale, 12),
+          mat(shade(outfit, 0.88)),
+          'skirt'
+        ),
+        1.03
+      );
+      skirt.position.y = -0.02;
+      hips.add(skirt);
+    } else {
+      const vest = withOutline(
+        limb(
+          new THREE.BoxGeometry(0.26 * buildScale * metrics.shoulder, 0.24 * buildScale, 0.07 * buildScale),
+          mat(shade(outfit, 0.78)),
+          'vest'
+        ),
+        1.04
+      );
+      vest.position.set(0, 0.28 * buildScale, 0.1 * buildScale);
+      torso.add(vest);
+    }
+
+    const belt = withOutline(
       limb(
-        new THREE.CylinderGeometry(0.15 * buildScale, 0.26 * buildScale, 0.26 * buildScale, 12),
-        mat(shade(outfit, 0.88)),
-        'skirt'
+        new THREE.TorusGeometry(0.18 * buildScale * metrics.waist, 0.028, 6, 16),
+        mat(accent),
+        'belt'
       ),
-      1.03
+      1.05
     );
-    skirt.position.y = -0.02;
-    hips.add(skirt);
-  } else {
-    const vest = withOutline(
-      limb(
-        new THREE.BoxGeometry(0.26 * buildScale * metrics.shoulder, 0.24 * buildScale, 0.07 * buildScale),
-        mat(shade(outfit, 0.78)),
-        'vest'
-      ),
-      1.04
-    );
-    vest.position.set(0, 0.28 * buildScale, 0.1 * buildScale);
-    torso.add(vest);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.02;
+    torso.add(belt);
   }
 
-  const belt = withOutline(
-    limb(
-      new THREE.TorusGeometry(0.18 * buildScale * metrics.waist, 0.028, 6, 16),
-      mat(accent),
-      'belt'
-    ),
-    1.05
-  );
-  belt.rotation.x = Math.PI / 2;
-  belt.position.y = 0.02;
-  torso.add(belt);
+  const kitCtx = {
+    style: outfitStyle,
+    torso,
+    hips,
+    chest,
+    chestTopY,
+    head: null,
+    outfit,
+    pants,
+    accent,
+    undershirt,
+    gloves,
+    cape,
+    boots,
+    skin,
+    buildScale,
+    metrics,
+    figure,
+    wristbandColor: null
+  };
+  if (!useDefaultClothes) applyOutfitKit(kitCtx);
 
   // Head above collar; neck column overlaps collar so it never floats
   const head = new THREE.Group();
   head.position.y = 0.8 * buildScale;
   torso.add(head);
+  kitCtx.head = head;
 
   const neckLen = 0.16 * buildScale;
   const neck = withOutline(
@@ -593,6 +966,14 @@ export function buildRealmCharacter(def = {}) {
   hairMesh.position.y = 0.02 * buildScale;
   hairMesh.scale.setScalar(buildScale * metrics.head);
   head.add(hairMesh);
+  applyHeadFeatures(head, features, { skin, accent, buildScale });
+
+  const sleeveColor = outfitStyle === 'saiyan_armor' ? hex(v.bodysuit, outfit)
+    : outfitStyle === 'android' ? outfit
+      : outfitStyle === 'frieza' ? skin
+        : outfit;
+  const fistColor = kitCtx.wristbandColor || (outfitStyle === 'gi' || outfitStyle === 'saiyan_armor' ? gloves : accent);
+  const longSleeve = outfitStyle === 'gi' || outfitStyle === 'saiyan_armor' || outfitStyle === 'android';
 
   function makeArm(side) {
     const arm = new THREE.Group();
@@ -606,13 +987,18 @@ export function buildRealmCharacter(def = {}) {
     arm.add(upper);
     const sleeve = withOutline(
       limb(
-        new THREE.CapsuleGeometry(0.07 * buildScale * metrics.limbThin, 0.12 * buildScale, 4, 8),
-        mat(shade(outfit, 0.95)),
+        new THREE.CapsuleGeometry(
+          0.07 * buildScale * metrics.limbThin,
+          (longSleeve ? 0.2 : 0.12) * buildScale,
+          4,
+          8
+        ),
+        mat(shade(sleeveColor, 0.95)),
         'sleeve'
       ),
       1.05
     );
-    sleeve.position.y = -0.07 * buildScale;
+    sleeve.position.y = (longSleeve ? -0.12 : -0.07) * buildScale;
     upper.add(sleeve);
     const upperMesh = withOutline(
       limb(
@@ -623,24 +1009,36 @@ export function buildRealmCharacter(def = {}) {
       1.05
     );
     upperMesh.position.y = -0.18 * buildScale;
-    upper.add(upperMesh);
+    if (!longSleeve) upper.add(upperMesh);
     const forearm = new THREE.Group();
     forearm.position.y = -0.3 * buildScale;
     upper.add(forearm);
+    const foreMat = outfitStyle === 'saiyan_armor' || outfitStyle === 'gi'
+      ? mat(gloves)
+      : mat(skin);
     const foreMesh = withOutline(
       limb(
         new THREE.CapsuleGeometry(0.05 * buildScale * metrics.limbThin, 0.2 * buildScale, 4, 8),
-        mat(skin),
+        foreMat,
         'fore'
       ),
       1.05
     );
     foreMesh.position.y = -0.12 * buildScale;
     forearm.add(foreMesh);
+    if (outfitStyle === 'gi' || outfitStyle === 'saiyan_armor') {
+      const band = withOutline(
+        limb(new THREE.TorusGeometry(0.055 * buildScale, 0.018 * buildScale, 6, 12), mat(gloves), 'wristband'),
+        1.05
+      );
+      band.rotation.x = Math.PI / 2;
+      band.position.y = -0.02 * buildScale;
+      forearm.add(band);
+    }
     const fist = withOutline(
       limb(
         new THREE.SphereGeometry(0.06 * buildScale, 10, 8),
-        mat(accent),
+        mat(fistColor),
         'fist'
       ),
       1.06
