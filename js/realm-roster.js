@@ -28,15 +28,16 @@ const FALLBACK_PRESETS = [
     }
   },
   {
-    id: 'android17',
-    name: 'Android 17',
-    blurb: 'Anime · calm android in black jacket.',
+    id: 'android18',
+    name: 'Android 18',
+    blurb: 'Anime · blonde android beauty in black crop top.',
     tag: 'Anime',
     visual: {
-      figure: 'masculine', outfitStyle: 'android', hairStyle: 'slick17',
-      hair: 0x0f0d0c, skin: 0xe0b090, outfit: 0x0f172a, undershirt: 0xf8fafc,
-      pants: 0xf1f5f9, boots: 0x1e293b, gloves: 0x0f172a,
-      accent: 0xeab308, aura: 0xa3e635, eyeColor: 0x111827, height: 1.78, build: 'athletic'
+      figure: 'feminine', outfitStyle: 'android18', hairStyle: 'android18_bob',
+      hair: 0xf5d76e, skin: 0xf3c6a8, outfit: 0x0f172a, undershirt: 0x0f172a,
+      pants: 0x1d4ed8, boots: 0x0f172a, gloves: 0xf3c6a8,
+      accent: 0xeab308, aura: 0xfde68a, eyeColor: 0x2563eb, height: 1.68, build: 'athletic',
+      features: { glam: true }
     }
   },
   {
@@ -205,7 +206,9 @@ export function hydrateRoster({ avatars, bosses } = {}) {
 }
 
 export function getAvatarPreset(id) {
-  return AVATAR_PRESETS.find((p) => p.id === id) || AVATAR_PRESETS[0];
+  // android17 → android18 rename; keep old saves working
+  const key = id === 'android17' ? 'android18' : id;
+  return AVATAR_PRESETS.find((p) => p.id === key) || AVATAR_PRESETS[0];
 }
 
 export function getBoss(id) {

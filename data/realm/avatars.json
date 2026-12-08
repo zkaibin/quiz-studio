@@ -49,26 +49,27 @@
       }
     },
     {
-      "id": "android17",
-      "name": "Android 17",
-      "blurb": "Anime · calm android in black jacket.",
+      "id": "android18",
+      "name": "Android 18",
+      "blurb": "Anime · blonde android beauty in black crop top.",
       "tag": "Anime",
       "visual": {
-        "figure": "masculine",
-        "outfitStyle": "android",
-        "hairStyle": "slick17",
-        "hair": "#0f0d0c",
-        "skin": "#e0b090",
+        "figure": "feminine",
+        "outfitStyle": "android18",
+        "hairStyle": "android18_bob",
+        "hair": "#f5d76e",
+        "skin": "#f3c6a8",
         "outfit": "#0f172a",
-        "undershirt": "#f8fafc",
-        "pants": "#f1f5f9",
-        "boots": "#1e293b",
-        "gloves": "#0f172a",
+        "undershirt": "#0f172a",
+        "pants": "#1d4ed8",
+        "boots": "#0f172a",
+        "gloves": "#f3c6a8",
         "accent": "#eab308",
-        "aura": "#a3e635",
-        "eyeColor": "#111827",
-        "height": 1.78,
-        "build": "athletic"
+        "aura": "#fde68a",
+        "eyeColor": "#2563eb",
+        "height": 1.68,
+        "build": "athletic",
+        "features": { "glam": true }
       }
     },
     {

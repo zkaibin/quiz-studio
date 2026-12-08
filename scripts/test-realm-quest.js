@@ -256,8 +256,12 @@ async function main() {
   const vegeta = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'vegeta' }));
   assert(vegeta.root.getObjectByName('armor_plate') && vegeta.root.getObjectByName('scouter_lens'),
     'vegeta armor + scouter');
-  const seventeen = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'android17' }));
-  assert(seventeen.root.getObjectByName('android_jacket'), 'android 17 jacket');
+  const eighteen = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'android18' }));
+  assert(eighteen.figure === 'feminine', 'android 18 is feminine');
+  assert(eighteen.root.getObjectByName('android_jacket') && eighteen.root.getObjectByName('a18_bowl'),
+    'android 18 crop top + blonde bob');
+  assert(eighteen.root.getObjectByName('bust') || eighteen.root.getObjectByName('android_midriff'),
+    'android 18 feminine silhouette');
   const piccolo = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'piccolo' }));
   assert(piccolo.root.getObjectByName('cape') && piccolo.root.getObjectByName('antenna_l'),
     'piccolo cape + antennae');
