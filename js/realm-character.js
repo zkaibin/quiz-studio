@@ -887,6 +887,9 @@ function mergeStaticGroup(group) {
 
 /**
  * Build a stylized cartoon humanoid from a visual kit.
+ * Ren Kai (visual.model === 'vrm') uses this mesh as the immediate placeholder.
+ * js/realm-vrm-hero.js swaps in the VRM when it loads, or leaves this mesh in place
+ * on a low-memory device, save-data, ?hero=mesh, or a failed download.
  * @returns {{ root, setAnim, animate, setFacing, dispose, height, kind, figure }}
  */
 export function buildRealmCharacter(def = {}) {

@@ -29,7 +29,7 @@ function fresh() {
     activeMissionId: 'plaza_briefing',
     relics: 0,
     wins: 0,
-    avatarId: 'scout',
+    avatarId: 'ren_kai',
     customAvatar: null,
     flags: {},
     // Reserved for cloud / multiplayer resume
@@ -71,7 +71,8 @@ function sanitize(data) {
     : base.activeMissionId;
   base.relics = Math.max(0, migrated.relics | 0);
   base.wins = Math.max(0, migrated.wins | 0);
-  base.avatarId = typeof migrated.avatarId === 'string' ? migrated.avatarId : 'scout';
+  const savedAvatar = typeof migrated.avatarId === 'string' ? migrated.avatarId : 'ren_kai';
+  base.avatarId = savedAvatar === 'goku' ? 'ren_kai' : savedAvatar;
   base.customAvatar = migrated.customAvatar && typeof migrated.customAvatar === 'object'
     ? migrated.customAvatar
     : null;

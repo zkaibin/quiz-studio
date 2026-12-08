@@ -35,7 +35,11 @@ async function main() {
   const females = roster.AVATAR_PRESETS.filter((p) => p.visual?.figure === 'feminine');
   assert(males.length >= 2, 'at least two masculine avatar presets');
   assert(females.length >= 2, 'at least two feminine avatar presets');
-  assert(roster.getAvatarPreset('goku')?.visual?.outfitStyle === 'gi', 'goku gi kit');
+  const ren = roster.getAvatarPreset('ren_kai');
+  assert(ren?.name === 'Ren Kai' && ren.visual?.model === 'vrm', 'ren kai is the vrm hero');
+  assert(roster.getAvatarPreset('goku')?.id === 'ren_kai', 'old goku id maps to ren kai');
+  assert(!/goku|saiyan|super/i.test(`${ren.name} ${ren.blurb}`), 'hero copy is original');
+  assert(ren.visual.outfit !== 0xea580c && ren.visual.undershirt !== 0x1d4ed8, 'hero is not an orange gi with a blue undershirt');
   assert(roster.getAvatarPreset('vegeta')?.visual?.features?.scouter, 'vegeta scouter');
   assert(roster.getAvatarPreset('scout')?.tag === 'Base', 'base presets kept as fallback');
   const def = roster.buildPlayerDef({ presetId: 'ember', name: 'Test' });
@@ -247,14 +251,17 @@ async function main() {
   assert(walker.root.getObjectByName('skull_outline') || walker.root.getObjectByName('chest_outline'),
     'cartoon outline hulls present');
 
-  const goku = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'goku' }));
-  assert(goku.root.getObjectByName('goku_spike_0') || goku.root.getObjectByName('gi_sash'),
-    'goku kit has spike hair or gi sash');
-  goku.animate(0.05, {
+  const heroMesh = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'ren_kai' }));
+  assert(heroMesh.kind === 'realm', 'ren kai mesh fallback stays procedural');
+  assert(heroMesh.root.getObjectByName('spike_0'), 'fallback uses the original spiky hair');
+  assert(!heroMesh.root.getObjectByName('goku_spike_0'), 'fallback does not build the old spike kit');
+  heroMesh.animate(0.05, {
     moving: true, sprint: false, moveSpeed: 0.7, horizSpeed: 7.5,
     stridePhase: 1.0, airborne: false, flying: false
   });
-  assert(Math.abs(goku.bones.leftLeg.thigh.rotation.x) > 0.15, 'anime kit keeps walk controls');
+  assert(Math.abs(heroMesh.bones.leftLeg.thigh.rotation.x) > 0.15, 'hero fallback keeps walk controls');
+  const oldSave = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'goku' }));
+  assert(oldSave.kind === 'realm' && oldSave.root.getObjectByName('spike_0'), 'goku save falls back to ren kai mesh');
   const vegeta = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'vegeta' }));
   assert(vegeta.root.getObjectByName('armor_plate') && vegeta.root.getObjectByName('scouter_lens'),
     'vegeta armor + scouter');
@@ -323,7 +330,9 @@ async function main() {
       assert(raw.presets.length >= 10, 'avatars json count');
       assert(raw.presets.some((p) => p.visual?.figure === 'masculine'), 'json has masculine preset');
       assert(raw.presets.some((p) => p.visual?.figure === 'feminine'), 'json has feminine preset');
-      assert(raw.presets.some((p) => p.id === 'goku'), 'json has goku anime preset');
+      assert(raw.presets.some((p) => p.id === 'ren_kai' && p.visual?.model === 'vrm'), 'json has ren kai vrm preset');
+      assert(!raw.presets.some((p) => p.id === 'goku'), 'json no longer has a goku preset');
+      assert(!/goku|saiyan|kame/i.test(JSON.stringify(raw.presets[0])), 'first preset has no borrowed marks');
       assert(raw.presets.some((p) => p.id === 'scout' && p.tag === 'Base'), 'json keeps base fallback');
     }
     if (file === 'bosses.json') assert(raw.bosses.length === 3, 'bosses json count');
@@ -442,6 +451,39 @@ async function main() {
     assert(flown <= 45, `3s of flight at ${fps} fps stays within 45u (moved ${flown.toFixed(1)})`);
     pilot.dispose();
   }
+
+  const vrmPath = path.join(root, '../assets/realm/ren-kai.vrm');
+  const vrmBuf = await fs.readFile(vrmPath);
+  assert(vrmBuf.readUInt32LE(0) === 0x46546c67, 'ren kai file is a glb');
+  const jsonLen = vrmBuf.readUInt32LE(12);
+  const vrmJson = JSON.parse(vrmBuf.slice(20, 20 + jsonLen).toString('utf8'));
+  const vrmExt = vrmJson.extensions?.VRMC_vrm;
+  assert(vrmExt?.specVersion === '1.0', 'ren kai is vrm 1.0');
+  assert(vrmExt.meta?.name === 'Ren Kai', 'vrm meta names ren kai');
+  assert(vrmExt.meta?.licenseUrl === 'https://vrm.dev/licenses/1.0/', 'vrm license url is one three-vrm accepts');
+  for (const bone of ['hips', 'spine', 'head', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightHand', 'leftUpperLeg', 'leftFoot']) {
+    assert(vrmExt.humanoid?.humanBones?.[bone]?.node != null, `vrm humanoid has ${bone}`);
+  }
+  assert(vrmExt.expressions?.preset?.blink && vrmExt.expressions?.preset?.aa, 'blink and shout expressions');
+  assert(vrmExt.expressions?.custom?.determined, 'determined expression');
+  assert(vrmJson.extensionsUsed?.includes('VRMC_materials_mtoon'), 'mtoon extension declared');
+  const packed = vrmBuf.slice(20, 20 + jsonLen).toString('utf8');
+  assert(!/goku|kame|saiyan|悟空/i.test(packed), 'vrm json has no borrowed names');
+  const stats = JSON.parse(await fs.readFile(path.join(root, '../assets/realm/ren-kai.stats.json'), 'utf8'));
+  assert(stats.triangles >= 15000 && stats.triangles <= 25000, 'ren kai stays in the 15-25k triangle band');
+  assert(stats.bytes === vrmBuf.length && stats.bytes < 3 * 1024 * 1024, 'ren kai file is under 3mb');
+  const credits = await fs.readFile(path.join(root, '../assets/realm/CREDITS.md'), 'utf8');
+  assert(/original/i.test(credits) && /MIT/.test(credits), 'credits record original art and the MIT runtime');
+  assert(/build-ren-kai-vrm\.mjs/.test(credits), 'credits point at the generator');
+
+  const heroMod = await import('../js/realm-vrm-hero.js');
+  assert(heroMod.isVrmHero(roster.getAvatarPreset('ren_kai')), 'ren kai is detected as a vrm hero');
+  assert(!heroMod.isVrmHero(roster.getAvatarPreset('vegeta')), 'other presets stay on the mesh builder');
+  assert(heroMod.prefersProceduralHero({ location: { search: '?hero=mesh' }, navigator: {} }) === true, 'hero=mesh skips the vrm');
+  assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { deviceMemory: 2 } }) === true, 'low memory skips the vrm');
+  assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { connection: { saveData: true } } }) === true, 'save-data skips the vrm');
+  assert(heroMod.prefersProceduralHero({ location: { search: '?hero=vrm' }, navigator: { deviceMemory: 1 } }) === false, 'hero=vrm forces the model');
+  assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { deviceMemory: 8 } }) === false, 'a normal device loads the vrm');
 
   console.log('realm-quest smoke OK');
 }

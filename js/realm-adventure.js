@@ -2,6 +2,7 @@
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import * as THREE from './vendor/three/three.module.min.js';
 import { buildRealmCharacter } from './realm-character.js';
+import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade } from './realm-vrm-hero.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
 import { createExplorer, frameDelta, substepSimulation } from './realm-explore.js';
 import { runRealmBattle } from './realm-battle.js';
@@ -300,16 +301,68 @@ function readDraftFromForm() {
   return draftAvatar;
 }
 
+let heroGeneration = 0;
+
+function clearHeroPlaceholder() {
+  const ring = playerRoot?.getObjectByName('hero-loading');
+  if (!ring) return;
+  playerRoot.remove(ring);
+  ring.geometry?.dispose();
+  ring.material?.dispose();
+}
+
+function publishHeroDebug() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('shot') && !params.has('debug')) return;
+  window.__realmDebug = {
+    get camera() { return camera; },
+    get renderer() { return renderer; },
+    get scene() { return scene; },
+    get hero() { return playerModel; },
+    get playerRoot() { return playerRoot; }
+  };
+}
+
 async function spawnPlayerModel() {
+  const generation = ++heroGeneration;
   if (playerModel) {
     playerRoot.remove(playerModel.root);
     playerModel.dispose?.();
     playerModel = null;
   }
+  clearHeroPlaceholder();
   const def = buildPlayerDef(currentAvatar());
+  // Mesh hero shows immediately. Ren Kai's VRM replaces it when the file loads.
   playerModel = buildRealmCharacter(def);
+  playerModel.root.name = 'hero-placeholder';
   playerRoot.add(playerModel.root);
   explorer?.setCharacter?.(playerModel);
+  publishHeroDebug();
+  if (!isVrmHero(def) || prefersProceduralHero()) return;
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.55, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0x14b8a6,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.04;
+  ring.name = 'hero-loading';
+  playerRoot.add(ring);
+
+  scheduleHeroUpgrade(playerModel, def).then((next) => {
+    if (generation !== heroGeneration) return;
+    clearHeroPlaceholder();
+    if (!next) return;
+    playerModel = next;
+    explorer?.setCharacter?.(next);
+    publishHeroDebug();
+  });
 }
 
 async function startExplore() {
@@ -1128,6 +1181,8 @@ async function boot() {
 }
 
 wireUi();
+const shotMode = new URLSearchParams(location.search).get('shot');
+if (shotMode) playWanted = true;
 $('boot-retry')?.addEventListener('click', async () => {
   hideBootError();
   playWanted = true;
@@ -1144,4 +1199,9 @@ $('boot-retry')?.addEventListener('click', async () => {
     showBootError(err?.message || 'The realm could not start.');
   }
 });
-bootPromise = boot();
+bootPromise = boot().then(async (ok) => {
+  if (ok && shotMode) {
+    try { await startExplore(); } catch (err) { console.error(err); }
+  }
+  return ok;
+});
