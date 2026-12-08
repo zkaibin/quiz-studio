@@ -27,6 +27,18 @@ Original characters for Quiz Studio Realm Quest. Geometry, textures, rigs, expre
 
 Spring bones are not authored on these files. Hair and the belt are posed by the clips instead.
 
+## Forest clearing splat
+
+A compressed proof-of-concept zone, not the whole planet.
+
+- **Scene:** Forest Scan, a photogrammetry Gaussian splat of a real forest.
+- **Author:** Joshua Trapani (SuperSplat user draftmode).
+- **Source page:** https://superspl.at/scene/259c0051
+- **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The page links that licence and shows “CC BY 4.0”.
+- **File:** `assets/realm/forest-relics.sog` (PlayCanvas SOG v2, about 3.4 MB, 280,000 splats). The published file was about 30 MB and 2,142,439 splats. It was decimated and spherical harmonics were dropped with `@playcanvas/splat-transform` 3.13.1. Spark 0.1.10 reads this SOG zip. The tool’s SPZ output was version 4, which that Spark build does not decode.
+- **Renderer:** `@sparkjsdev/spark` 0.1.10, MIT, vendored at `js/vendor/spark/spark.module.js`. Spark 2’s level-of-detail streaming needs Three.js r179 or newer. This game stays on Three r164 because `@pixiv/three-vrm` 2.1.2 is built for that revision, so the clearing uses the 0.1 renderer and a smaller SPZ instead of a streamed LoD tree.
+- **Ground:** `assets/realm/forest-relics-ground.json` is a height grid and a few raised colliders fitted to the splat positions. It is not a second art asset.
+
 ## Samples that were not used
 
 pixiv’s VRoid Studio AvatarSample A–Z models are not CC0. The official help page says the licence is not CC0, copyright is not waived, and setting the VRM licence to CC0 is prohibited: https://vroid.pixiv.help/hc/ja/articles/4402394424089-AvatarSample-A-Z and https://hub.vroid.com/en/characters/2843975675147313744. The VRoid Project VRMA motion pack also keeps copyright with pixiv and does not allow redistribution of the motions. These characters stay original.

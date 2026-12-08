@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { buildRealmCharacter } from './realm-character.js';
 import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade, loadVrmHero } from './realm-vrm-hero.js';
+import { prefersSplatZone, createSplatZone } from './realm-splat-zone.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
 import { createExplorer, frameDelta, substepSimulation } from './realm-explore.js';
 import { runRealmBattle } from './realm-battle.js';
@@ -308,6 +309,11 @@ function readDraftFromForm() {
 let heroGeneration = 0;
 let dawnOn = false;
 let exploreSnapshot = null;
+let clearing = null;
+let inClearing = false;
+let outsideClearing = null;
+let clearingFrames = [];
+let splatDisabled = false;
 const energyBolts = [];
 
 function captureExploreSnapshot() {
@@ -679,6 +685,92 @@ function advanceMission(mission, extra = {}) {
   toast(`Mission complete! +${mission.xp} XP · Level ${lvl}`);
 }
 
+function showLoading(text, amount) {
+  const loading = $('loading-overlay');
+  const bar = $('loading-bar');
+  const label = $('loading-label');
+  if (loading) {
+    loading.classList.remove('hidden');
+    loading.hidden = false;
+  }
+  if (bar) bar.style.transform = `scaleX(${Math.max(0.04, Math.min(1, amount || 0.08))})`;
+  if (label && text) label.textContent = text;
+}
+
+function hideLoading() {
+  const loading = $('loading-overlay');
+  if (!loading) return;
+  loading.classList.add('hidden');
+  loading.hidden = true;
+}
+
+async function enterClearing() {
+  if (splatDisabled || !prefersSplatZone()) {
+    toast('This device stays in the painted forest. Add ?splat=on to force the clearing.');
+    return;
+  }
+  showLoading('Opening the forest clearing', 0.08);
+  try {
+    if (!clearing) {
+      clearing = await createSplatZone({
+        scene,
+        renderer,
+        onProgress: (amount, text) => showLoading(text, amount)
+      });
+      playerRoot.add(clearing.shadow);
+    }
+  } catch (err) {
+    console.warn(err);
+    hideLoading();
+    toast('The clearing could not load. Staying in the painted world.');
+    return;
+  }
+  outsideClearing = {
+    x: playerRoot.position.x,
+    y: playerRoot.position.y,
+    z: playerRoot.position.z,
+    rotY: playerRoot.rotation.y,
+    yaw: explorer.getYaw?.() ?? Math.PI,
+    fog: scene.fog?.density
+  };
+  world.root.traverse((obj) => {
+    if (obj.isMesh || obj.isInstancedMesh || obj.isSprite) obj.visible = false;
+  });
+  clearing.group.visible = true;
+  clearing.shadow.visible = true;
+  explorer.setWorld(clearing.world);
+  const spawn = clearing.ground.spawn || { x: 0, z: -2 };
+  const y = clearing.world.groundY(spawn.x, spawn.z);
+  playerRoot.rotation.set(0, 0, 0);
+  playerRoot.position.set(spawn.x, y, spawn.z);
+  explorer.setYaw(Math.PI);
+  if (scene.fog?.isFogExp2) scene.fog.density = 0.0035;
+  inClearing = true;
+  clearingFrames = [];
+  hideLoading();
+  toast('Forest clearing. Walk the relics, then the gold ring leads home.');
+}
+
+function leaveClearing() {
+  if (!inClearing || !outsideClearing) return;
+  inClearing = false;
+  clearing.group.visible = false;
+  clearing.shadow.visible = false;
+  world.root.traverse((obj) => {
+    if (obj.isMesh || obj.isInstancedMesh || obj.isSprite) obj.visible = true;
+  });
+  if (world.trainingDummy) world.trainingDummy.visible = false;
+  explorer.setWorld(world);
+  const back = outsideClearing;
+  playerRoot.rotation.set(0, back.rotY || 0, 0);
+  playerRoot.position.set(back.x, back.y, back.z);
+  if (camera) camera.up.set(0, 1, 0);
+  explorer.setYaw?.(back.yaw);
+  if (scene.fog?.isFogExp2 && back.fog != null) scene.fog.density = back.fog;
+  outsideClearing = null;
+  toast('Back in the painted realm.');
+}
+
 function tryInteract() {
   const mission = getMission(progress.activeMissionId);
   if (!mission || progress.completedMissions.includes(mission.id)) {
@@ -686,10 +778,26 @@ function tryInteract() {
   }
 
   // Relics
-  const relic = explorer.nearestRelic(world.relics);
-  if (relic) {
+  const place = inClearing ? (explorer.getWorld?.() || world) : world;
+  const relic = explorer.nearestRelic(place.relics, inClearing ? 1.8 : 7);
+    if (relic) {
     relic.userData.taken = true;
     relic.visible = false;
+    if (inClearing) {
+      const found = (place.relics || []).filter((item) => item.userData.taken).length;
+      const need = place.relics.length || 3;
+      burst(relic.position.x, relic.position.y, relic.position.z, 0xfde68a);
+      sfx.pickup();
+      toast(found >= need
+        ? 'All three clearing relics. The gold ring leads home.'
+        : `Clearing relic ${found} of ${need}`);
+      if (found >= need && !progress.flags.clearingDone) {
+        progress.flags.clearingDone = true;
+        progress = saveProgress(progress);
+        grantXp(30);
+      }
+      return;
+    }
     progress.relics += 1;
     progress = saveProgress(progress);
     burst(relic.position.x, relic.position.y, relic.position.z, 0xc4b5fd);
@@ -702,12 +810,20 @@ function tryInteract() {
     return;
   }
 
-  const hit = explorer.nearestMarker(world.markers, 12);
+  const hit = explorer.nearestMarker(place.markers, 12);
   if (!hit) {
     toast('Nothing to interact with nearby');
     return;
   }
   const id = hit.marker.userData.id;
+  if (id === 'splat-gate') {
+    enterClearing();
+    return;
+  }
+  if (id === 'splat-exit') {
+    leaveClearing();
+    return;
+  }
 
   if (mission?.kind === 'talk' && mission.targetId === id) {
     advanceMission(mission);
@@ -783,8 +899,24 @@ function exploreFrame(now) {
   let input = substepSimulation((step) => explorer.update(step), simBudget);
   if (!input) input = explorer.update(0) || {};
   const dt = realDt;
-  world.update(now * 0.001, playerRoot.position);
-  world.relaxTrees?.(camera.position, playerRoot.position);
+  if (!inClearing) {
+    world.update(now * 0.001, playerRoot.position);
+    world.relaxTrees?.(camera.position, playerRoot.position);
+  } else if (clearing) {
+    clearing.shadow.position.set(0, 0.04, 0);
+    for (const relic of clearing.world.relics) relic.rotation.y += dt * 1.4;
+    clearingFrames.push(realDt);
+    if (clearingFrames.length > 120) clearingFrames.shift();
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+    if (coarse && clearingFrames.length >= 90) {
+      const avg = clearingFrames.reduce((sum, n) => sum + n, 0) / clearingFrames.length;
+      if (avg > 0.08) {
+        splatDisabled = true;
+        leaveClearing();
+        toast('The clearing was too heavy for this device. The painted forest stays.');
+      }
+    }
+  }
   for (let i = energyBolts.length - 1; i >= 0; i--) {
     const bolt = energyBolts[i];
     bolt.life -= dt;
@@ -855,7 +987,7 @@ function exploreFrame(now) {
     advanceMission(mission);
   }
 
-  if (!tutorialSkipped(progress) && playerRoot) {
+  if (!inClearing && !tutorialSkipped(progress) && playerRoot) {
     const step = tutorialStep(progress);
     const px = playerRoot.position.x;
     const pz = playerRoot.position.z;

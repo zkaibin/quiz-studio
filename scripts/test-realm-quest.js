@@ -535,6 +535,17 @@ async function main() {
   assert(heroMod.prefersProceduralHero({ location: { search: '?hero=vrm' }, navigator: { deviceMemory: 1 } }) === false, 'hero=vrm forces the model');
   assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { deviceMemory: 8 } }) === false, 'a normal device loads the vrm');
 
+  const splatMod = await import('../js/realm-splat-zone.js');
+  assert(splatMod.prefersSplatZone({ location: { search: '?splat=off' }, navigator: {}, document: { createElement: () => ({ getContext: () => ({}) }) } }) === false, 'splat=off stays in the mesh world');
+  assert(splatMod.prefersSplatZone({ location: { search: '?splat=on' }, navigator: { deviceMemory: 1, connection: { saveData: true } } }) === true, 'splat=on forces the clearing');
+  assert(splatMod.prefersSplatZone({ location: { search: '' }, navigator: { deviceMemory: 2 }, document: { createElement: () => ({ getContext: () => ({}) }) } }) === false, 'low memory skips the splat');
+  const ground = JSON.parse(await fs.readFile(path.join(root, '../assets/realm/forest-relics-ground.json'), 'utf8'));
+  assert(ground.nx * ground.nz === ground.heights.length, 'clearing heightfield is a full grid');
+  assert(ground.relics.length === 3, 'the clearing hides three relics');
+  const sog = await fs.readFile(path.join(root, '../assets/realm/forest-relics.sog'));
+  assert(sog.readUInt32LE(0) === 0x04034b50, 'clearing file is a sog zip');
+  assert(sog.length > 100000 && sog.length < 12 * 1024 * 1024, 'clearing stays small enough to commit');
+
   console.log('realm-quest smoke OK');
 }
 
