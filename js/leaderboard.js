@@ -33,8 +33,15 @@
     await loadLeaderboard();
   }
 
+  var LOAD_TIMEOUT_MS = 8000;
+
   async function loadLeaderboard() {
-    showMsg('Loading leaderboard\u2026', false);
+    showMsg('Fetching the top scores\u2026', false);
+    var finished = false;
+    var timer = setTimeout(function () {
+      if (finished) return;
+      showMsg('This is taking longer than usual. You can keep waiting, or tap Refresh to try again.', 'wait');
+    }, LOAD_TIMEOUT_MS);
     try {
       var { collection, getDocs, orderBy, query, limit } =
         await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
@@ -44,10 +51,14 @@
       snap.forEach(function (d) {
         rows.push(Object.assign({ id: d.id }, d.data()));
       });
+      finished = true;
+      clearTimeout(timer);
       hideMsg();
       renderLeaderboard(rows);
     } catch (e) {
-      showMsg('Could not load leaderboard: ' + e.message, true);
+      finished = true;
+      clearTimeout(timer);
+      showMsg('We couldn\u2019t load the leaderboard. Tap Refresh to try again.', true);
     }
   }
 
@@ -82,11 +93,12 @@
     tbody.innerHTML = html;
   }
 
-  function showMsg(msg, isError) {
+  function showMsg(msg, kind) {
     var el = $('lbMsg');
     if (!el) return;
     el.textContent = msg;
-    el.className = 'lb-msg' + (isError ? ' lb-msg-error' : '');
+    var extra = kind === true || kind === 'error' ? ' lb-msg-error' : (kind === 'wait' ? ' lb-msg-wait' : '');
+    el.className = 'lb-msg' + extra;
     el.style.display = 'block';
   }
 

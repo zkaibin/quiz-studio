@@ -1,7 +1,7 @@
 {
   "version": 1,
   "subject": "science",
-  "totalQuestions": 1093,
+  "totalQuestions": 1004,
   "categories": [
     "Adaptations",
     "Cells",
@@ -75,7 +75,7 @@
         "questions-science.json",
         "questions-science-p6.json"
       ],
-      "count": 890,
+      "count": 801,
       "categories": [
         "Adaptations",
         "Cells",

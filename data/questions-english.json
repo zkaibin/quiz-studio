@@ -4023,7 +4023,7 @@
     ],
     "options": [
       "{HIS_HER_0}",
-      "{HIS_HERS_0}",
+      "their",
       "{HE_SHE_0}",
       "{HIMSELF_HERSELF_0}"
     ],
@@ -7604,7 +7604,7 @@
       "protagonist"
     ],
     "options": [
-      "{HIM_HER_0}",
+      "them",
       "{HIMSELF_HERSELF_0}",
       "{HIS_HER_0}",
       "alone"
@@ -7695,7 +7695,7 @@
     ],
     "options": [
       "{HE_SHE_0}",
-      "{HIS_HER_0}",
+      "their",
       "{HIM_HER_0}",
       "{HIMSELF_HERSELF_0}"
     ],

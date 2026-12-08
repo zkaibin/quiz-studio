@@ -291,7 +291,8 @@ const SAMPLE_PEOPLE = [
   ]
 ];
 
-const PLACEHOLDER_DIAGRAM = /Visual Guide|Visual Representation|See question|refer to text|Part\/Option|Component X|Configuration A|Diagram - /;
+const PLACEHOLDER_DIAGRAM = /Visual Aid|Visual Guide|Visual Representation|Details in question|Setup\/Condition|See question|refer to text|Part\/Option|Component X|Configuration A|Diagram - /;
+const MISSING_FIGURE = /\b(diagram|graph|figure)s?\b|as shown|shown below|shown above/i;
 
 function collectTokenIssues(q) {
   const found = [];
@@ -303,10 +304,15 @@ function collectTokenIssues(q) {
         found.push(`Unreplaced token in ${field} after substitution (sample ${pass + 1})`);
       }
     });
+    const seenOptions = new Set();
     (rendered.options || []).forEach((option, index) => {
       if (hasUnreplacedToken(option)) {
         found.push(`Unreplaced token in option ${index} after substitution (sample ${pass + 1})`);
       }
+      if (seenOptions.has(option)) {
+        found.push(`Duplicate option after substitution (sample ${pass + 1}): ${option}`);
+      }
+      seenOptions.add(option);
     });
     if (rendered.options && rendered.answer != null && rendered.correct_answer !== rendered.options[rendered.answer]) {
       found.push('Substituted correct answer does not match the checked option');
@@ -335,6 +341,16 @@ function mathAnswerIssues(q) {
   if (q.category === 'Ratios' || q.category === 'Averages') {
     if (!isCleanPrimaryAnswer(answer)) {
       found.push(`Ratio/average answer is not a whole number or a clean primary value: ${answer}`);
+    }
+  }
+  const meeting = String(q.template || '').match(/(\d+)\s*km apart[\s\S]*?(\d+)\s*km\/h and (\d+)\s*km\/h/i);
+  if (meeting && /speed/i.test(q.category || '')) {
+    const exact = Number(meeting[1]) / (Number(meeting[2]) + Number(meeting[3]));
+    const numeric = parseFloat(answer);
+    const rounding = String(q.template || '').match(/(\d+)\s*decimal place/i);
+    const expected = rounding ? Number(exact.toFixed(Number(rounding[1]))) : exact;
+    if (!Number.isFinite(numeric) || Math.abs(expected - numeric) > 1e-6) {
+      found.push(`Meeting time ${answer} does not match ${meeting[1]} ÷ (${meeting[2]} + ${meeting[3]})`);
     }
   }
   const fraction = answer.match(/^(\d+)\s*\/\s*(\d+)$/);
@@ -389,6 +405,12 @@ otherBanks.forEach(([rel]) => {
     const questionIssues = collectTokenIssues(q);
     if (PLACEHOLDER_DIAGRAM.test(q.diagram || '')) {
       questionIssues.push('Placeholder diagram refers to a figure that is not in the question');
+    }
+    if (MISSING_FIGURE.test(q.template || '') && (!q.diagram || PLACEHOLDER_DIAGRAM.test(q.diagram || ''))) {
+      questionIssues.push('Stem refers to a diagram or graph that is not rendered');
+    }
+    if (/。\s*[.。]/.test(q.explanation || '')) {
+      questionIssues.push('Explanation has doubled punctuation');
     }
     pushIssues(q, questionIssues);
   });
