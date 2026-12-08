@@ -21,7 +21,7 @@ import { lockBrowserZoom } from './realm-browser-zoom.js';
 import { sfx, unlockAudio } from './realm-audio.js';
 import {
   tutorialSkipped, tutorialStep, tutorialInfo, nextTutorialStep, markTutorial, exploreStart,
-  placeTrainingDummy
+  placeTrainingDummyClear
 } from './realm-tutorial.js';
 
 const $ = (id) => document.getElementById(id);
@@ -160,15 +160,19 @@ function placeDummyAhead() {
   const dummy = world?.trainingDummy;
   if (!dummy || !explorer || !playerRoot) return;
   const yaw = explorer.getYaw?.() ?? Math.PI;
-  placeTrainingDummy(
+  const hits = dummy.userData.hits || 0;
+  placeTrainingDummyClear(
     dummy,
     { x: playerRoot.position.x, z: playerRoot.position.z },
     yaw,
-    (x, z) => (world.groundY ? world.groundY(x, z) : 0)
+    (x, z) => (world.groundY ? world.groundY(x, z) : 0),
+    (x, z, y) => world.collision?.overlaps?.(x, z, y, 0.7)
   );
-  dummy.userData.maxHp = dummy.userData.maxHp || 3;
-  dummy.userData.hp = dummy.userData.maxHp;
-  dummy.userData.hits = 0;
+  if (!hits) {
+    dummy.userData.maxHp = dummy.userData.maxHp || 3;
+    dummy.userData.hp = dummy.userData.maxHp;
+    dummy.userData.hits = 0;
+  }
   const fill = dummy.getObjectByName('dummyHpFill');
   if (fill) {
     fill.scale.x = 1;
@@ -303,12 +307,37 @@ function readDraftFromForm() {
 
 let heroGeneration = 0;
 let dawnOn = false;
+let exploreSnapshot = null;
 const energyBolts = [];
+
+function captureExploreSnapshot() {
+  if (!playerRoot || !explorer) return;
+  exploreSnapshot = {
+    x: playerRoot.position.x,
+    y: playerRoot.position.y,
+    z: playerRoot.position.z,
+    rotY: playerRoot.rotation.y,
+    yaw: explorer.getYaw?.() ?? Math.PI
+  };
+}
+
+function restoreExploreSnapshot() {
+  if (!exploreSnapshot || !playerRoot || !explorer) return;
+  const snap = exploreSnapshot;
+  exploreSnapshot = null;
+  playerRoot.rotation.set(0, snap.rotY || 0, 0);
+  playerRoot.position.set(snap.x, snap.y, snap.z);
+  if (camera) camera.up.set(0, 1, 0);
+  explorer.setYaw?.(snap.yaw);
+  const blocked = world?.collision?.overlaps?.(snap.x, snap.z, snap.y, 0.5);
+  if (blocked) explorer.resetView?.();
+}
 
 function attachRealmGuide() {
   const marker = world?.markers?.guide;
   if (!marker || marker.userData.guideLoaded) return;
   marker.userData.guideLoaded = true;
+  if (marker.userData.beam?.material) marker.userData.beam.material.opacity = 0.18;
   const stand = marker.getObjectByName('realm-guide');
   if (stand) stand.visible = false;
   const pia = {
@@ -331,36 +360,40 @@ function attachRealmGuide() {
     }
   };
   const mesh = buildRealmCharacter(pia);
-  mesh.root.position.set(0, 0, -1.35);
+  // Stand on the spawn side of the beam, feet on the marker, facing the plaza.
+  mesh.root.position.set(0, 0.15, -2.4);
+  mesh.root.rotation.y = Math.PI;
   marker.add(mesh.root);
   marker.userData.guideAvatar = mesh;
   if (prefersProceduralHero()) return;
   loadVrmHero(pia).then((hero) => {
     mesh.root.visible = false;
-    hero.root.position.set(0, 0, -1.35);
+    hero.root.position.set(0, 0.15, -2.4);
+    hero.root.rotation.y = Math.PI;
     marker.add(hero.root);
     marker.userData.guideAvatar = hero;
   }).catch((err) => {
     console.warn('Realm Guide VRM failed, keeping the mesh mentor.', err);
+    mesh.root.visible = true;
   });
 }
 
 function launchEnergyBlast() {
   if (!scene || !playerRoot) return;
-  playerModel?.setPower?.(true);
-  dawnOn = true;
-  const yaw = playerRoot.rotation.y;
+  const yaw = explorer?.getYaw?.() ?? (playerRoot.rotation.y + Math.PI);
+  const fx = -Math.sin(yaw);
+  const fz = -Math.cos(yaw);
   const bolt = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 14, 10),
+    new THREE.SphereGeometry(0.28, 14, 10),
     new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 })
   );
   bolt.position.set(
-    playerRoot.position.x + Math.sin(yaw) * 0.8,
-    playerRoot.position.y + 1.2,
-    playerRoot.position.z + Math.cos(yaw) * 0.8
+    playerRoot.position.x + fx * 1.5,
+    playerRoot.position.y + 1.25,
+    playerRoot.position.z + fz * 1.5
   );
   scene.add(bolt);
-  energyBolts.push({ mesh: bolt, vx: Math.sin(yaw) * 14, vz: Math.cos(yaw) * 14, life: 0.7 });
+  energyBolts.push({ mesh: bolt, vx: fx * 16, vz: fz * 16, life: 1.35 });
 }
 
 function clearHeroPlaceholder() {
@@ -427,8 +460,17 @@ async function spawnPlayerModel() {
   });
 }
 
+function paintWelcomeCard() {
+  const { level } = levelFromXp(progress.xp);
+  const levelEl = $('welcome-level');
+  const missionEl = $('welcome-mission');
+  if (levelEl) levelEl.textContent = String(level);
+  if (missionEl) missionEl.textContent = getMission(progress.activeMissionId)?.title || 'Complete';
+}
+
 async function startExplore() {
   hideBootError();
+  const returning = !!scene;
   mode = 'explore';
   runtime?.bus.emit(RealmEvents.MODE, { mode });
   showOverlay(null);
@@ -605,6 +647,7 @@ async function startExplore() {
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(exploreFrame);
   paintTutorial();
+  if (returning) restoreExploreSnapshot();
   if (!tutorialSkipped(progress) && tutorialStep(progress) === 'dummy') placeDummyAhead();
   attachRealmGuide();
   const netMode = runtime?.config?.netMode || 'solo';
@@ -825,7 +868,9 @@ function exploreFrame(now) {
     } else if (step === 'fly' && explorer.isFlying?.()) {
       flyLessonDist += Math.hypot(explorer.velocity?.x || 0, explorer.velocity?.z || 0) * dt;
       if (flyLessonDist > 10) advanceTutorial();
-    } else if (step === 'dummy' && world.trainingDummy && !world.trainingDummy.visible) {
+    } else if (step === 'dummy' && world.trainingDummy && !(world.trainingDummy.userData.hits > 0)) {
+      // Keep it in front of the camera until the first hit. A one-shot place
+      // during the fly step left it inside a building or behind the player.
       placeDummyAhead();
     } else if (step === 'dummy' && (world.trainingDummy?.userData.hits || 0) > 0) {
       advanceTutorial();
@@ -952,6 +997,7 @@ function exploreFrame(now) {
 }
 
 async function beginBattle(bossId) {
+  captureExploreSnapshot();
   mode = 'battle';
   explorePaused = false;
   const tutorialEl = $('tutorial');
@@ -1238,6 +1284,7 @@ function wireUi() {
     if (!confirm('Reset Realm Quest progress?')) return;
     progress = resetProgress();
     paintProgressHud();
+    paintWelcomeCard();
     toast('Progress reset');
     showOverlay('welcome');
   });
@@ -1270,11 +1317,7 @@ async function boot() {
   }
 
   paintProgressHud();
-  const { level } = levelFromXp(progress.xp);
-  const levelEl = $('welcome-level');
-  const missionEl = $('welcome-mission');
-  if (levelEl) levelEl.textContent = String(level);
-  if (missionEl) missionEl.textContent = getMission(progress.activeMissionId)?.title || 'Complete';
+  paintWelcomeCard();
   if (!playWanted && mode !== 'explore' && mode !== 'battle') showOverlay('welcome');
   return true;
 }

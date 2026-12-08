@@ -26,3 +26,7 @@ Original characters for Quiz Studio Realm Quest. Geometry, textures, rigs, expre
 - `@pixiv/three-vrm` 2.1.2 (core, MToon, spring bones), MIT, already vendored at `js/vendor/three-vrm/`. Pixiv Inc., 2019–2024. https://github.com/pixiv/three-vrm/blob/release/LICENSE
 
 Spring bones are not authored on these files. Hair and the belt are posed by the clips instead.
+
+## Samples that were not used
+
+pixiv’s VRoid Studio AvatarSample A–Z models are not CC0. The official help page says the licence is not CC0, copyright is not waived, and setting the VRM licence to CC0 is prohibited: https://vroid.pixiv.help/hc/ja/articles/4402394424089-AvatarSample-A-Z and https://hub.vroid.com/en/characters/2843975675147313744. The VRoid Project VRMA motion pack also keeps copyright with pixiv and does not allow redistribution of the motions. These characters stay original.

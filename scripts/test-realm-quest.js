@@ -505,6 +505,26 @@ async function main() {
   }
 
   const heroMod = await import('../js/realm-vrm-hero.js');
+  globalThis.self = globalThis;
+  const vrmBytes = vrmBuf.buffer.slice(vrmBuf.byteOffset, vrmBuf.byteOffset + vrmBuf.byteLength);
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    arrayBuffer: async () => vrmBytes.slice(0)
+  });
+  const posed = await heroMod.loadVrmHero({ visual: { model: 'vrm', vrm: 'mem://ren-kai.vrm' } });
+  globalThis.fetch = previousFetch;
+  let upperArm = null;
+  posed.root.traverse((obj) => {
+    if (obj.name === 'left_upper_arm') upperArm = obj;
+  });
+  assert(upperArm, 'loaded hero has an upper-arm bone');
+  posed.animate(0.05, {});
+  const armA = upperArm.quaternion.clone();
+  posed.animate(0.8, {});
+  const armB = upperArm.quaternion.clone();
+  assert(armA.angleTo(armB) > 0.35, `idle frames rotate the upper arm (${armA.angleTo(armB).toFixed(3)} rad)`);
+  posed.dispose?.();
   assert(heroMod.isVrmHero(roster.getAvatarPreset('ren_kai')), 'ren kai is detected as a vrm hero');
   assert(heroMod.isVrmHero(roster.getAvatarPreset('kael_voss')), 'the rival loads as a vrm');
   assert(heroMod.isVrmHero(roster.getAvatarPreset('mira_sol')), 'the heroine loads as a vrm');
