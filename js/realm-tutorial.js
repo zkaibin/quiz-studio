@@ -75,7 +75,22 @@ export function placeTrainingDummy(dummy, player, yaw, groundY) {
     dummy.position = { x, y, z };
   }
   if (dummy.rotation?.set) dummy.rotation.set(0, Math.atan2(player.x - x, player.z - z), 0);
+  else if (dummy.rotation) {
+    dummy.rotation.x = 0;
+    dummy.rotation.y = Math.atan2(player.x - x, player.z - z);
+    dummy.rotation.z = 0;
+  }
   return { x, y, z };
+}
+
+/** Slide the dummy sideways until it is not inside a building. */
+export function placeTrainingDummyClear(dummy, player, yaw, groundY, overlaps) {
+  let spot = placeTrainingDummy(dummy, player, yaw, groundY);
+  if (typeof overlaps !== 'function') return spot;
+  for (let i = 0; i < 10 && overlaps(spot.x, spot.z, spot.y); i++) {
+    spot = placeTrainingDummy(dummy, player, yaw + (i + 1) * 0.5, groundY);
+  }
+  return spot;
 }
 
 /** First lesson always begins at the plaza spawn. A saved spot is only for after the lesson. */

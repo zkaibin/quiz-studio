@@ -383,7 +383,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   pointer-events: auto; cursor: pointer;
 }
 #toast {
-  position: absolute; z-index: 12; left: 50%; top: 22px; transform: translateX(-50%) translateY(-12px);
+  position: absolute; z-index: 90; left: 50%; top: 22px; transform: translateX(-50%) translateY(-12px);
   padding: 10px 16px; border-radius: 12px;
   background: rgba(15, 118, 110, .92); color: #fff; font-size: 13px; font-weight: 700;
   opacity: 0; pointer-events: none; transition: .25s ease;
@@ -434,7 +434,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .touch-controls[hidden] { display: none !important; }
 .touch-controls:not([hidden]) { display: flex; }
-@media (pointer: fine) {
+@media (pointer: fine) and (min-width: 521px) {
   .touch-controls:not([hidden]) { display: none; }
 }
 @media (pointer: fine) and (hover: none) {
@@ -728,7 +728,39 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   #interact-prompt { bottom: 108px; z-index: 37; }
 }
 
-/* 300% zoom of a 1280px window is about 427×267 CSS px. Keep every control inside that box. */
+/* Narrow viewports, including 300% zoom of a 1280px window (about 427 CSS px). */
+@media (max-width: 520px) {
+  .minimap-legend, .minimap-dest { display: none; }
+  .realm-minimap { width: 72px; top: 36px; left: 8px; padding: 3px; }
+  .realm-minimap canvas { width: 64px; height: 64px; }
+  .zoom-controls {
+    top: 36px;
+    left: 88px;
+    right: auto;
+    bottom: auto;
+    padding: 2px 4px;
+  }
+  .waypoint-hud {
+    top: 36px;
+    left: auto;
+    right: 8px;
+    bottom: auto;
+    transform: none;
+    max-width: 150px;
+    max-height: 42px;
+    overflow: hidden;
+    z-index: 8;
+  }
+  .explore-hud {
+    top: 128px;
+    left: 8px;
+    right: auto;
+    width: 150px;
+    max-height: 64px;
+  }
+  .hud-actions { top: 128px; right: 8px; max-width: 42%; }
+  .touch-controls:not([hidden]) { display: flex !important; }
+}
 @media (max-width: 480px) and (max-height: 420px) {
   .minimap-legend, .minimap-dest { display: none; }
   .realm-minimap { width: 64px; top: 34px; left: 6px; padding: 3px; }
@@ -752,11 +784,11 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
     z-index: 8;
   }
   .explore-hud {
-    top: 96px;
-    left: 6px;
+    top: 112px;
+    left: 8px;
     right: auto;
-    width: 132px;
-    max-height: 48px;
+    width: 148px;
+    max-height: 52px;
   }
   .hud-actions { top: 96px; right: 6px; max-width: 46%; }
   .tutorial-banner { top: 148px; bottom: auto; max-height: 32px; left: 6px; right: 6px; }

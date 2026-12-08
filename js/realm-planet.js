@@ -370,7 +370,12 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   sun.shadow.camera.far = 120;
   root.add(sun);
   root.add(sun.target);
+  let shadowX = 0;
+  let shadowZ = 0;
   function updateShadow(x, y, z) {
+    if (Math.hypot(x - shadowX, z - shadowZ) < 6) return;
+    shadowX = x;
+    shadowZ = z;
     sun.target.position.set(x, y, z);
     sun.position.set(x - 24, y + 48, z + 18);
     sun.target.updateMatrixWorld();
@@ -535,6 +540,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     });
     built = collapseToMaterials(built);
     built.position.set(bx, baseY, bz);
+    built.traverse((obj) => { if (obj.isMesh) obj.castShadow = false; });
     cityGroup.add(built);
     collision.addBox(bx, bz, w + 1.2, d + 1.2, h + 1.5, baseY, built.children[0] || built);
     if (i % 4 === 3) await report(0.5 + 0.15 * (i / footprints.length), 'Raising the city');
@@ -611,9 +617,9 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, Math.max(1, treeSpots.length));
   trunkMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, treeSpots.length) * 3), 3);
   leafMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, treeSpots.length) * 3), 3);
-  trunkMesh.castShadow = true;
+  trunkMesh.castShadow = false;
   trunkMesh.receiveShadow = true;
-  leafMesh.castShadow = true;
+  leafMesh.castShadow = false;
   leafMesh.receiveShadow = true;
   const dummyM = new THREE.Matrix4();
   const dummyC = new THREE.Color();

@@ -1,5 +1,4 @@
-// Ren Kai — original VRM 1.0 hero for Realm Quest.
-// The file is built by scripts/build-ren-kai-vrm.mjs (no VRoid, Blender, or Mixamo).
+// Realm Quest VRM heroes. Files are built by scripts/build-realm-heroes.py.
 // three-vrm is imported only when a hero actually loads, so node tests keep working.
 import * as THREE from './vendor/three/three.module.min.js';
 
@@ -116,6 +115,53 @@ function tintHair(vrm, amount, gold) {
   });
 }
 
+/** Local +X on these bones drops a T-pose arm. The exported idle only twists it. */
+function dropArms(clip) {
+  const tracks = clip.tracks.filter((item) => !/upper_arm\.quaternion$/.test(item.name));
+  const times = new Float32Array([0, Math.max(0.4, clip.duration * 0.5), Math.max(0.8, clip.duration)]);
+  for (const name of ['left_upper_arm', 'right_upper_arm']) {
+    const down = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.15, 0, 0));
+    const lifted = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.72, 0, 0));
+    const values = new Float32Array(12);
+    down.toArray(values, 0);
+    lifted.toArray(values, 4);
+    down.toArray(values, 8);
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, values));
+  }
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}
+
+function calmMaterials(vrm) {
+  vrm.scene.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const hair = /hair/i.test(`${obj.name || ''} ${matsOf(obj).map((m) => m.name || '').join(' ')}`);
+    for (const mat of matsOf(obj)) {
+      if (mat.emissive?.setRGB) mat.emissive.setRGB(0, 0, 0);
+      if ('emissiveIntensity' in mat) mat.emissiveIntensity = 0;
+      if (mat.shadeColorFactor?.copy && mat.color) {
+        mat.shadeColorFactor.copy(mat.color).multiplyScalar(hair ? 0.35 : 0.45);
+      }
+      if ('shadingToonyFactor' in mat) mat.shadingToonyFactor = 0.68;
+      if ('shadingShiftFactor' in mat) mat.shadingShiftFactor = 0.08;
+      if ('rimLightingMixFactor' in mat) mat.rimLightingMixFactor = 0;
+      if (mat.outlineColorFactor?.setRGB) mat.outlineColorFactor.setRGB(0.05, 0.04, 0.04);
+      if ('outlineWidthFactor' in mat && mat.outlineWidthFactor > 0.008) mat.outlineWidthFactor = 0.0025;
+      if (mat.map) {
+        mat.map.colorSpace = THREE.SRGBColorSpace;
+        mat.map.needsUpdate = true;
+      }
+      if (hair) {
+        mat.side = THREE.DoubleSide;
+        mat.transparent = true;
+        mat.alphaTest = 0.2;
+        mat.depthWrite = true;
+        if (mat.color && mat.color.r + mat.color.g + mat.color.b > 1.1) mat.color.setHex(0x2a2118);
+      }
+      mat.needsUpdate = true;
+    }
+  });
+}
+
 export async function loadVrmHero(def = {}) {
   const visual = def.visual || {};
   const url = visual.vrm || VRM_URL;
@@ -144,23 +190,32 @@ export async function loadVrmHero(def = {}) {
   vrm.scene.position.y -= fitted.min.y;
   root.scale.setScalar(height / builtHeight);
 
+    calmMaterials(vrm);
   const clips = new Map();
   for (const clip of gltf.animations || []) {
     const key = String(clip.name || '').toLowerCase().split('|')[0].trim();
-    if (key) clips.set(key, clip);
+    if (!key) continue;
+    // Play on the skinned bones. vrm.update must not copy the normalized
+    // rest pose back over them, or the mesh stays in the bind T-pose.
+    clips.set(key, key === 'idle' ? dropArms(clip) : clip);
   }
   const mixer = new THREE.AnimationMixer(vrm.scene);
   let clipAction = null;
   let clipKey = '';
+  let clipHold = 0;
   function playClip(name, dt) {
     const clip = clips.get(name);
     if (!clip || !vrm.humanoid) return false;
     vrm.humanoid.autoUpdateHumanBones = false;
-    if (clipKey !== name) {
-      clipAction?.fadeOut(0.12);
+    clipHold += dt;
+    const attack = name === 'punch' || name === 'kick' || name === 'special';
+    if (clipKey !== name && (attack || clipHold > 0.12 || !clipKey)) {
+      clipAction?.stop();
       clipAction = mixer.clipAction(clip);
-      clipAction.reset().fadeIn(0.12).play();
+      clipAction.reset().play();
+      clipAction.timeScale = attack ? Math.max(1.6, clip.duration / 0.36) : 1;
       clipKey = name;
+      clipHold = 0;
     }
     mixer.update(dt);
     return true;
@@ -298,13 +353,8 @@ export async function loadVrmHero(def = {}) {
       setExpr('aa', pose === 'punch' || pose === 'special' ? 0.8 : 0);
       setExpr('happy', pose === 'victory' ? 0.8 : 0);
       setExpr('determined', pose === 'punch' || pose === 'special' || powerOn ? 0.85 : 0);
-      if (pose === 'special') {
-        blast.scale.setScalar(1.4);
-        blast.material.opacity = 0.8;
-      } else {
-        blast.scale.setScalar(0.01);
-        blast.material.opacity = 0;
-      }
+      blast.scale.setScalar(0.01);
+      blast.material.opacity = 0;
       vrm.update(dt);
       return;
     }

@@ -25,14 +25,21 @@ export function createCollisionWorld() {
     return y < col.top - 0.25 && y + 1.7 > col.baseY;
   }
 
+  function nearBox(b, x, z, pad) {
+    return x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad;
+  }
+
   function overlaps(x, z, y, radius) {
     for (const b of boxes) {
+      if (!nearBox(b, x, z, radius + 1)) continue;
       if (!blocks(b, y)) continue;
       const cx = Math.max(b.minX, Math.min(x, b.maxX));
       const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
       if ((x - cx) ** 2 + (z - cz) ** 2 < radius * radius) return true;
     }
+    const reach = radius + 2.5;
     for (const c of cylinders) {
+      if (Math.abs(x - c.x) > reach || Math.abs(z - c.z) > reach) continue;
       if (!blocks(c, y)) continue;
       if (Math.hypot(x - c.x, z - c.z) < c.r + radius) return true;
     }
@@ -44,6 +51,7 @@ export function createCollisionWorld() {
     let cz = z;
     for (let pass = 0; pass < 3; pass++) {
       for (const b of boxes) {
+        if (!nearBox(b, cx, cz, radius + 1)) continue;
         if (!blocks(b, y)) continue;
         const closestX = Math.max(b.minX, Math.min(cx, b.maxX));
         const closestZ = Math.max(b.minZ, Math.min(cz, b.maxZ));
@@ -69,6 +77,7 @@ export function createCollisionWorld() {
         }
       }
       for (const c of cylinders) {
+        if (Math.abs(cx - c.x) > radius + c.r + 1 || Math.abs(cz - c.z) > radius + c.r + 1) continue;
         if (!blocks(c, y)) continue;
         let dx = cx - c.x;
         let dz = cz - c.z;
