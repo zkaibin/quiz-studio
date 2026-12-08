@@ -17,55 +17,55 @@ const FALLBACK_PRESETS = [
     }
   },
   {
-    id: 'vegeta',
-    name: 'Vegeta',
-    blurb: 'Anime · proud prince in battle armor + scouter.',
-    tag: 'Anime',
+    id: 'kael_voss',
+    name: 'Kael Voss',
+    blurb: 'Rival · proud fighter in an indigo coat, silver swept hair.',
+    tag: 'Rival',
     visual: {
-      figure: 'masculine', outfitStyle: 'saiyan_armor', hairStyle: 'vegeta_peak',
-      hair: 0x0f0d0c, skin: 0xe8b896, outfit: 0x1e3a8a, bodysuit: 0x1e40af,
-      pants: 0x1e3a8a, boots: 0xf8fafc, gloves: 0xf8fafc,
-      accent: 0xf8fafc, aura: 0x38bdf8, eyeColor: 0x111827, height: 1.68, build: 'athletic',
-      features: { scouter: true }
+      model: 'vrm', vrm: 'assets/realm/kael-voss.vrm',
+      figure: 'masculine', outfitStyle: 'default', hairStyle: 'short',
+      hair: 0xb8bcc8, skin: 0xdbb080, outfit: 0x1e295f, pants: 0xedf0f5,
+      boots: 0x1a1a24, gloves: 0xc0c6d1, accent: 0xd12838,
+      aura: 0x38bdf8, eyeColor: 0x731e29, height: 1.7, build: 'athletic'
     }
   },
   {
-    id: 'android18',
-    name: 'Android 18',
-    blurb: 'Anime · blonde android beauty in black crop top.',
-    tag: 'Anime',
+    id: 'mira_sol',
+    name: 'Mira Sol',
+    blurb: 'Heroine · honey-haired tinkerer in a charcoal gadget jacket.',
+    tag: 'Heroine',
     visual: {
-      figure: 'feminine', outfitStyle: 'android18', hairStyle: 'android18_bob',
-      hair: 0xf5d76e, skin: 0xf3c6a8, outfit: 0x0f172a, undershirt: 0x0f172a,
-      pants: 0x1d4ed8, boots: 0x0f172a, gloves: 0xf3c6a8,
-      accent: 0xeab308, aura: 0xfde68a, eyeColor: 0x2563eb, height: 1.68, build: 'athletic',
-      features: { glam: true }
+      model: 'vrm', vrm: 'assets/realm/mira-sol.vrm',
+      figure: 'feminine', outfitStyle: 'default', hairStyle: 'bob',
+      hair: 0xdbad47, skin: 0xedbda0, outfit: 0x1a1f29, pants: 0x2e6bb8,
+      boots: 0x1e1e24, gloves: 0x34b8b3, accent: 0xf2c747,
+      aura: 0xfde68a, eyeColor: 0x1f619e, height: 1.66, build: 'athletic'
     }
   },
   {
-    id: 'piccolo',
-    name: 'Piccolo',
-    blurb: 'Anime · Namekian mentor in purple gi + cape.',
-    tag: 'Anime',
+    id: 'orin_quill',
+    name: 'Orin Quill',
+    blurb: 'Mentor · tall mystic in plum robes. No antennae, no green skin.',
+    tag: 'Mentor',
     visual: {
-      figure: 'masculine', outfitStyle: 'namekian', hairStyle: 'piccolo_antenna',
-      hair: 0x4d7c0f, skin: 0x65a30d, outfit: 0x5b21b6, cape: 0xf8fafc,
-      pants: 0x4c1d95, boots: 0xf8fafc, gloves: 0xf8fafc,
-      accent: 0xf8fafc, aura: 0xa3e635, eyeColor: 0x14532d, height: 1.95, build: 'tall',
-      features: { earsPointed: true }
+      model: 'vrm', vrm: 'assets/realm/orin-quill.vrm',
+      figure: 'masculine', outfitStyle: 'default', hairStyle: 'long',
+      hair: 0x1f141a, skin: 0x9e6b4d, outfit: 0x522961, pants: 0xc79e6b,
+      boots: 0x2e1a1f, gloves: 0x8c5c38, accent: 0xc79e47,
+      aura: 0xc4b5fd, eyeColor: 0x59381f, height: 1.95, build: 'tall'
     }
   },
   {
-    id: 'frieza',
-    name: 'Frieza',
-    blurb: 'Anime · final-form emperor with bio-armor.',
-    tag: 'Anime',
+    id: 'vesper_lane',
+    name: 'Vesper Lane',
+    blurb: 'Villain · elegant duelist in a violet gown and pale hair.',
+    tag: 'Villain',
     visual: {
-      figure: 'masculine', outfitStyle: 'frieza', hairStyle: 'frieza_dome',
-      hair: 0xf8fafc, skin: 0xf5d0fe, outfit: 0xa855f7,
-      pants: 0xe9d5ff, boots: 0xf8fafc, gloves: 0xf8fafc,
-      accent: 0xa855f7, aura: 0xc084fc, eyeColor: 0x4c1d95, height: 1.62, build: 'compact',
-      features: { cheekMarks: true }
+      model: 'vrm', vrm: 'assets/realm/vesper-lane.vrm',
+      figure: 'feminine', outfitStyle: 'default', hairStyle: 'bun',
+      hair: 0xb89ed1, skin: 0xe6c7bd, outfit: 0x5c297a, pants: 0xdbc7eb,
+      boots: 0x331a38, gloves: 0xc79e47, accent: 0xebc247,
+      aura: 0xc084fc, eyeColor: 0x6b297a, height: 1.7, build: 'athletic'
     }
   },
   {
@@ -149,9 +149,10 @@ const FALLBACK_BOSSES = [
     difficulty: 'normal',
     hpMul: 1,
     visual: {
-      hairStyle: 'short', hair: 0xfde68a, skin: 0xf0c7a0,
-      outfit: 0x2563eb, pants: 0x1e293b, boots: 0xea580c,
-      accent: 0xea580c, aura: 0xf472b6, eyeColor: 0x1d4ed8, height: 1.66, build: 'athletic'
+      model: 'vrm', vrm: 'assets/realm/mira-sol.vrm', figure: 'feminine',
+      hairStyle: 'bob', hair: 0xdbad47, skin: 0xedbda0,
+      outfit: 0x1a1f29, pants: 0x2e6bb8, boots: 0x1e1e24,
+      accent: 0xf2c747, aura: 0xfde68a, eyeColor: 0x1f619e, height: 1.66, build: 'athletic'
     }
   },
   {
@@ -161,14 +162,15 @@ const FALLBACK_BOSSES = [
     characterId: 'verdant_fist',
     biome: 'forest',
     position: { x: 120, z: 30 },
-    blurb: 'A green mentor spirit guards the deep grove.',
+    blurb: 'A tall mentor in plum robes guards the deep grove.',
     xpReward: 100,
     difficulty: 'normal',
     hpMul: 1.1,
     visual: {
-      hairStyle: 'bald', hair: 0x3f6212, skin: 0x4d7c0f,
-      outfit: 0x5b21b6, pants: 0x4c1d95, boots: 0xf8fafc,
-      accent: 0xf8fafc, aura: 0xa3e635, eyeColor: 0x14532d, height: 1.92, build: 'tall'
+      model: 'vrm', vrm: 'assets/realm/orin-quill.vrm',
+      hairStyle: 'long', hair: 0x1f141a, skin: 0x9e6b4d,
+      outfit: 0x522961, pants: 0xc79e6b, boots: 0x2e1a1f,
+      accent: 0xc79e47, aura: 0xc4b5fd, eyeColor: 0x59381f, height: 1.92, build: 'tall'
     }
   },
   {
@@ -183,9 +185,10 @@ const FALLBACK_BOSSES = [
     difficulty: 'hard',
     hpMul: 1.25,
     visual: {
-      hairStyle: 'spiky', hair: 0x0f0d0c, skin: 0xe8b070,
-      outfit: 0xf97316, pants: 0xea580c, boots: 0x1e3a8a,
-      accent: 0x1e3a8a, aura: 0x38bdf8, eyeColor: 0x0f172a, height: 1.78, build: 'athletic'
+      model: 'vrm', vrm: 'assets/realm/vesper-lane.vrm', figure: 'feminine',
+      hairStyle: 'bun', hair: 0xb89ed1, skin: 0xe6c7bd,
+      outfit: 0x5c297a, pants: 0xdbc7eb, boots: 0x331a38,
+      accent: 0xebc247, aura: 0xc084fc, eyeColor: 0x6b297a, height: 1.78, build: 'athletic'
     }
   }
 ];
@@ -207,9 +210,17 @@ export function hydrateRoster({ avatars, bosses } = {}) {
   return { AVATAR_PRESETS, REALM_BOSSES };
 }
 
+const PRESET_ALIAS = {
+  goku: 'ren_kai',
+  vegeta: 'kael_voss',
+  android17: 'mira_sol',
+  android18: 'mira_sol',
+  piccolo: 'orin_quill',
+  frieza: 'vesper_lane'
+};
+
 export function getAvatarPreset(id) {
-  // Old saves: android17 was renamed, and the borrowed hero slot is now Ren Kai.
-  const key = id === 'android17' ? 'android18' : id === 'goku' ? 'ren_kai' : id;
+  const key = PRESET_ALIAS[id] || id;
   return AVATAR_PRESETS.find((p) => p.id === key) || AVATAR_PRESETS[0];
 }
 

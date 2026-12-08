@@ -61,6 +61,7 @@ export async function runRealmBattle({
     ['battle-punch', 'KeyJ'],
     ['battle-kick', 'KeyK'],
     ['battle-special', 'KeyO'],
+    ['battle-dawn', 'KeyG'],
     ['battle-guard', 'ShiftLeft']
   ];
   const touchCleanups = [];
@@ -98,6 +99,7 @@ export async function runRealmBattle({
     f.input.kick = !!keys.KeyK;
     f.input.dash = !!keys.KeyI || !!keys.KeyL;
     f.input.special = !!keys.KeyO || !!keys.KeyP;
+    f.input.dawn = !!keys.KeyG;
     f.input.guard = !!keys.KeyU || !!keys.ShiftLeft || !!keys.ShiftRight;
   }
 

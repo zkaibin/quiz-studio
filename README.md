@@ -12,7 +12,7 @@
 
 ### Mathematics
 - **📚 830 Math Questions** - Comprehensive coverage from P1-P2 to PSLE level including 190 challenging problems across 18 specialized types
-- **🎭 11 Character Themes** - Disney, Pixar, Cartoon Network, K-POP (ENHYPEN, Stray Kids, BABYMONSTER, ITZY), Marvel Avengers, Dragon Ball Z, DARK MOON, and Nezha
+- **🎭 11 Character Themes** - Disney, Pixar, Cartoon Network, K-POP (ENHYPEN, Stray Kids, BABYMONSTER, ITZY), Marvel Avengers, Realm Quest, DARK MOON, and Nezha
 - **📊 Multiple Categories** - Addition, Subtraction, Multiplication, Division, Fractions, Decimals, Percentages, Ratios, Speed, Time, Money, Measurement, Mixed Operations, and Averages
 - **🎯 6 Difficulty Levels** - P1-P2, P3-P4, P5-P6, PSLE, Challenging
 
@@ -283,7 +283,7 @@ The quiz features **11 character universes** with **103 unique characters**:
 7. **ITZY** (K-POP) - Yeji, Lia, Ryujin, Chaeryeong, Yuna
 8. **Avengers** - Iron Man, Captain America, Thor, Black Widow, Hulk, Hawkeye
 9. **DARK MOON** - Heli, Jaan, Solon, Shion, Jakah, Jino, Noa
-10. **Dragon Ball** - Goku, Vegeta, Gohan, Piccolo, Trunks, Krillin, Bulma
+10. **Realm fighters** - Ren Kai, Kael Voss, Mira Sol, Orin Quill, Vesper Lane
 11. **Nezha** - Nezha, Ao Bing, Taiyi, Li Jing, Lady Yin, Shen Gongbao, Dragon King
 
 Characters are randomly assigned to questions, making each quiz unique and engaging!
@@ -406,8 +406,8 @@ Template: "{CHARACTER_0} has {num1} apples. {CHARACTER_1} gives them {num2} more
 With Disney theme becomes:
 "Mickey Mouse has 5 apples. Minnie Mouse gives him 3 more."
 
-With Dragon Ball theme becomes:
-"Goku has 5 apples. Vegeta gives him 3 more."
+With Realm Clash theme becomes:
+"Ren has 5 apples. Kael gives him 3 more."
 ```
 
 ### Data Format
@@ -554,7 +554,7 @@ All data is stored in JSON files:
    - 7: ITZY
    - 8: Avengers
    - 9: DARK MOON
-   - 10: Dragon Ball
+   - 10: Realm Clash
    - 11: Nezha
 
 ### Adding New Universe

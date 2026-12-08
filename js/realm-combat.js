@@ -202,6 +202,7 @@ export function updateCombatant(c, dt, bounds) {
     airborne: c.airborne,
     guarding: c.guarding
   });
+  c.model.setPower?.(!!(c.input.dawn || c.attackId === 'special'));
   if (c.guarding) c.model.setAnim('guard');
   sync(c);
 }

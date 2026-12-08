@@ -71,8 +71,16 @@ function sanitize(data) {
     : base.activeMissionId;
   base.relics = Math.max(0, migrated.relics | 0);
   base.wins = Math.max(0, migrated.wins | 0);
+  const alias = {
+    goku: 'ren_kai',
+    vegeta: 'kael_voss',
+    android17: 'mira_sol',
+    android18: 'mira_sol',
+    piccolo: 'orin_quill',
+    frieza: 'vesper_lane'
+  };
   const savedAvatar = typeof migrated.avatarId === 'string' ? migrated.avatarId : 'ren_kai';
-  base.avatarId = savedAvatar === 'goku' ? 'ren_kai' : savedAvatar;
+  base.avatarId = alias[savedAvatar] || savedAvatar;
   base.customAvatar = migrated.customAvatar && typeof migrated.customAvatar === 'object'
     ? migrated.customAvatar
     : null;

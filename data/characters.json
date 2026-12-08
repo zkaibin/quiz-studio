@@ -833,96 +833,96 @@
   },
   {
     "id": 61,
-    "name": "Goku",
+    "name": "Ren Kai",
     "universe_id": 10,
     "emoji_icon": "🥋",
-    "image_url": "https://via.placeholder.com/150?text=Goku",
+    "image_url": "https://via.placeholder.com/150?text=RenKai",
     "roles": [
       "protagonist",
       "hero",
       "leader"
     ],
-    "chinese_name": "孙悟空",
+    "chinese_name": "任凯",
     "gender": "male"
   },
   {
     "id": 62,
-    "name": "Vegeta",
+    "name": "Kael Voss",
     "universe_id": 10,
     "emoji_icon": "👊",
-    "image_url": "https://via.placeholder.com/150?text=Vegeta",
+    "image_url": "https://via.placeholder.com/150?text=KaelVoss",
     "roles": [
       "protagonist",
       "hero",
       "team_member"
     ],
-    "chinese_name": "贝吉塔",
+    "chinese_name": "凯尔",
     "gender": "male"
   },
   {
     "id": 63,
-    "name": "Gohan",
+    "name": "Soren Vale",
     "universe_id": 10,
     "emoji_icon": "📚",
-    "image_url": "https://via.placeholder.com/150?text=Gohan",
+    "image_url": "https://via.placeholder.com/150?text=SorenVale",
     "roles": [
       "protagonist",
       "hero",
       "helper"
     ],
-    "chinese_name": "孙悟饭",
+    "chinese_name": "索伦",
     "gender": "male"
   },
   {
     "id": 64,
-    "name": "Piccolo",
+    "name": "Orin Quill",
     "universe_id": 10,
     "emoji_icon": "🧘",
-    "image_url": "https://via.placeholder.com/150?text=Piccolo",
+    "image_url": "https://via.placeholder.com/150?text=OrinQuill",
     "roles": [
       "helper",
       "hero",
       "team_member"
     ],
-    "chinese_name": "比克",
+    "chinese_name": "奥林",
     "gender": "male"
   },
   {
     "id": 65,
-    "name": "Frieza",
+    "name": "Vesper Lane",
     "universe_id": 10,
     "emoji_icon": "👾",
-    "image_url": "https://via.placeholder.com/150?text=Frieza",
+    "image_url": "https://via.placeholder.com/150?text=VesperLane",
     "roles": [
       "villain",
       "leader"
     ],
-    "chinese_name": "弗利萨",
+    "chinese_name": "维斯珀",
     "gender": "male"
   },
   {
     "id": 66,
-    "name": "Cell",
+    "name": "Cinder Holt",
     "universe_id": 10,
     "emoji_icon": "🦗",
-    "image_url": "https://via.placeholder.com/150?text=Cell",
+    "image_url": "https://via.placeholder.com/150?text=CinderHolt",
     "roles": [
       "villain"
     ],
-    "chinese_name": "沙鲁",
+    "chinese_name": "辛德",
     "gender": "male"
   },
   {
     "id": 67,
-    "name": "Bulma",
+    "name": "Lina Brook",
     "universe_id": 10,
     "emoji_icon": "🔬",
-    "image_url": "https://via.placeholder.com/150?text=Bulma",
+    "image_url": "https://via.placeholder.com/150?text=LinaBrook",
     "roles": [
       "helper",
       "team_member"
     ],
-    "chinese_name": "布尔玛",
+    "chinese_name": "莉娜",
     "gender": "female"
   },
   {
