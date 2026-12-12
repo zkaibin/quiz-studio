@@ -435,6 +435,14 @@ async function main() {
     { x: 0, z: -2 }
   );
   assert(resumed.z === 38, 'after the lesson a saved position is kept');
+  assert(!tutorialSkipped({ flags: {}, completedMissions: ['plaza_briefing'], wins: 1 }), 'the guide talk does not end the lesson');
+  const far = exploreStart(
+    { flags: { tutorialDone: true }, completedMissions: [], wins: 0 },
+    { x: 180, z: 40, yaw: 0 },
+    { x: 0, z: -2 },
+    { x: 0, z: 38 }
+  );
+  assert(Math.abs(far.z - 32) < 1, `a far save resumes near the goal (${far.z})`);
 
   const host = globalThis.window || globalThis;
   if (typeof host.addEventListener !== 'function') host.addEventListener = () => {};
@@ -549,8 +557,38 @@ async function main() {
   posed.setPower(true);
   posed.animate(0.4, {});
   const shell = posed.root.getObjectByName('ren-aura-shell');
-  assert(shell && shell.material.opacity > 0.3, `dawn form shows an aura shell (${shell?.material?.opacity})`);
+  assert(shell && shell.material.opacity > 0.1 && shell.material.opacity < 0.4, `dawn aura is a thin rim (${shell?.material?.opacity})`);
+  assert(shell.scale.y < 1.8, 'dawn aura does not swell into an egg');
+  posed.setPower(false);
+  posed.animate(0.05, {});
+  assert(shell.material.opacity === 0, 'dawn aura is gone on the fade frame');
   posed.dispose?.();
+  globalThis.fetch = async () => ({
+    ok: true,
+    arrayBuffer: async () => vrmBytes.slice(0)
+  });
+  const fallbackHost = new THREE.Group();
+  const standIn = character.buildRealmCharacter({
+    visual: { model: 'vrm', vrm: 'mem://ren-kai.vrm', height: 1.62 }
+  });
+  fallbackHost.add(standIn.root);
+  const upgraded = await heroMod.scheduleHeroUpgrade(standIn, {
+    visual: { model: 'vrm', vrm: 'mem://ren-kai.vrm' }
+  });
+  globalThis.fetch = previousFetch;
+  let visibleFallback = 0;
+  fallbackHost.traverse((obj) => {
+    const marked = obj.userData?.fallbackMesh || obj.name === 'hero-fallback' || obj.name === 'hero-placeholder';
+    if (marked && obj.visible) visibleFallback += 1;
+  });
+  assert(upgraded?.kind === 'vrm', 'the world path swaps in the vrm');
+  assert(visibleFallback === 0, `no fallback mesh stays visible (${visibleFallback})`);
+  assert(!standIn.root.parent, 'the fallback root leaves the scene graph');
+  standIn.root.traverse((obj) => {
+    if (obj.isMesh) {
+      assert(obj.visible === false && obj.castShadow === false, 'fallback meshes are hidden and do not cast shadows');
+    }
+  });
   const planet = await fs.readFile(path.join(root, '../js/realm-planet.js'), 'utf8');
   assert(planet.includes('MeshToonMaterial'), 'training dummy uses a toon material');
   assert(planet.includes('hpFill.geometry.translate'), 'dummy health bar is left-anchored');

@@ -34,11 +34,7 @@ export const TUTORIAL_STEPS = [
 ];
 
 export function tutorialSkipped(progress) {
-  if (!progress) return false;
-  if (progress.flags?.tutorialDone) return true;
-  if ((progress.completedMissions || []).length > 0) return true;
-  if ((progress.wins | 0) > 0) return true;
-  return false;
+  return !!progress?.flags?.tutorialDone;
 }
 
 export function tutorialStep(progress) {
@@ -94,15 +90,23 @@ export function placeTrainingDummyClear(dummy, player, yaw, groundY, overlaps) {
 }
 
 /** First lesson always begins at the plaza spawn. A saved spot is only for after the lesson. */
-export function exploreStart(progress, saved, worldSpawn = { x: 0, z: -2 }) {
+export function exploreStart(progress, saved, worldSpawn = { x: 0, z: -2 }, goal = null) {
   const plaza = {
     x: Number.isFinite(+worldSpawn?.x) ? +worldSpawn.x : 0,
     z: worldSpawn?.z == null || Number.isNaN(+worldSpawn.z) ? -2 : +worldSpawn.z,
     yaw: +worldSpawn?.yaw || 0
   };
   if (!tutorialSkipped(progress)) return plaza;
-  if (saved && Number.isFinite(+saved.x) && Number.isFinite(+saved.z)) {
+  const dist = (point) => {
+    if (!point || !Number.isFinite(+point.x) || !Number.isFinite(+point.z)) return Infinity;
+    if (!saved || !Number.isFinite(+saved.x) || !Number.isFinite(+saved.z)) return Infinity;
+    return Math.hypot(+saved.x - +point.x, +saved.z - +point.z);
+  };
+  if (saved && Number.isFinite(+saved.x) && Number.isFinite(+saved.z) && (dist(goal) <= 48 || dist(plaza) <= 90)) {
     return { x: +saved.x, z: +saved.z, yaw: +saved.yaw || 0 };
+  }
+  if (goal && Number.isFinite(+goal.x) && Number.isFinite(+goal.z)) {
+    return { x: +goal.x, z: +goal.z - 6, yaw: 0 };
   }
   return plaza;
 }
