@@ -127,12 +127,20 @@ async function frameHero(mode) {
     dbg.hero.setAnim('idle');
     dbg.hero.setPower(mode === 'dawn');
     if (mode === 'walk') dbg.hero.animate(0.45, { moving: true, moveSpeed: 0.7, horizSpeed: 4 });
-    else dbg.hero.animate(0.25, {});
+    else if (mode === 'punch') {
+      dbg.hero.setAnim('punch');
+      dbg.hero.animate(0.16, { horizSpeed: 0, moving: false });
+    } else if (mode === 'kick') {
+      dbg.hero.setAnim('kick');
+      dbg.hero.animate(0.24, { horizSpeed: 0, moving: false });
+    } else dbg.hero.animate(0.25, { horizSpeed: 0, moving: false });
     const p = dbg.playerRoot.position;
     const cams = {
       'idle-front': [0.1, 1.2, 3.2],
       'idle-side': [3.0, 1.15, 0.35],
       walk: [2.7, 1.15, 1.1],
+      punch: [3.1, 1.2, 0.55],
+      kick: [3.1, 1.05, 0.7],
       dawn: [2.3, 1.25, 2.4]
     };
     const cam = cams[mode];
@@ -156,6 +164,10 @@ await shotBehind('ren');
 await page.screenshot({ path: `${OUT}/behind-ren-kai.png` });
 await frameHero('walk');
 await page.screenshot({ path: `${OUT}/mid-walk.png` });
+await frameHero('punch');
+await page.screenshot({ path: `${OUT}/pose-punch.png` });
+await frameHero('kick');
+await page.screenshot({ path: `${OUT}/pose-kick.png` });
 const dawn = await frameHero('dawn');
 console.log('dawn', JSON.stringify(dawn));
 if (!(dawn.opacity > 0.08 && dawn.opacity < 0.45)) throw new Error(`dawn rim opacity ${dawn.opacity}`);
