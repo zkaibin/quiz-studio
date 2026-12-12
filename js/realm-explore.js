@@ -86,6 +86,9 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 export function createExplorer({ camera, playerRoot, world, character = null, hooks = {} }) {
   let activeWorld = world;
+  let yawGoal = null;
+  let faceGoalQueued = false;
+  let viewMul = 1;
   let activeCharacter = character;
   const keys = Object.create(null);
   const input = {
@@ -282,7 +285,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       e.preventDefault();
     }
     if (!modified && down && e.code === 'KeyV') {
-      cycleZoom();
+      // A tap can key-up before the next sim step. Queue it here, the way E does.
+      faceGoalQueued = true;
       e.preventDefault();
     }
     if (down && !modified && (e.code === 'KeyJ' || e.code === 'KeyK' || e.code === 'KeyO')) {
@@ -902,14 +906,30 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       stickState.dy = 0;
     }
     readInput();
-    if (keys.KeyQ) yaw += 1.8 * dt;
-    if (keys.KeyR) yaw -= 1.8 * dt;
-    input.faceGoal = false;
+    if (keys.KeyQ) {
+      yaw += 1.8 * dt;
+      yawGoal = null;
+    }
+    if (keys.KeyR) {
+      yaw -= 1.8 * dt;
+      yawGoal = null;
+    }
+    if (yawGoal != null) {
+      let diff = yawGoal - yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      yaw += diff * Math.min(1, dt * 6);
+      if (Math.abs(diff) < 0.03) {
+        yaw = yawGoal;
+        yawGoal = null;
+      }
+    }
     if (keys.KeyV && !input._vLatch) {
       input._vLatch = true;
-      input.faceGoal = true;
+      faceGoalQueued = true;
     }
     if (!keys.KeyV) input._vLatch = false;
+    input.faceGoal = faceGoalQueued;
 
     const manualMove = stickState.active || Math.abs(input.x) > 0.08 || Math.abs(input.z) > 0.08;
     if (manualMove && holdSteer.active) endPointSteer();
@@ -1175,8 +1195,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     }
 
     const zoom = currentZoom();
-    const camDist = flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : zoom.dist;
-    const camH = flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height;
+    const camDist = (flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : zoom.dist) * viewMul;
+    const camH = (flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height) * viewMul;
     const headX = playerRoot.position.x;
     const headY = playerRoot.position.y + 1.35;
     const headZ = playerRoot.position.z;
@@ -1247,7 +1267,20 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       y: playerRoot.position.y
     };
   }
-  function setYaw(v) { yaw = v; }
+  function setYaw(v) { yaw = v; yawGoal = null; }
+  function requestFaceGoal(dest) {
+    if (!dest || !Number.isFinite(dest.x) || !Number.isFinite(dest.z)) return;
+    const dx = dest.x - playerRoot.position.x;
+    const dz = dest.z - playerRoot.position.z;
+    if (Math.hypot(dx, dz) < 0.8) return;
+    yawGoal = Math.atan2(-dx, -dz);
+  }
+  function consumeFaceGoal() {
+    const pending = faceGoalQueued;
+    faceGoalQueued = false;
+    return pending;
+  }
+  function setViewMul(v) { viewMul = v > 0 ? v : 1; }
   function getYaw() { return yaw; }
   function getFacing() { return playerRoot.rotation.y; }
   /** Optional one-shot: place camera behind avatar (does not keep following). */
@@ -1344,7 +1377,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   applyZoomScale(zoomScale, { toastChange: false });
 
   return {
-    update, setWorld, getWorld: () => activeWorld, setYaw, getYaw, getFacing, syncCameraToFacing, resetView, setCharacter,
+    update, setWorld, getWorld: () => activeWorld, setYaw, getYaw, requestFaceGoal, consumeFaceGoal, setViewMul, getFacing, syncCameraToFacing, resetView, setCharacter,
     queueAttack, bindAttack, bumpShake,
     getFlyStamina: () => flyStamina / FLY_STAMINA_MAX,
     bindStick, bindInteract, bindJump, bindFly, bindDescend, bindNavSurface,

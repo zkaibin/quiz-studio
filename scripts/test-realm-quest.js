@@ -546,7 +546,64 @@ async function main() {
   upperArm.getWorldPosition(shoulder);
   posed.vrm.humanoid.getRawBoneNode('leftHand').getWorldPosition(handPos);
   assert(handPos.y < shoulder.y - 0.15, `idle hand hangs below the shoulder (${handPos.y.toFixed(2)} vs ${shoulder.y.toFixed(2)})`);
+  let shin = null;
+  let headMesh = null;
+  posed.vrm.scene.traverse((obj) => {
+    if (obj.name === 'Cylinder005') shin = obj;
+    if (obj.name === 'head_mesh') headMesh = obj;
+  });
+  assert(shin && headMesh, 'ren kai has a shin and a head');
+  function skinnedYs(mesh) {
+    mesh.skeleton.update();
+    const position = mesh.geometry.attributes.position;
+    const skinIndex = mesh.geometry.attributes.skinIndex;
+    const skinWeight = mesh.geometry.attributes.skinWeight;
+    const vertex = new THREE.Vector3();
+    const skinned = new THREE.Vector3();
+    const temp = new THREE.Vector3();
+    const matrix = new THREE.Matrix4();
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < position.count; i += 4) {
+      vertex.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix);
+      skinned.set(0, 0, 0);
+      for (let k = 0; k < 4; k++) {
+        const weight = skinWeight.getComponent(i, k);
+        if (!weight) continue;
+        matrix.fromArray(mesh.skeleton.boneMatrices, skinIndex.getComponent(i, k) * 16);
+        temp.copy(vertex).applyMatrix4(matrix).multiplyScalar(weight);
+        skinned.add(temp);
+      }
+      if (skinned.y < minY) minY = skinned.y;
+      if (skinned.y > maxY) maxY = skinned.y;
+    }
+    return { minY, maxY };
+  }
+  posed.root.updateMatrixWorld(true);
+  const shinSpan = skinnedYs(shin);
+  const headSpan = skinnedYs(headMesh);
+  assert(shinSpan.maxY < headSpan.minY - 0.15, `shin stays below the head (${shinSpan.maxY.toFixed(2)} vs ${headSpan.minY.toFixed(2)})`);
+  posed.vrm.scene.traverse((obj) => {
+    if (!obj.isSkinnedMesh || /hair|eye|lash|head/i.test(obj.name || '')) return;
+    const span = skinnedYs(obj);
+    const tall = span.maxY - span.minY > 0.35;
+    assert(!(tall && span.maxY > headSpan.minY - 0.05), `no mesh behind the head (${obj.name} ${span.maxY.toFixed(2)} vs ${headSpan.minY.toFixed(2)})`);
+  });
+  let boot = null;
+  posed.vrm.scene.traverse((obj) => { if (obj.name === 'Cube') boot = obj; });
+  const bootSpan = skinnedYs(boot);
+  assert(boot && bootSpan.minY < 0.06 && bootSpan.minY > -0.04, `feet meet the shadow (${bootSpan.minY.toFixed(3)})`);
+  const foot = posed.vrm.humanoid.getRawBoneNode('leftFoot');
+  const footAt = () => {
+    posed.root.updateMatrixWorld(true);
+    return foot.getWorldPosition(new THREE.Vector3());
+  };
+  posed.animate(0.001, { moving: true, moveSpeed: 0.6, horizSpeed: 4 });
+  const stepA = footAt();
   posed.animate(0.42, { moving: true, moveSpeed: 0.6, horizSpeed: 4 });
+  const stepB = footAt();
+  const stride = Math.hypot(stepA.x - stepB.x, stepA.z - stepB.z);
+  assert(stride > 0.35, `walk swings the foot at gameplay scale (${stride.toFixed(2)} m)`);
   const walkDrop = upperArm.quaternion.angleTo(idleArm);
   assert(walkDrop > 0.25, `world walk swings the upper arm (${walkDrop.toFixed(3)} rad)`);
   posed.setAnim('punch');
@@ -563,6 +620,25 @@ async function main() {
   posed.animate(0.05, {});
   assert(shell.material.opacity === 0, 'dawn aura is gone on the fade frame');
   posed.dispose?.();
+  const piaBuf = await fs.readFile(path.join(root, '../assets/realm/pia-brook.vrm'));
+  const piaBytes = piaBuf.buffer.slice(piaBuf.byteOffset, piaBuf.byteOffset + piaBuf.byteLength);
+  globalThis.fetch = async () => ({
+    ok: true,
+    arrayBuffer: async () => piaBytes.slice(0)
+  });
+  const pia = await heroMod.loadVrmHero({ visual: { model: 'vrm', vrm: 'mem://pia-brook.vrm' } });
+  let piaHead = null;
+  pia.vrm.scene.traverse((obj) => { if (obj.name === 'head_mesh') piaHead = obj; });
+  assert(piaHead, 'pia has a head mesh');
+  pia.root.updateMatrixWorld(true);
+  const piaHeadSpan = skinnedYs(piaHead);
+  pia.vrm.scene.traverse((obj) => {
+    if (!obj.isSkinnedMesh || /hair|eye|lash|head/i.test(obj.name || '')) return;
+    const span = skinnedYs(obj);
+    const tall = span.maxY - span.minY > 0.35;
+    assert(!(tall && span.maxY > piaHeadSpan.minY - 0.05), `pia has no mesh behind the head (${obj.name} ${span.maxY.toFixed(2)} vs ${piaHeadSpan.minY.toFixed(2)})`);
+  });
+  pia.dispose?.();
   globalThis.fetch = async () => ({
     ok: true,
     arrayBuffer: async () => vrmBytes.slice(0)
@@ -611,6 +687,29 @@ async function main() {
   const ground = JSON.parse(await fs.readFile(path.join(root, '../assets/realm/forest-relics-ground.json'), 'utf8'));
   assert(ground.nx * ground.nz === ground.heights.length, 'clearing heightfield is a full grid');
   assert(ground.relics.length === 3, 'the clearing hides three relics');
+  assert((ground.obstacles || []).length < 64, 'clearing collision is a few cylinders, not the splat list');
+  const thinned = splatMod.thinPackedSplats({
+    numSplats: 8,
+    packedArray: Uint32Array.from([0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23, 30, 31, 32, 33, 40, 41, 42, 43, 50, 51, 52, 53, 60, 61, 62, 63, 70, 71, 72, 73]),
+    needsUpdate: false
+  }, 4);
+  assert(thinned === 4, 'a weak device keeps a 120k-style stride subset');
+  assert(splatMod.weakSplatDevice({ location: { search: '?splat=low' }, navigator: {} }) === true, 'splat=low forces the small cloud');
+  assert(splatMod.splatBudget({ location: { search: '?splat=low' }, navigator: {} }) === 120000, 'a weak device uses the 120k cloud');
+  const software = {
+    getContext: () => ({
+      getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }),
+      getParameter: () => 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))'
+    })
+  };
+  assert(splatMod.splatBudget({ location: { search: '' }, navigator: { deviceMemory: 8 } }, software) === 48000, 'software rendering uses the smaller cloud');
+  assert(splatMod.weakSplatDevice({ location: { search: '' }, navigator: { deviceMemory: 8 } }) === false, 'a normal device keeps the full cloud');
+  const exploreSrc = await fs.readFile(path.join(root, '../js/realm-explore.js'), 'utf8');
+  assert(/e\.code === 'KeyV'[\s\S]{0,180}faceGoalQueued = true/.test(exploreSrc), 'V queues the camera turn on keydown');
+  const adventureSrc = await fs.readFile(path.join(root, '../js/realm-adventure.js'), 'utf8');
+  assert(adventureSrc.includes("label: open.length ? 'Clearing relic' : 'Exit ring'"), 'the pill names the exit ring only after the relics');
+  assert(adventureSrc.includes('const relic = inClearing ? null'), 'E in the clearing does not collect a relic');
+  assert(adventureSrc.includes("Walk into it"), 'a nearby clearing relic does not ask for E');
   const sog = await fs.readFile(path.join(root, '../assets/realm/forest-relics.sog'));
   assert(sog.readUInt32LE(0) === 0x04034b50, 'clearing file is a sog zip');
   assert(sog.length > 100000 && sog.length < 12 * 1024 * 1024, 'clearing stays small enough to commit');

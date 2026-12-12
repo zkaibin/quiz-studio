@@ -136,10 +136,10 @@ const WORLD_POSES = {
       rightUpperArm: [[0, -1.5, 0, 0.7], [0.42, -1.5, 0, -0.7], [0.84, -1.5, 0, 0.7]],
       leftLowerArm: [[0, -0.2, 0, 0], [0.42, -0.55, 0, 0], [0.84, -0.2, 0, 0]],
       rightLowerArm: [[0, -0.55, 0, 0], [0.42, -0.2, 0, 0], [0.84, -0.55, 0, 0]],
-      leftUpperLeg: [[0, 0.38, 0, 0], [0.42, -0.32, 0, 0], [0.84, 0.38, 0, 0]],
-      rightUpperLeg: [[0, -0.32, 0, 0], [0.42, 0.38, 0, 0], [0.84, -0.32, 0, 0]],
-      leftLowerLeg: [[0, 0.08, 0, 0], [0.42, 0.42, 0, 0], [0.84, 0.08, 0, 0]],
-      rightLowerLeg: [[0, 0.42, 0, 0], [0.42, 0.08, 0, 0], [0.84, 0.42, 0, 0]],
+      leftUpperLeg: [[0, 0.85, 0, 0], [0.42, -0.7, 0, 0], [0.84, 0.85, 0, 0]],
+      rightUpperLeg: [[0, -0.7, 0, 0], [0.42, 0.85, 0, 0], [0.84, -0.7, 0, 0]],
+      leftLowerLeg: [[0, 0.12, 0, 0], [0.42, 0.7, 0, 0], [0.84, 0.12, 0, 0]],
+      rightLowerLeg: [[0, 0.7, 0, 0], [0.42, 0.12, 0, 0], [0.84, 0.7, 0, 0]],
       spine: [[0, 0.08, 0.08, 0], [0.42, 0.08, -0.08, 0], [0.84, 0.08, 0.08, 0]]
     }
   },
@@ -150,10 +150,10 @@ const WORLD_POSES = {
       rightUpperArm: [[0, -1.45, 0, 0.9], [0.28, -1.45, 0, -0.9], [0.56, -1.45, 0, 0.9]],
       leftLowerArm: [[0, -0.25, 0, 0], [0.28, -0.7, 0, 0], [0.56, -0.25, 0, 0]],
       rightLowerArm: [[0, -0.7, 0, 0], [0.28, -0.25, 0, 0], [0.56, -0.7, 0, 0]],
-      leftUpperLeg: [[0, 0.48, 0, 0], [0.28, -0.4, 0, 0], [0.56, 0.48, 0, 0]],
-      rightUpperLeg: [[0, -0.4, 0, 0], [0.28, 0.48, 0, 0], [0.56, -0.4, 0, 0]],
-      leftLowerLeg: [[0, 0.1, 0, 0], [0.28, 0.5, 0, 0], [0.56, 0.1, 0, 0]],
-      rightLowerLeg: [[0, 0.5, 0, 0], [0.28, 0.1, 0, 0], [0.56, 0.5, 0, 0]],
+      leftUpperLeg: [[0, 1.05, 0, 0], [0.28, -0.85, 0, 0], [0.56, 1.05, 0, 0]],
+      rightUpperLeg: [[0, -0.85, 0, 0], [0.28, 1.05, 0, 0], [0.56, -0.85, 0, 0]],
+      leftLowerLeg: [[0, 0.15, 0, 0], [0.28, 0.85, 0, 0], [0.56, 0.15, 0, 0]],
+      rightLowerLeg: [[0, 0.85, 0, 0], [0.28, 0.15, 0, 0], [0.56, 0.85, 0, 0]],
       spine: [[0, 0.18, 0.1, 0], [0.28, 0.18, -0.1, 0], [0.56, 0.18, 0.1, 0]]
     }
   },
@@ -258,6 +258,42 @@ function eulerQuat(x, y, z, target) {
   return target.setFromEuler(_euler.set(x, y, z));
 }
 
+function skinnedMinY(mesh) {
+  if (!mesh?.isSkinnedMesh || !mesh.skeleton || !mesh.geometry?.attributes?.position) return Infinity;
+  mesh.skeleton.update();
+  const position = mesh.geometry.attributes.position;
+  const skinIndex = mesh.geometry.attributes.skinIndex;
+  const skinWeight = mesh.geometry.attributes.skinWeight;
+  if (!skinIndex || !skinWeight) return Infinity;
+  const vertex = new THREE.Vector3();
+  const skinned = new THREE.Vector3();
+  const temp = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+  let minY = Infinity;
+  for (let i = 0; i < position.count; i++) {
+    vertex.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix);
+    skinned.set(0, 0, 0);
+    for (let k = 0; k < 4; k++) {
+      const weight = skinWeight.getComponent(i, k);
+      if (!weight) continue;
+      matrix.fromArray(mesh.skeleton.boneMatrices, skinIndex.getComponent(i, k) * 16);
+      temp.copy(vertex).applyMatrix4(matrix).multiplyScalar(weight);
+      skinned.add(temp);
+    }
+    if (skinned.y < minY) minY = skinned.y;
+  }
+  return minY;
+}
+
+function plantOnShadow(vrm) {
+  vrm.scene.updateMatrixWorld(true);
+  let sole = Infinity;
+  vrm.scene.traverse((obj) => {
+    if (obj.isSkinnedMesh) sole = Math.min(sole, skinnedMinY(obj));
+  });
+  if (Number.isFinite(sole)) vrm.scene.position.y -= sole - 0.02;
+}
+
 const _euler = new THREE.Euler();
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
@@ -352,6 +388,12 @@ export async function loadVrmHero(def = {}) {
     rightUpperLeg: raw('rightUpperLeg'),
     rightLowerLeg: raw('rightLowerLeg')
   };
+  // Leg bones are authored pointing down. A zero euler has to mean that rest
+  // pose; replacing the quaternion drops the pants up the back as a slab.
+  const restQuat = new Map();
+  for (const node of Object.values(poseNodes)) {
+    if (node) restQuat.set(node, node.quaternion.clone());
+  }
   const mixer = new THREE.AnimationMixer(vrm.scene);
   root.userData.mixer = mixer;
   const poseClips = new Map();
@@ -384,8 +426,10 @@ export async function loadVrmHero(def = {}) {
     for (const [boneName, node] of Object.entries(poseNodes)) {
       if (!node) continue;
       const fallback = neutralEuler(boneName);
-      const q = sampleEuler(spec.bones[boneName], looped, fallback);
-      node.quaternion.copy(q);
+      const delta = sampleEuler(spec.bones[boneName], looped, fallback);
+      const rest = restQuat.get(node);
+      node.quaternion.copy(rest || delta);
+      if (rest) node.quaternion.multiply(delta);
     }
   }
   function playClip(name, dt) {
@@ -495,7 +539,7 @@ export async function loadVrmHero(def = {}) {
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
+  shadow.position.y = 0.01;
   root.add(shadow);
 
   const gold = new THREE.Color(0xf6d56a);
@@ -771,8 +815,24 @@ export async function loadVrmHero(def = {}) {
     });
   }
 
+  // Rebind from the file rest pose. Bone matrices stay stale until
+  // updateMatrix, and a stale inverse lifts the shin meshes up the back.
+  root.updateMatrixWorld(true);
+  const rebound = new Set();
+  vrm.scene.traverse((obj) => {
+    if (!obj.isSkinnedMesh || !obj.skeleton || rebound.has(obj.skeleton)) return;
+    rebound.add(obj.skeleton);
+    for (const bone of obj.skeleton.bones) {
+      bone.updateMatrix();
+      bone.matrixWorldNeedsUpdate = true;
+    }
+    root.updateMatrixWorld(true);
+    obj.skeleton.calculateInverses();
+  });
+
   setFacing(1);
   animate(0.016, {});
+  plantOnShadow(vrm);
 
   return {
     root,
