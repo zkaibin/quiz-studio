@@ -116,8 +116,9 @@ function tintHair(vrm, amount, gold) {
 }
 
 /**
- * On these raw arm bones, negative local X drops a T-pose arm and local Z
- * swings it forward and back. The exported clips only twist the bone.
+ * Local X drops a T-pose arm. Local Z swings it, but the right arm's axis is
+ * mirrored, so the same Z sign swings the hands in opposite world directions.
+ * Leg X is not mirrored: opposite signs step opposite feet.
  */
 const WORLD_POSES = {
   idle: {
@@ -130,49 +131,57 @@ const WORLD_POSES = {
     }
   },
   walk: {
-    duration: 0.84,
+    duration: 0.9,
     bones: {
-      leftUpperArm: [[0, -1.5, 0, -0.7], [0.42, -1.5, 0, 0.7], [0.84, -1.5, 0, -0.7]],
-      rightUpperArm: [[0, -1.5, 0, 0.7], [0.42, -1.5, 0, -0.7], [0.84, -1.5, 0, 0.7]],
-      leftLowerArm: [[0, -0.2, 0, 0], [0.42, -0.55, 0, 0], [0.84, -0.2, 0, 0]],
-      rightLowerArm: [[0, -0.55, 0, 0], [0.42, -0.2, 0, 0], [0.84, -0.55, 0, 0]],
-      leftUpperLeg: [[0, 0.85, 0, 0], [0.42, -0.7, 0, 0], [0.84, 0.85, 0, 0]],
-      rightUpperLeg: [[0, -0.7, 0, 0], [0.42, 0.85, 0, 0], [0.84, -0.7, 0, 0]],
-      leftLowerLeg: [[0, 0.12, 0, 0], [0.42, 0.7, 0, 0], [0.84, 0.12, 0, 0]],
-      rightLowerLeg: [[0, 0.7, 0, 0], [0.42, 0.12, 0, 0], [0.84, 0.7, 0, 0]],
-      spine: [[0, 0.08, 0.08, 0], [0.42, 0.08, -0.08, 0], [0.84, 0.08, 0.08, 0]]
+      leftUpperArm: [[0, -1.45, 0, -0.55], [0.45, -1.45, 0, 0.55], [0.9, -1.45, 0, -0.55]],
+      rightUpperArm: [[0, -1.45, 0, -0.55], [0.45, -1.45, 0, 0.55], [0.9, -1.45, 0, -0.55]],
+      leftLowerArm: [[0, -0.22, 0, 0], [0.45, -0.58, 0, 0], [0.9, -0.22, 0, 0]],
+      rightLowerArm: [[0, -0.58, 0, 0], [0.45, -0.22, 0, 0], [0.9, -0.58, 0, 0]],
+      leftUpperLeg: [[0, 0.68, 0, 0], [0.45, -0.52, 0, 0], [0.9, 0.68, 0, 0]],
+      rightUpperLeg: [[0, -0.52, 0, 0], [0.45, 0.68, 0, 0], [0.9, -0.52, 0, 0]],
+      leftLowerLeg: [[0, 0.12, 0, 0], [0.45, 0.62, 0, 0], [0.9, 0.12, 0, 0]],
+      rightLowerLeg: [[0, 0.62, 0, 0], [0.45, 0.12, 0, 0], [0.9, 0.62, 0, 0]],
+      hips: [[0, 0.02, 0.1, 0], [0.45, 0.02, -0.1, 0], [0.9, 0.02, 0.1, 0]],
+      spine: [[0, 0.05, -0.12, 0], [0.45, 0.05, 0.12, 0], [0.9, 0.05, -0.12, 0]]
     }
   },
   run: {
     duration: 0.56,
     bones: {
-      leftUpperArm: [[0, -1.45, 0, -0.9], [0.28, -1.45, 0, 0.9], [0.56, -1.45, 0, -0.9]],
-      rightUpperArm: [[0, -1.45, 0, 0.9], [0.28, -1.45, 0, -0.9], [0.56, -1.45, 0, 0.9]],
-      leftLowerArm: [[0, -0.25, 0, 0], [0.28, -0.7, 0, 0], [0.56, -0.25, 0, 0]],
-      rightLowerArm: [[0, -0.7, 0, 0], [0.28, -0.25, 0, 0], [0.56, -0.7, 0, 0]],
-      leftUpperLeg: [[0, 1.05, 0, 0], [0.28, -0.85, 0, 0], [0.56, 1.05, 0, 0]],
-      rightUpperLeg: [[0, -0.85, 0, 0], [0.28, 1.05, 0, 0], [0.56, -0.85, 0, 0]],
-      leftLowerLeg: [[0, 0.15, 0, 0], [0.28, 0.85, 0, 0], [0.56, 0.15, 0, 0]],
-      rightLowerLeg: [[0, 0.85, 0, 0], [0.28, 0.15, 0, 0], [0.56, 0.85, 0, 0]],
-      spine: [[0, 0.18, 0.1, 0], [0.28, 0.18, -0.1, 0], [0.56, 0.18, 0.1, 0]]
+      leftUpperArm: [[0, -1.4, 0, -0.75], [0.28, -1.4, 0, 0.75], [0.56, -1.4, 0, -0.75]],
+      rightUpperArm: [[0, -1.4, 0, -0.75], [0.28, -1.4, 0, 0.75], [0.56, -1.4, 0, -0.75]],
+      leftLowerArm: [[0, -0.2, 0, 0], [0.28, -0.7, 0, 0], [0.56, -0.2, 0, 0]],
+      rightLowerArm: [[0, -0.7, 0, 0], [0.28, -0.2, 0, 0], [0.56, -0.7, 0, 0]],
+      leftUpperLeg: [[0, 0.95, 0, 0], [0.28, -0.72, 0, 0], [0.56, 0.95, 0, 0]],
+      rightUpperLeg: [[0, -0.72, 0, 0], [0.28, 0.95, 0, 0], [0.56, -0.72, 0, 0]],
+      leftLowerLeg: [[0, 0.12, 0, 0], [0.28, 0.78, 0, 0], [0.56, 0.12, 0, 0]],
+      rightLowerLeg: [[0, 0.78, 0, 0], [0.28, 0.12, 0, 0], [0.56, 0.78, 0, 0]],
+      hips: [[0, 0.08, 0.14, 0], [0.28, 0.08, -0.14, 0], [0.56, 0.08, 0.14, 0]],
+      spine: [[0, 0.14, -0.16, 0], [0.28, 0.14, 0.16, 0], [0.56, 0.14, -0.16, 0]]
     }
   },
   punch: {
-    duration: 0.36,
+    duration: 0.38,
     bones: {
-      rightUpperArm: [[0, -1.35, 0, 0.15], [0.16, -0.45, 0, 1.35], [0.36, -1.4, 0, 0.15]],
-      rightLowerArm: [[0, -0.3, 0, 0], [0.16, -0.15, 0, 0], [0.36, -0.4, 0, 0]],
-      leftUpperArm: [[0, -1.3, 0, -0.25], [0.16, -1.15, 0, -0.45], [0.36, -1.3, 0, -0.2]],
-      spine: [[0, 0, 0, 0], [0.16, 0.05, 0.35, 0], [0.36, 0, 0, 0]]
+      rightUpperArm: [[0, -1.15, 0.15, -0.85], [0.16, -0.35, -0.12, 1.15], [0.38, -1.5, 0, 0.08]],
+      rightLowerArm: [[0, -1.2, 0, 0], [0.16, -0.08, 0, 0], [0.38, -0.35, 0, 0]],
+      leftUpperArm: [[0, -0.85, 0.25, -0.35], [0.16, -0.7, 0.3, -0.4], [0.38, -1.5, 0, -0.08]],
+      leftLowerArm: [[0, -0.85, 0, 0], [0.16, -0.8, 0, 0], [0.38, -0.35, 0, 0]],
+      hips: [[0, 0.04, -0.16, 0], [0.16, 0.08, 0.38, 0], [0.38, 0, 0, 0]],
+      spine: [[0, 0.02, -0.22, 0], [0.16, 0.06, 0.45, 0], [0.38, 0, 0, 0]]
     }
   },
   kick: {
     duration: 0.42,
     bones: {
-      rightUpperLeg: [[0, 0.1, 0, 0], [0.18, -1.35, 0, 0], [0.42, 0.15, 0, 0]],
-      rightLowerLeg: [[0, 0.15, 0, 0], [0.18, 0.45, 0, 0], [0.42, 0.2, 0, 0]],
-      leftUpperArm: [[0, -1.15, 0, -0.55], [0.18, -0.7, 0, -0.8], [0.42, -1.25, 0, -0.2]],
-      rightUpperArm: [[0, -1.25, 0, 0.2], [0.18, -1.4, 0, 0.55], [0.42, -1.25, 0, 0.2]]
+      rightUpperLeg: [[0, -0.12, 0, 0], [0.14, -0.58, 0, 0], [0.24, -1.15, 0, 0], [0.42, 0, 0, 0]],
+      rightLowerLeg: [[0, 0.18, 0, 0], [0.14, 1.4, 0, 0], [0.24, 0.1, 0, 0], [0.42, 0.12, 0, 0]],
+      leftUpperLeg: [[0, 0.06, 0, 0], [0.24, 0.14, 0, 0], [0.42, 0, 0, 0]],
+      leftLowerLeg: [[0, 0.1, 0, 0], [0.24, 0.16, 0, 0], [0.42, 0.1, 0, 0]],
+      hips: [[0, 0.02, 0, 0], [0.24, -0.06, 0, -0.1], [0.42, 0, 0, 0]],
+      spine: [[0, -0.02, 0, 0], [0.24, 0.1, 0, 0.08], [0.42, 0, 0, 0]],
+      leftUpperArm: [[0, -1.35, 0, -0.25], [0.24, -1.15, 0, -0.65], [0.42, -1.5, 0, -0.08]],
+      rightUpperArm: [[0, -1.35, 0, -0.2], [0.24, -1.3, 0, -0.45], [0.42, -1.5, 0, -0.08]]
     }
   },
   fly: {
@@ -297,6 +306,7 @@ function plantOnShadow(vrm) {
 const _euler = new THREE.Euler();
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
+const _qc = new THREE.Quaternion();
 
 function sampleEuler(keys, t, fallback) {
   const series = keys || [[0, fallback[0], fallback[1], fallback[2]]];
@@ -418,21 +428,28 @@ export async function loadVrmHero(def = {}) {
   let clipAction = null;
   let clipKey = '';
   let poseClock = 0;
-  function writeBones(name, time) {
+  function writeBones(name, time, weight = 1) {
     const spec = WORLD_POSES[name] || WORLD_POSES.idle;
     const looped = ['punch', 'kick', 'special', 'dash', 'hit'].includes(name)
       ? Math.min(time, spec.duration)
       : ((time % spec.duration) + spec.duration) % spec.duration;
+    const blend = Math.max(0, Math.min(1, weight));
     for (const [boneName, node] of Object.entries(poseNodes)) {
       if (!node) continue;
       const fallback = neutralEuler(boneName);
-      const delta = sampleEuler(spec.bones[boneName], looped, fallback);
+      const full = sampleEuler(spec.bones[boneName], looped, fallback);
+      _qc.copy(full);
+      if (blend < 0.999) {
+        eulerQuat(fallback[0], fallback[1], fallback[2], _qb);
+        _qb.slerp(_qc, blend);
+        _qc.copy(_qb);
+      }
       const rest = restQuat.get(node);
-      node.quaternion.copy(rest || delta);
-      if (rest) node.quaternion.multiply(delta);
+      node.quaternion.copy(rest || _qc);
+      if (rest) node.quaternion.multiply(_qc);
     }
   }
-  function playClip(name, dt) {
+  function playClip(name, dt, weight = 1) {
     const clip = poseClips.get(name) || poseClips.get('idle');
     if (!clip || !poseNodes.leftUpperArm) return false;
     if (vrm.humanoid) vrm.humanoid.autoUpdateHumanBones = false;
@@ -446,7 +463,7 @@ export async function loadVrmHero(def = {}) {
     }
     poseClock += dt;
     mixer.update(dt);
-    writeBones(name, poseClock);
+    writeBones(name, poseClock, weight);
     return true;
   }
   const hips = bone('hips');
@@ -592,26 +609,33 @@ export async function loadVrmHero(def = {}) {
 
     const moving = !!state.moving;
     const sprint = !!state.sprint;
-    const speed = state.moveSpeed || (moving ? (sprint ? 1 : 0.55) : 0);
+    const horiz = Number.isFinite(state.horizSpeed)
+      ? state.horizSpeed
+      : (moving ? (sprint ? 6 : 3.2) : 0);
     const airborne = !!state.airborne;
     const guarding = !!state.guarding || anim === 'guard';
     const flying = !!state.flying || anim === 'fly';
+    // moveSpeed is floored above zero even when the avatar is still.
+    // Gait follows real horizontal speed, with a dead zone so idle can settle.
+    const GAIT_DEAD = 0.45;
+    const gait = horiz <= GAIT_DEAD ? 0 : Math.min(1, (horiz - GAIT_DEAD) / 2.6);
 
     let pose = anim;
     if (!['punch', 'kick', 'special', 'dash', 'hit', 'victory'].includes(anim)) {
       if (flying) pose = 'fly';
       else if (airborne) pose = 'jump';
       else if (guarding) pose = 'guard';
-      else if ((sprint && moving && speed > 0.15) || speed > 0.85) pose = 'run';
-      else if (moving || speed > 0.05) pose = 'walk';
+      else if (gait > 0.02 && ((sprint && horiz > 2.4) || horiz > 6)) pose = 'run';
+      else if (gait > 0.02) pose = 'walk';
       else pose = 'idle';
     }
 
     const clipPose = powerOn && (pose === 'idle' || pose === 'victory') ? 'dawn' : pose;
-    const clipPlayed = playClip(clipPose, dt);
+    const poseWeight = (pose === 'walk' || pose === 'run') ? gait : 1;
+    const clipPlayed = playClip(clipPose, dt, poseWeight);
     if (clipPlayed && ['punch', 'kick', 'special', 'dash', 'hit'].includes(pose)) {
-      const limit = pose === 'kick' ? 0.42 : pose === 'special' ? 0.55 : pose === 'dash' ? 0.32 : 0.36;
-      if (attackT >= limit) setAnim(moving ? 'walk' : 'idle');
+      const limit = pose === 'kick' ? 0.42 : pose === 'special' ? 0.55 : pose === 'dash' ? 0.32 : 0.38;
+      if (attackT >= limit) setAnim(gait > 0.02 ? (horiz > 6 || sprint ? 'run' : 'walk') : 'idle');
     }
     let shout = 0;
     if (!clipPlayed) {
@@ -628,7 +652,7 @@ export async function loadVrmHero(def = {}) {
     if (pose === 'walk' || pose === 'run') {
       const isRun = pose === 'run';
       if (typeof state.stridePhase === 'number') stride = state.stridePhase;
-      else stride += Math.max(0.4, state.horizSpeed || speed * (isRun ? 16 : 7.5)) * dt * (isRun ? 1.6 : 1.2);
+      else stride += Math.max(0.4, state.horizSpeed || horiz || (isRun ? 6 : 3)) * dt * (isRun ? 1.6 : 1.2);
       const phase = stride * (isRun ? 2.4 : 2.0);
       const amp = isRun ? 1.05 : 0.75;
       const left = Math.sin(phase) * amp;
@@ -796,7 +820,7 @@ export async function loadVrmHero(def = {}) {
     setExpr('determined', Math.max(powerAmt * 0.7, pose === 'punch' || pose === 'special' ? 0.85 : 0));
 
     vrm.update(dt);
-    if (clipPlayed) writeBones(clipPose, poseClock);
+    if (clipPlayed) writeBones(clipPose, poseClock, poseWeight);
   }
 
   function dispose() {

@@ -598,6 +598,18 @@ async function main() {
     posed.root.updateMatrixWorld(true);
     return foot.getWorldPosition(new THREE.Vector3());
   };
+  const idleFoot = footAt();
+  posed.animate(0.4, { moving: true, moveSpeed: 0.2, horizSpeed: 0 });
+  const stillFoot = footAt();
+  assert(Math.abs(stillFoot.z - idleFoot.z) < 0.05, `idle legs stay still at zero speed (${(stillFoot.z - idleFoot.z).toFixed(3)})`);
+  function bonePos(name) {
+    posed.root.updateMatrixWorld(true);
+    return posed.vrm.humanoid.getRawBoneNode(name).getWorldPosition(new THREE.Vector3());
+  }
+  const idleLeftHand = bonePos('leftHand');
+  const idleRightHand = bonePos('rightHand');
+  const idleRightFoot = bonePos('rightFoot');
+  const idleLeftFoot = bonePos('leftFoot');
   posed.animate(0.001, { moving: true, moveSpeed: 0.6, horizSpeed: 4 });
   const stepA = footAt();
   posed.animate(0.42, { moving: true, moveSpeed: 0.6, horizSpeed: 4 });
@@ -606,10 +618,23 @@ async function main() {
   assert(stride > 0.35, `walk swings the foot at gameplay scale (${stride.toFixed(2)} m)`);
   const walkDrop = upperArm.quaternion.angleTo(idleArm);
   assert(walkDrop > 0.25, `world walk swings the upper arm (${walkDrop.toFixed(3)} rad)`);
+  const walkLeft = bonePos('leftHand');
+  const walkRight = bonePos('rightHand');
+  const armLeft = walkLeft.z - idleLeftHand.z;
+  const armRight = walkRight.z - idleRightHand.z;
+  assert(armLeft * armRight < 0, `arms swing out of phase (${armLeft.toFixed(2)} vs ${armRight.toFixed(2)})`);
   posed.setAnim('punch');
-  posed.animate(0.16, {});
+  posed.animate(0.16, { horizSpeed: 0, moving: false });
   const punchDrop = upperArm.quaternion.angleTo(rest);
   assert(punchDrop > 0.45, `world punch leaves the rest pose (${punchDrop.toFixed(3)} rad)`);
+  const punchHand = bonePos('rightHand');
+  assert(punchHand.z > idleRightHand.z + 0.18, `punch extends the fist (${punchHand.z.toFixed(2)} vs ${idleRightHand.z.toFixed(2)})`);
+  posed.setAnim('kick');
+  posed.animate(0.24, { horizSpeed: 0, moving: false });
+  const kickFoot = bonePos('rightFoot');
+  const plantFoot = bonePos('leftFoot');
+  assert(kickFoot.z > idleRightFoot.z + 0.25, `kick snaps the foot forward (${kickFoot.z.toFixed(2)})`);
+  assert(Math.abs(plantFoot.z - idleLeftFoot.z) < 0.22, `the support foot stays planted (${plantFoot.z.toFixed(2)})`);
   posed.setAnim('idle');
   posed.setPower(true);
   posed.animate(0.4, {});
