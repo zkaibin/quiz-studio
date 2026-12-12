@@ -45,6 +45,73 @@ const fallback = await page.evaluate(() => {
 });
 console.log('fallbackVisible', fallback);
 if (fallback !== 0) throw new Error(`fallback mesh still visible (${fallback})`);
+
+const yawBefore = await page.evaluate(() => {
+  const dbg = window.__realmDebug;
+  const guide = dbg.world.markers.guide.position;
+  const p = dbg.playerRoot.position;
+  const want = Math.atan2(-(guide.x - p.x), -(guide.z - p.z));
+  dbg.explorer.setYaw(want + 2.2);
+  window.__vHits = 0;
+  window.addEventListener('keydown', (e) => { if (e.code === 'KeyV') window.__vHits += 1; });
+  return { want, yaw: dbg.explorer.getYaw() };
+});
+await page.click('#realm-scene');
+await page.keyboard.press('v');
+await page.waitForFunction((want) => {
+  let diff = window.__realmDebug.explorer.getYaw() - want;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) < 0.45;
+}, yawBefore.want, { timeout: 4000 }).catch(async (err) => {
+  const info = await page.evaluate(() => ({
+    yaw: window.__realmDebug.explorer.getYaw(),
+    hits: window.__vHits || 0,
+    active: document.activeElement?.id || document.activeElement?.tagName
+  }));
+  throw new Error(`V did not turn the camera (${JSON.stringify(info)})`);
+});
+const yawAfter = await page.evaluate((want) => {
+  let diff = window.__realmDebug.explorer.getYaw() - want;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return { yaw: window.__realmDebug.explorer.getYaw(), diff, hits: window.__vHits || 0 };
+}, yawBefore.want);
+console.log('faceKey', JSON.stringify({ yawBefore, yawAfter }));
+await page.evaluate(() => {
+  window.__realmDebug.explorer.setYaw(window.__realmDebug.explorer.getYaw() + 1.8);
+});
+await page.click('.waypoint-hud');
+await page.waitForFunction((want) => {
+  let diff = window.__realmDebug.explorer.getYaw() - want;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) < 0.45;
+}, yawBefore.want, { timeout: 4000 });
+const yawClick = await page.evaluate((want) => {
+  let diff = window.__realmDebug.explorer.getYaw() - want;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}, yawBefore.want);
+console.log('faceClick', yawClick);
+
+async function shotBehind(which) {
+  return page.evaluate((which) => {
+    const dbg = window.__realmDebug;
+    const hero = which === 'pia'
+      ? dbg.world.markers.guide.userData.guideAvatar
+      : dbg.hero;
+    const head = hero.vrm.humanoid.getRawBoneNode('head');
+    const pos = head.getWorldPosition(new dbg.playerRoot.position.constructor());
+    const quat = head.getWorldQuaternion(new dbg.playerRoot.quaternion.constructor());
+    const face = new dbg.playerRoot.position.constructor(0, 0, 1).applyQuaternion(quat);
+    dbg.camera.position.set(pos.x - face.x * 2.5, pos.y + 0.15, pos.z - face.z * 2.5);
+    dbg.camera.lookAt(pos.x, pos.y - 0.15, pos.z);
+    dbg.renderer.render(dbg.scene, dbg.camera);
+    return { x: pos.x, y: pos.y, z: pos.z };
+  }, which);
+}
 async function frameHero(mode) {
   return page.evaluate((mode) => {
     const dbg = window.__realmDebug;
@@ -77,6 +144,8 @@ if (!(idleFront.angle > 0.6)) throw new Error(`world idle arm is still near the 
 await page.screenshot({ path: `${OUT}/idle-front.png` });
 await frameHero('idle-side');
 await page.screenshot({ path: `${OUT}/idle-side.png` });
+await shotBehind('ren');
+await page.screenshot({ path: `${OUT}/behind-ren-kai.png` });
 await frameHero('walk');
 await page.screenshot({ path: `${OUT}/mid-walk.png` });
 const dawn = await frameHero('dawn');
@@ -186,6 +255,8 @@ await page.evaluate(() => {
   dbg.renderer.render(dbg.scene, dbg.camera);
 });
 await page.screenshot({ path: `${OUT}/live-guide-pia.png` });
+await shotBehind('pia');
+await page.screenshot({ path: `${OUT}/behind-pia.png` });
 
 await page.evaluate(() => {
   const dbg = window.__realmDebug;
@@ -219,6 +290,12 @@ async function readLayout() {
     const lesson = box('.tutorial-banner');
     const talk = box('#interact-prompt');
     const games = box('.back-link');
+    const name = document.querySelector('#waypoint-name');
+    const summary = document.querySelector('#hud-mission-summary');
+    const xpText = document.querySelector('#hud-xp-text');
+    const card = document.querySelector('.explore-hud')?.getBoundingClientRect();
+    const xpBox = document.querySelector('.xp-wrap')?.getBoundingClientRect();
+    const summaryBox = summary?.getBoundingClientRect();
     const toast = getComputedStyle(document.querySelector('#toast')).zIndex;
     const banner = getComputedStyle(document.querySelector('.tutorial-banner')).zIndex;
     return {
@@ -232,7 +309,13 @@ async function readLayout() {
       lessonXp: overlap(lesson, xp),
       talkXp: overlap(talk, xp),
       gamesMap: overlap(games, map),
-      toast, banner
+      toast, banner,
+      name: name?.textContent || '',
+      nameCut: !!(name && name.scrollWidth > name.clientWidth + 2),
+      summary: summary?.textContent || '',
+      xpText: xpText?.textContent || '',
+      xpInCard: !!(card && xpBox && xpBox.bottom <= card.bottom + 1 && xpBox.top >= card.top - 1),
+      summaryInCard: !!(card && summaryBox && summaryBox.bottom <= card.bottom + 1 && summaryBox.bottom <= innerHeight + 1)
     };
   });
 }
@@ -245,6 +328,9 @@ if (layout.touch?.hidden || layout.touch.t < 0 || layout.touch.b > layout.vh + 1
 }
 if (layout.goalXp || layout.mapXp || layout.goalMap || layout.mapZoom || layout.lessonXp || layout.talkXp || layout.gamesMap) {
   throw new Error(`HUD overlap at 427px ${JSON.stringify(layout)}`);
+}
+if (layout.nameCut || !layout.xpInCard || !layout.summaryInCard) {
+  throw new Error(`HUD text clipped at 427px ${JSON.stringify(layout)}`);
 }
 if (Number(layout.toast) <= Number(layout.banner)) {
   throw new Error(`toast z-index ${layout.toast} is not above the tutorial banner ${layout.banner}`);
@@ -282,7 +368,16 @@ await zone.addInitScript(() => {
   }));
 });
 await zone.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&hero=vrm&splat=on&zone=forest', { waitUntil: 'domcontentloaded' });
-await zone.click('#play-now');
+await zone.waitForFunction(() => {
+  const welcome = document.getElementById('welcome');
+  const open = welcome && !welcome.classList.contains('hidden');
+  return window.__realmDebug?.inClearing || open;
+}, null, { timeout: 30000 });
+const welcomeOpen = await zone.evaluate(() => {
+  const welcome = document.getElementById('welcome');
+  return !!(welcome && !welcome.classList.contains('hidden'));
+});
+if (welcomeOpen) await zone.click('#play-now');
 await zone.waitForFunction(() => {
   const group = window.__realmDebug?.scene?.getObjectByName('forest-clearing');
   const pill = document.querySelector('.waypoint-hud');
@@ -326,13 +421,19 @@ await zone.evaluate(() => {
   const dbg = window.__realmDebug;
   window.__shot = false;
   const relic = dbg.explorer.getWorld().relics.find((item) => !item.userData.taken);
-  dbg.playerRoot.position.set(relic.position.x, dbg.explorer.getWorld().groundY(relic.position.x, relic.position.z), relic.position.z + 0.6);
+  const y = dbg.explorer.getWorld().groundY(relic.position.x, relic.position.z);
+  dbg.playerRoot.position.set(relic.position.x, y, relic.position.z + 0.7);
 });
-await zone.keyboard.press('KeyE');
-await zone.waitForTimeout(15000);
-const taken = await zone.evaluate(() => window.__realmDebug.explorer.getWorld().relics.filter((item) => item.userData.taken).length);
-console.log('collected', taken);
-if (taken < 1) throw new Error('could not collect a clearing relic');
+await zone.waitForTimeout(800);
+const picked = await zone.evaluate(() => {
+  const group = window.__realmDebug.scene.getObjectByName('forest-clearing');
+  const taken = window.__realmDebug.explorer.getWorld().relics.filter((item) => item.userData.taken).length;
+  return { taken, stillInside: !!group?.visible };
+});
+console.log('picked', JSON.stringify(picked));
+if (picked.taken < 1 || !picked.stillInside) {
+  throw new Error(`relic touch should collect without leaving (${JSON.stringify(picked)})`);
+}
 await zone.evaluate(() => {
   const dbg = window.__realmDebug;
   const exit = dbg.explorer.getWorld().markers.exit;

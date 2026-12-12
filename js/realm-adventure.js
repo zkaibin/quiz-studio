@@ -493,6 +493,17 @@ function paintWelcomeCard() {
   if (missionEl) missionEl.textContent = getMission(progress.activeMissionId)?.title || 'Complete';
 }
 
+let explorePromise = null;
+function startExploreOnce() {
+  if (!explorePromise) {
+    explorePromise = startExplore().catch((err) => {
+      explorePromise = null;
+      throw err;
+    });
+  }
+  return explorePromise;
+}
+
 async function startExplore() {
   hideBootError();
   const returning = !!scene;
@@ -686,7 +697,11 @@ async function startExplore() {
   if (!tutorialSkipped(progress) && tutorialStep(progress) === 'dummy') placeDummyAhead();
   if (els.waypointHud && !els.waypointHud.dataset.bound) {
     els.waypointHud.dataset.bound = '1';
-    els.waypointHud.addEventListener('click', () => faceActiveGoal(currentDestination()));
+    els.waypointHud.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      explorer?.requestFaceGoal?.(currentDestination());
+    });
   }
   attachRealmGuide();
   faceActiveGoal();
@@ -736,15 +751,23 @@ function currentDestination() {
     ? dominantBiome(playerRoot.position.x, playerRoot.position.z) === 'forest'
     : false;
   if (!inClearing && gate && (mission?.id === 'forest_relics' || inForest)) {
-    dest = { x: gate.position.x, z: gate.position.z, label: 'Enter the Forest Gate' };
+    dest = { x: gate.position.x, z: gate.position.z, label: 'Forest gate' };
   } else if (inClearing && clearing?.world) {
     const open = (clearing.world.relics || []).filter((item) => !item.userData?.taken);
-    const spot = open[0] || clearing.world.markers?.exit;
+    let spot = null;
+    let best = Infinity;
+    const px = playerRoot?.position.x || 0;
+    const pz = playerRoot?.position.z || 0;
+    for (const relic of open) {
+      const d = Math.hypot(relic.position.x - px, relic.position.z - pz);
+      if (d < best) { best = d; spot = relic; }
+    }
+    if (!spot) spot = clearing.world.markers?.exit;
     if (spot) {
       dest = {
         x: spot.position.x,
         z: spot.position.z,
-        label: open.length ? 'Clearing relic' : 'Exit the clearing'
+        label: open.length ? 'Clearing relic' : 'Exit ring'
       };
     }
   }
@@ -754,11 +777,7 @@ function currentDestination() {
 function faceActiveGoal(forced) {
   const mission = getMission(progress.activeMissionId);
   const dest = forced || resolveMissionDestination(mission, world);
-  if (!dest || !playerRoot || !explorer?.setYaw) return;
-  const dx = dest.x - playerRoot.position.x;
-  const dz = dest.z - playerRoot.position.z;
-  if (Math.hypot(dx, dz) < 1.2) return;
-  explorer.setYaw(Math.atan2(-dx, -dz));
+  explorer?.requestFaceGoal?.(dest);
 }
 
 function showLoading(text, amount) {
@@ -820,6 +839,7 @@ async function enterClearing(force = false) {
   playerRoot.rotation.set(0, 0, 0);
   playerRoot.position.set(spawn.x, y, spawn.z);
   explorer.setYaw(Math.PI);
+  explorer.setViewMul?.(2.2);
   if (scene.fog?.isFogExp2) scene.fog.density = 0.0035;
   inClearing = true;
   clearingFrames = [];
@@ -842,6 +862,7 @@ function leaveClearing() {
   playerRoot.position.set(back.x, back.y, back.z);
   if (camera) camera.up.set(0, 1, 0);
   explorer.setYaw?.(back.yaw);
+  explorer.setViewMul?.(1);
   if (scene.fog?.isFogExp2 && back.fog != null) scene.fog.density = back.fog;
   outsideClearing = null;
   toast('Back in the painted realm.');
@@ -855,7 +876,7 @@ function tryInteract() {
 
   // Relics
   const place = inClearing ? (explorer.getWorld?.() || world) : world;
-  const relic = explorer.nearestRelic(place.relics, inClearing ? 1.8 : 7);
+  const relic = inClearing ? null : explorer.nearestRelic(place.relics, 7);
     if (relic) {
     relic.userData.taken = true;
     relic.visible = false;
@@ -886,7 +907,7 @@ function tryInteract() {
     return;
   }
 
-  const hit = explorer.nearestMarker(place.markers, 12);
+  const hit = explorer.nearestMarker(place.markers, inClearing ? 2.4 : 12);
   if (!hit) {
     toast('Nothing to interact with nearby');
     return;
@@ -984,7 +1005,12 @@ function exploreFrame(now) {
     world.relaxTrees?.(camera.position, playerRoot.position);
   } else if (clearing) {
     clearing.shadow.position.set(0, 0.04, 0);
-    for (const relic of clearing.world.relics) relic.rotation.y += dt * 1.4;
+    for (const relic of clearing.world.relics) {
+      if (relic.userData?.taken) continue;
+      relic.rotation.y += dt * 1.4;
+      const gem = relic.userData?.gem;
+      if (gem) gem.position.y = 1.05 + Math.sin(now * 0.004 + (relic.userData.bob || 0)) * 0.14;
+    }
     clearingFrames.push(realDt);
     if (clearingFrames.length > 120) clearingFrames.shift();
     const coarse = window.matchMedia?.('(pointer: coarse)').matches;
@@ -1054,7 +1080,7 @@ function exploreFrame(now) {
   // Minimap + waypoint: player + mission destination
   const mission = getMission(progress.activeMissionId || nextMissionId(progress));
   const dest = currentDestination();
-  if (input.faceGoal) faceActiveGoal(dest);
+  if (explorer.consumeFaceGoal?.()) explorer.requestFaceGoal(dest);
   if (els.minimapDestLabel) {
     els.minimapDestLabel.textContent = dest?.label || 'Free roam';
   }
@@ -1091,8 +1117,28 @@ function exploreFrame(now) {
   }
   paintTutorial();
 
+  if (inClearing && clearing?.world?.relics && playerRoot) {
+    const touch = explorer.nearestRelic(clearing.world.relics, 1.5);
+    if (touch && !touch.userData.taken) {
+      touch.userData.taken = true;
+      touch.visible = false;
+      const found = clearing.world.relics.filter((item) => item.userData.taken).length;
+      const need = clearing.world.relics.length || 3;
+      burst(touch.position.x, touch.position.y, touch.position.z, 0xfde68a);
+      sfx.pickup();
+      toast(found >= need
+        ? 'All three clearing relics. Stand in the exit ring and press E.'
+        : `Clearing relic ${found} of ${need}`);
+      if (found >= need && !progress.flags.clearingDone) {
+        progress.flags.clearingDone = true;
+        progress = saveProgress(progress);
+        grantXp(30);
+      }
+    }
+  }
+
   // Auto-pickup relics when close (collect missions feel less fiddly)
-  if (mission?.kind === 'collect' && world?.relics) {
+  if (!inClearing && mission?.kind === 'collect' && world?.relics) {
     const autoRelic = explorer.nearestRelic(world.relics, 6);
     if (autoRelic && !autoRelic.userData.taken) {
       autoRelic.userData.taken = true;
@@ -1130,7 +1176,9 @@ function exploreFrame(now) {
     if (els.waypointName) els.waypointName.textContent = dest.label || 'Goal';
     if (els.waypointDist) {
       if (destDist < 12) {
-        els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E';
+        if (inClearing && dest.label === 'Clearing relic') els.waypointDist.textContent = 'Walk into it';
+        else if (inClearing && dest.label === 'Exit ring') els.waypointDist.textContent = 'Press E';
+        else els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E';
       } else {
         const dir =
           Math.abs(rel) < 0.4 ? 'ahead'
@@ -1378,7 +1426,7 @@ function wireUi() {
         showBootError(bootError?.message || 'The realm could not start.');
         return;
       }
-      await startExplore();
+      await startExploreOnce();
     } catch (err) {
       console.error(err);
       showBootError(err?.message || 'The realm could not start.');
@@ -1537,8 +1585,10 @@ async function boot() {
 }
 
 wireUi();
-const shotMode = new URLSearchParams(location.search).get('shot');
-if (shotMode) playWanted = true;
+const bootParams = new URLSearchParams(location.search);
+const shotMode = bootParams.get('shot');
+const autoForest = bootParams.get('zone') === 'forest';
+if (shotMode || autoForest) playWanted = true;
 $('boot-retry')?.addEventListener('click', async () => {
   hideBootError();
   playWanted = true;
@@ -1549,15 +1599,26 @@ $('boot-retry')?.addEventListener('click', async () => {
     return;
   }
   try {
-    await startExplore();
+    await startExploreOnce();
   } catch (err) {
     console.error(err);
     showBootError(err?.message || 'The realm could not start.');
   }
 });
+if (shotMode || autoForest) {
+  playWanted = true;
+  showOverlay(null);
+  const loading = $('loading-overlay');
+  if (loading) {
+    loading.classList.remove('hidden');
+    loading.hidden = false;
+  }
+  const label = $('loading-label');
+  if (label) label.textContent = autoForest ? 'Opening the forest clearing' : 'Opening the realm';
+}
 bootPromise = boot().then(async (ok) => {
-  if (ok && shotMode) {
-    try { await startExplore(); } catch (err) { console.error(err); }
+  if (ok && (shotMode || autoForest)) {
+    try { await startExploreOnce(); } catch (err) { console.error(err); }
   }
   return ok;
 });

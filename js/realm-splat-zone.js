@@ -6,6 +6,51 @@ import { createCollisionWorld } from './realm-collision.js';
 const SPLAT_URL = 'assets/realm/forest-relics.sog';
 const GROUND_URL = 'assets/realm/forest-relics-ground.json';
 
+const LOW_SPLATS = 120000;
+const SOFTWARE_SPLATS = 48000;
+
+function rendererName(renderer) {
+  const gl = renderer?.getContext?.();
+  const ext = gl?.getExtension?.('WEBGL_debug_renderer_info');
+  if (!ext || !gl) return '';
+  return String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+}
+
+export function splatBudget(env, renderer) {
+  const root = env || (typeof window !== 'undefined' ? window : globalThis);
+  const params = new URLSearchParams(root.location?.search || '');
+  if (params.get('splat') === 'full') return Number.POSITIVE_INFINITY;
+  if (/swiftshader|llvmpipe|softpipe|software/i.test(rendererName(renderer))) return SOFTWARE_SPLATS;
+  if (params.get('splat') === 'low') return LOW_SPLATS;
+  const nav = root.navigator;
+  if (nav?.connection?.saveData) return LOW_SPLATS;
+  if (typeof nav?.deviceMemory === 'number' && nav.deviceMemory > 0 && nav.deviceMemory <= 4) return LOW_SPLATS;
+  return Number.POSITIVE_INFINITY;
+}
+
+export function thinPackedSplats(packed, cap = LOW_SPLATS) {
+  const src = packed?.packedArray;
+  const total = packed?.numSplats || 0;
+  if (!src || total <= cap) return total;
+  const stride = total / cap;
+  for (let i = 0; i < cap; i++) {
+    const from = Math.min(total - 1, Math.floor(i * stride)) * 4;
+    const to = i * 4;
+    if (from === to) continue;
+    src[to] = src[from];
+    src[to + 1] = src[from + 1];
+    src[to + 2] = src[from + 2];
+    src[to + 3] = src[from + 3];
+  }
+  packed.numSplats = cap;
+  packed.needsUpdate = true;
+  return cap;
+}
+
+export function weakSplatDevice(env, renderer) {
+  return Number.isFinite(splatBudget(env, renderer));
+}
+
 export function prefersSplatZone(env) {
   const root = env || (typeof window !== 'undefined' ? window : globalThis);
   const params = new URLSearchParams(root.location?.search || '');
@@ -93,26 +138,40 @@ export async function createSplatZone({ scene, renderer, onProgress } = {}) {
   group.visible = false;
 
   const spark = new SparkRenderer({ renderer });
+  if (spark.defaultView) {
+    // Resort only after a real step or turn. A 1 cm threshold sorts every
+    // walking frame and stalls a software renderer.
+    spark.defaultView.sortDistance = 2.5;
+    spark.defaultView.sortCoorient = 0.8;
+  }
   spark.name = 'spark-renderer';
   scene.add(spark);
   scene.add(group);
 
   const relics = (ground.relics || []).map((spot, i) => {
-    const mesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.28, 0),
+    const relic = new THREE.Group();
+    const y = heightSampler(ground)(spot.x, spot.z);
+    relic.position.set(spot.x, y, spot.z);
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.34, 0),
       new THREE.MeshStandardMaterial({
-        color: 0xfde68a,
-        emissive: 0xf59e0b,
-        emissiveIntensity: 0.6,
-        roughness: 0.35
+        color: 0xfff4c4,
+        emissive: 0xfbbf24,
+        emissiveIntensity: 1.4,
+        roughness: 0.25
       })
     );
-    const y = heightSampler(ground)(spot.x, spot.z);
-    mesh.position.set(spot.x, y + 0.7, spot.z);
-    mesh.userData = { id: `clearing_relic_${i}`, taken: false };
-    mesh.castShadow = false;
-    group.add(mesh);
-    return mesh;
+    gem.position.y = 1.05;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.16, 2.4, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.45, depthWrite: false })
+    );
+    beam.position.y = 1.2;
+    relic.add(gem, beam);
+    relic.userData = { id: `clearing_relic_${i}`, taken: false, bob: i, gem };
+    relic.traverse((obj) => { obj.frustumCulled = false; });
+    group.add(relic);
+    return relic;
   });
 
   const exit = new THREE.Group();
@@ -120,7 +179,7 @@ export async function createSplatZone({ scene, renderer, onProgress } = {}) {
   const exitSpot = ground.exit || { x: 0, z: -3 };
   const exitY = heightSampler(ground)(exitSpot.x, exitSpot.z);
   exit.position.set(exitSpot.x, exitY, exitSpot.z);
-  exit.userData = { id: 'splat-exit', label: 'Leave the clearing', kind: 'splat-exit' };
+  exit.userData = { id: 'splat-exit', label: 'Exit ring', kind: 'splat-exit' };
   const exitRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.9, 0.06, 8, 20),
     new THREE.MeshBasicMaterial({ color: 0xfde68a })
@@ -141,6 +200,12 @@ export async function createSplatZone({ scene, renderer, onProgress } = {}) {
   shadow.visible = false;
 
   await splat.initialized;
+  const budget = splatBudget(undefined, renderer);
+  if (Number.isFinite(budget) && splat.packedSplats) {
+    const cap = thinPackedSplats(splat.packedSplats, budget);
+    splat.numSplats = cap;
+    splat.updateVersion?.();
+  }
   onProgress?.(1, 'Clearing ready');
   const world = buildWorld(ground, relics, exit);
   return {
