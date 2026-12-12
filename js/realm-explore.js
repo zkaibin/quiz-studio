@@ -89,6 +89,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   let yawGoal = null;
   let faceGoalQueued = false;
   let viewMul = 1;
+  let viewLift = 0;
   let activeCharacter = character;
   const keys = Object.create(null);
   const input = {
@@ -1196,14 +1197,16 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
     const zoom = currentZoom();
     const camDist = (flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : zoom.dist) * viewMul;
-    const camH = (flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height) * viewMul;
+    const camH = (flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height) * viewMul + viewLift;
     const headX = playerRoot.position.x;
     const headY = playerRoot.position.y + 1.35;
     const headZ = playerRoot.position.z;
     let camX = headX + Math.sin(yaw) * camDist;
     let camY = playerRoot.position.y + camH;
     let camZ = headZ + Math.cos(yaw) * camDist;
-    if (activeWorld.collision?.segmentHit) {
+    // In the clearing the follow camera stays back. A tree cylinder would
+    // otherwise yank it into the splats in front of the hero.
+    if (viewMul < 1.4 && activeWorld.collision?.segmentHit) {
       const hit = activeWorld.collision.segmentHit(headX, headY, headZ, camX, camY, camZ);
       if (hit && hit.t < 0.92) {
         const dist = Math.hypot(camX - headX, camY - headY, camZ - headZ) || 1;
@@ -1268,11 +1271,11 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     };
   }
   function setYaw(v) { yaw = v; yawGoal = null; }
-  function requestFaceGoal(dest) {
+  function requestFaceGoal(dest, force = false) {
     if (!dest || !Number.isFinite(dest.x) || !Number.isFinite(dest.z)) return;
     const dx = dest.x - playerRoot.position.x;
     const dz = dest.z - playerRoot.position.z;
-    if (Math.hypot(dx, dz) < 0.8) return;
+    if (!force && Math.hypot(dx, dz) < 0.8) return;
     yawGoal = Math.atan2(-dx, -dz);
   }
   function consumeFaceGoal() {
@@ -1280,7 +1283,10 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     faceGoalQueued = false;
     return pending;
   }
-  function setViewMul(v) { viewMul = v > 0 ? v : 1; }
+  function setViewMul(v, lift = 0) {
+    viewMul = v > 0 ? v : 1;
+    viewLift = Number.isFinite(lift) ? lift : 0;
+  }
   function getYaw() { return yaw; }
   function getFacing() { return playerRoot.rotation.y; }
   /** Optional one-shot: place camera behind avatar (does not keep following). */

@@ -7,7 +7,7 @@ const SPLAT_URL = 'assets/realm/forest-relics.sog';
 const GROUND_URL = 'assets/realm/forest-relics-ground.json';
 
 const LOW_SPLATS = 120000;
-const SOFTWARE_SPLATS = 48000;
+const SOFTWARE_SPLATS = 52000;
 
 function rendererName(renderer) {
   const gl = renderer?.getContext?.();
@@ -26,6 +26,76 @@ export function splatBudget(env, renderer) {
   if (nav?.connection?.saveData) return LOW_SPLATS;
   if (typeof nav?.deviceMemory === 'number' && nav.deviceMemory > 0 && nav.deviceMemory <= 4) return LOW_SPLATS;
   return Number.POSITIVE_INFINITY;
+}
+
+function splatScaleScore(word) {
+  const x = word & 255;
+  const y = (word >> 8) & 255;
+  const z = (word >> 16) & 255;
+  return x > y ? (x > z ? x : z) : (y > z ? y : z);
+}
+
+export function keepLargestSplats(packed, cap = LOW_SPLATS) {
+  const src = packed?.packedArray;
+  const total = packed?.numSplats || 0;
+  if (!src || total <= cap) return total;
+  const order = new Array(total);
+  for (let i = 0; i < total; i++) order[i] = i;
+  order.sort((a, b) => splatScaleScore(src[b * 4 + 3]) - splatScaleScore(src[a * 4 + 3]));
+  const tmp = new Uint32Array(cap * 4);
+  for (let i = 0; i < cap; i++) {
+    const from = order[i] * 4;
+    const to = i * 4;
+    tmp[to] = src[from];
+    tmp[to + 1] = src[from + 1];
+    tmp[to + 2] = src[from + 2];
+    tmp[to + 3] = src[from + 3];
+  }
+  src.set(tmp);
+  packed.numSplats = cap;
+  packed.needsUpdate = true;
+  return cap;
+}
+
+export function keepForestSplats(packed, cap = SOFTWARE_SPLATS, largeShare = 0.22) {
+  const src = packed?.packedArray;
+  const total = packed?.numSplats || 0;
+  if (!src || total <= cap) return total;
+  const largeCount = Math.min(cap, Math.max(6000, Math.round(cap * largeShare)));
+  const order = new Array(total);
+  for (let i = 0; i < total; i++) order[i] = i;
+  order.sort((a, b) => splatScaleScore(src[b * 4 + 3]) - splatScaleScore(src[a * 4 + 3]));
+  const chosen = new Set();
+  const picked = [];
+  for (let i = 0; i < largeCount; i++) {
+    chosen.add(order[i]);
+    picked.push(order[i]);
+  }
+  const rest = cap - picked.length;
+  const stride = total / Math.max(1, rest);
+  for (let i = 0; picked.length < cap && i < total; i++) {
+    const idx = Math.min(total - 1, Math.floor(i * stride));
+    if (chosen.has(idx)) continue;
+    chosen.add(idx);
+    picked.push(idx);
+  }
+  for (let i = 0; picked.length < cap && i < total; i++) {
+    if (chosen.has(i)) continue;
+    chosen.add(i);
+    picked.push(i);
+  }
+  const tmp = new Uint32Array(picked.length * 4);
+  for (let i = 0; i < picked.length; i++) {
+    const from = picked[i] * 4;
+    tmp[i * 4] = src[from];
+    tmp[i * 4 + 1] = src[from + 1];
+    tmp[i * 4 + 2] = src[from + 2];
+    tmp[i * 4 + 3] = src[from + 3];
+  }
+  src.set(tmp);
+  packed.numSplats = picked.length;
+  packed.needsUpdate = true;
+  return picked.length;
 }
 
 export function thinPackedSplats(packed, cap = LOW_SPLATS) {
@@ -181,12 +251,24 @@ export async function createSplatZone({ scene, renderer, onProgress } = {}) {
   exit.position.set(exitSpot.x, exitY, exitSpot.z);
   exit.userData = { id: 'splat-exit', label: 'Exit ring', kind: 'splat-exit' };
   const exitRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.9, 0.06, 8, 20),
+    new THREE.TorusGeometry(1.35, 0.14, 10, 28),
     new THREE.MeshBasicMaterial({ color: 0xfde68a })
   );
   exitRing.rotation.x = Math.PI / 2;
-  exitRing.position.y = 0.08;
-  exit.add(exitRing);
+  exitRing.position.y = 0.12;
+  const beacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.28, 7.2, 10),
+    new THREE.MeshBasicMaterial({
+      color: 0xfde68a,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false
+    })
+  );
+  beacon.name = 'exit-beacon';
+  beacon.position.y = 3.7;
+  exit.add(exitRing, beacon);
+  exit.traverse((obj) => { obj.frustumCulled = false; });
   group.add(exit);
 
   const shadow = new THREE.Mesh(
@@ -202,7 +284,7 @@ export async function createSplatZone({ scene, renderer, onProgress } = {}) {
   await splat.initialized;
   const budget = splatBudget(undefined, renderer);
   if (Number.isFinite(budget) && splat.packedSplats) {
-    const cap = thinPackedSplats(splat.packedSplats, budget);
+    const cap = keepForestSplats(splat.packedSplats, budget);
     splat.numSplats = cap;
     splat.updateVersion?.();
   }

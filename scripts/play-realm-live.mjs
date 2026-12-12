@@ -81,6 +81,14 @@ console.log('faceKey', JSON.stringify({ yawBefore, yawAfter }));
 await page.evaluate(() => {
   window.__realmDebug.explorer.setYaw(window.__realmDebug.explorer.getYaw() + 1.8);
 });
+const pillHit = await page.evaluate(() => {
+  const pill = document.querySelector('.waypoint-hud');
+  const r = pill.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return { tag: hit?.id || hit?.className || hit?.tagName || null, onPill: !!(hit && hit.closest('.waypoint-hud')) };
+});
+console.log('pillHit', JSON.stringify(pillHit));
+if (!pillHit.onPill) throw new Error(`goal pill is covered (${JSON.stringify(pillHit)})`);
 await page.click('.waypoint-hud');
 await page.waitForFunction((want) => {
   let diff = window.__realmDebug.explorer.getYaw() - want;
@@ -363,7 +371,7 @@ await zone.addInitScript(() => {
     relics: 0,
     wins: 1,
     avatarId: 'ren_kai',
-    flags: { tutorialDone: true },
+    flags: {},
     inventory: []
   }));
 });
@@ -383,7 +391,13 @@ await zone.waitForFunction(() => {
   const pill = document.querySelector('.waypoint-hud');
   return window.__realmDebug?.inClearing && group?.visible && pill && !pill.hidden;
 }, null, { timeout: 45000 });
-await zone.waitForTimeout(800);
+await zone.waitForTimeout(2800);
+const lessonHidden = await zone.evaluate(() => {
+  const banner = document.getElementById('tutorial');
+  return !banner || banner.hidden || banner.classList.contains('hidden');
+});
+if (!lessonHidden) throw new Error('the lesson banner stays up inside the clearing');
+await zone.screenshot({ path: `${OUT}/live-forest-first.png` });
 const perf = await zone.evaluate(async () => {
   const dbg = window.__realmDebug;
   const samples = [];
@@ -417,32 +431,56 @@ const perf = await zone.evaluate(async () => {
 console.log('splatFrame', JSON.stringify(perf));
 await zone.waitForTimeout(250);
 await zone.screenshot({ path: `${OUT}/live-forest-clearing.png` });
-await zone.evaluate(() => {
-  const dbg = window.__realmDebug;
-  window.__shot = false;
-  const relic = dbg.explorer.getWorld().relics.find((item) => !item.userData.taken);
-  const y = dbg.explorer.getWorld().groundY(relic.position.x, relic.position.z);
-  dbg.playerRoot.position.set(relic.position.x, y, relic.position.z + 0.7);
-});
-await zone.waitForTimeout(800);
+await zone.evaluate(() => { window.__shot = false; });
+for (let n = 0; n < 3; n++) {
+  const before = await zone.evaluate(() => {
+    const dbg = window.__realmDebug;
+    const relic = dbg.explorer.getWorld().relics.find((item) => !item.userData.taken);
+    if (!relic) return null;
+    const y = dbg.explorer.getWorld().groundY(relic.position.x, relic.position.z);
+    dbg.playerRoot.position.set(relic.position.x, y, relic.position.z + 0.45);
+    return dbg.explorer.getWorld().relics.filter((item) => item.userData.taken).length;
+  });
+  if (before == null) break;
+  await zone.waitForFunction((need) => {
+    const taken = window.__realmDebug.explorer.getWorld().relics.filter((item) => item.userData.taken).length;
+    return taken > need;
+  }, before, { timeout: 12000 });
+}
 const picked = await zone.evaluate(() => {
-  const group = window.__realmDebug.scene.getObjectByName('forest-clearing');
-  const taken = window.__realmDebug.explorer.getWorld().relics.filter((item) => item.userData.taken).length;
-  return { taken, stillInside: !!group?.visible };
+  const dbg = window.__realmDebug;
+  const group = dbg.scene.getObjectByName('forest-clearing');
+  const taken = dbg.explorer.getWorld().relics.filter((item) => item.userData.taken).length;
+  const pill = document.querySelector('#waypoint-dist')?.textContent || '';
+  return { taken, stillInside: !!group?.visible, pill };
 });
 console.log('picked', JSON.stringify(picked));
-if (picked.taken < 1 || !picked.stillInside) {
-  throw new Error(`relic touch should collect without leaving (${JSON.stringify(picked)})`);
+if (picked.taken < 3 || !picked.stillInside) {
+  throw new Error(`relic touch should collect all three without leaving (${JSON.stringify(picked)})`);
+}
+if (!/\d+\s*u\s*·/.test(picked.pill)) {
+  throw new Error(`exit pill has no distance or direction (${picked.pill})`);
 }
 await zone.evaluate(() => {
   const dbg = window.__realmDebug;
   const exit = dbg.explorer.getWorld().markers.exit;
-  const x = exit.position.x;
-  const z = exit.position.z + 0.4;
+  const dx = exit.position.x - dbg.playerRoot.position.x;
+  const dz = exit.position.z - dbg.playerRoot.position.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const x = exit.position.x - (dx / len) * 4.5;
+  const z = exit.position.z - (dz / len) * 4.5;
   dbg.playerRoot.position.set(x, dbg.explorer.getWorld().groundY(x, z), z);
+  dbg.camera.position.set(exit.position.x + 3.2, exit.position.y + 2.4, exit.position.z + 3.2);
+  dbg.camera.lookAt(exit.position.x, exit.position.y + 2.2, exit.position.z);
+  dbg.renderer.render(dbg.scene, dbg.camera);
 });
-await zone.keyboard.press('KeyE');
-await zone.waitForTimeout(15000);
+await zone.screenshot({ path: `${OUT}/live-exit-beacon.png` });
+await zone.evaluate(() => {
+  const dbg = window.__realmDebug;
+  const exit = dbg.explorer.getWorld().markers.exit;
+  dbg.playerRoot.position.set(exit.position.x, dbg.explorer.getWorld().groundY(exit.position.x, exit.position.z), exit.position.z);
+});
+await zone.waitForFunction(() => window.__realmDebug?.inClearing === false, null, { timeout: 12000 });
 const back = await zone.evaluate(() => {
   const group = window.__realmDebug.scene.getObjectByName('forest-clearing');
   return {
