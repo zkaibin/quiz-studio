@@ -112,6 +112,7 @@ export function createMinimap(canvas, {
   getPins,
   getYaw,
   getFacing,
+  getViewRadius,
   onTapWorld,
   onHoldWorld
 } = {}) {
@@ -137,7 +138,9 @@ export function createMinimap(canvas, {
   }
 
   function mapScale(w, h) {
-    return (Math.min(w, h) * 0.42) / Math.max(24, viewRadius);
+    const radius = getViewRadius?.();
+    const span = Number.isFinite(radius) && radius > 0 ? radius : viewRadius;
+    return (Math.min(w, h) * 0.42) / Math.max(8, span);
   }
 
   /** World → map (player-centered, camera-forward = up, screen-right = right). */

@@ -702,14 +702,34 @@ async function main() {
       getParameter: () => 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))'
     })
   };
-  assert(splatMod.splatBudget({ location: { search: '' }, navigator: { deviceMemory: 8 } }, software) === 48000, 'software rendering uses the smaller cloud');
+  assert(splatMod.splatBudget({ location: { search: '' }, navigator: { deviceMemory: 8 } }, software) === 52000, 'software rendering keeps a tree-weighted cloud');
+  const mixed = {
+    numSplats: 6,
+    packedArray: Uint32Array.from([1, 0, 0, 5, 2, 0, 0, 9, 3, 0, 0, 250, 4, 0, 0, 8, 5, 0, 0, 7, 6, 0, 0, 6]),
+    needsUpdate: false
+  };
+  assert(splatMod.keepForestSplats(mixed, 3, 0.34) === 3, 'the forest mix keeps a fixed count');
+  const scores = [];
+  for (let i = 0; i < 3; i++) scores.push(mixed.packedArray[i * 4 + 3]);
+  assert(scores.includes(250), `the forest mix keeps the biggest splat (${scores.join(',')})`);
+  const fresh = {
+    numSplats: 4,
+    packedArray: Uint32Array.from([1, 0, 0, 10, 2, 0, 0, 240, 3, 0, 0, 40, 4, 0, 0, 180]),
+    needsUpdate: false
+  };
+  assert(splatMod.keepLargestSplats(fresh, 2) === 2, 'the software cloud keeps a fixed count');
+  assert(fresh.packedArray[3] === 240 && fresh.packedArray[7] === 180, `largest splats stay (${fresh.packedArray[3]}, ${fresh.packedArray[7]})`);
   assert(splatMod.weakSplatDevice({ location: { search: '' }, navigator: { deviceMemory: 8 } }) === false, 'a normal device keeps the full cloud');
   const exploreSrc = await fs.readFile(path.join(root, '../js/realm-explore.js'), 'utf8');
   assert(/e\.code === 'KeyV'[\s\S]{0,180}faceGoalQueued = true/.test(exploreSrc), 'V queues the camera turn on keydown');
   const adventureSrc = await fs.readFile(path.join(root, '../js/realm-adventure.js'), 'utf8');
   assert(adventureSrc.includes("label: open.length ? 'Clearing relic' : 'Exit ring'"), 'the pill names the exit ring only after the relics');
   assert(adventureSrc.includes('const relic = inClearing ? null'), 'E in the clearing does not collect a relic');
-  assert(adventureSrc.includes("Walk into it"), 'a nearby clearing relic does not ask for E');
+  assert(adventureSrc.includes('walk in'), 'a nearby clearing relic does not ask for E');
+  assert(adventureSrc.includes('u · ${dir}'), 'the exit pill keeps a distance and a direction');
+  assert(/press E/.test(adventureSrc) && adventureSrc.includes('destDist <= 3.8'), 'press E is only added inside the exit ring');
+  const exitWalk = Math.hypot(ground.exit.x - ground.spawn.x, ground.exit.z - ground.spawn.z);
+  assert(exitWalk > 2.4 && exitWalk < 4.2, `exit ring is a short walk from spawn (${exitWalk.toFixed(2)})`);
   const sog = await fs.readFile(path.join(root, '../assets/realm/forest-relics.sog'));
   assert(sog.readUInt32LE(0) === 0x04034b50, 'clearing file is a sog zip');
   assert(sog.length > 100000 && sog.length < 12 * 1024 * 1024, 'clearing stays small enough to commit');

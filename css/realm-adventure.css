@@ -893,3 +893,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
     padding: 3px 8px; font-size: 10px; z-index: 50;
   }
 }
+
+/* Above the lesson banner and the touch cluster, so a tap on the pill lands on the pill. */
+.waypoint-hud { z-index: 80; pointer-events: auto; }
+.waypoint-hud * { pointer-events: none; }

@@ -145,7 +145,7 @@ function burst(x, y, z, color = 0xfde68a) {
 function paintTutorial() {
   const banner = $('tutorial');
   if (!banner) return;
-  const show = mode === 'explore' && !explorePaused && !tutorialSkipped(progress);
+  const show = mode === 'explore' && !explorePaused && !tutorialSkipped(progress) && !inClearing;
   banner.hidden = !show;
   if (!show) return;
   const info = tutorialInfo(tutorialStep(progress));
@@ -641,10 +641,15 @@ async function startExplore() {
         : null,
       getYaw: () => explorer?.getYaw?.() ?? Math.PI,
       getFacing: () => explorer?.getFacing?.() ?? playerRoot?.rotation.y ?? 0,
+      getViewRadius: () => (inClearing ? 16 : 120),
       getDestination: () => currentDestination(),
       getPins: () => {
+        if (inClearing && clearing?.world?.markers?.exit) {
+          const exit = clearing.world.markers.exit;
+          return [{ x: exit.position.x, z: exit.position.z, color: '#fde68a' }];
+        }
         const gate = world?.markers?.['splat-gate'];
-        if (!gate || inClearing) return [];
+        if (!gate) return [];
         return [{ x: gate.position.x, z: gate.position.z, color: '#4ade80' }];
       },
       onHoldWorld: (x, z, meta = {}) => {
@@ -697,18 +702,20 @@ async function startExplore() {
   if (!tutorialSkipped(progress) && tutorialStep(progress) === 'dummy') placeDummyAhead();
   if (els.waypointHud && !els.waypointHud.dataset.bound) {
     els.waypointHud.dataset.bound = '1';
-    els.waypointHud.addEventListener('pointerdown', (e) => {
+    const faceFromPill = (e) => {
+      if (e.button != null && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
-      explorer?.requestFaceGoal?.(currentDestination());
-    });
+      explorer?.requestFaceGoal?.(currentDestination(), true);
+    };
+    els.waypointHud.addEventListener('pointerdown', faceFromPill, true);
+    els.waypointHud.addEventListener('click', faceFromPill);
   }
   attachRealmGuide();
   faceActiveGoal();
   const zone = new URLSearchParams(location.search).get('zone');
   if (!returning && zone === 'forest') {
     await enterClearing(true);
-    faceActiveGoal(currentDestination());
   }
   const netMode = runtime?.config?.netMode || 'solo';
   if (tutorialSkipped(progress)) {
@@ -838,8 +845,8 @@ async function enterClearing(force = false) {
   const y = clearing.world.groundY(spawn.x, spawn.z);
   playerRoot.rotation.set(0, 0, 0);
   playerRoot.position.set(spawn.x, y, spawn.z);
-  explorer.setYaw(Math.PI);
-  explorer.setViewMul?.(2.2);
+  explorer.setYaw(-2.356);
+  explorer.setViewMul?.(3.05, 1.7);
   if (scene.fog?.isFogExp2) scene.fog.density = 0.0035;
   inClearing = true;
   clearingFrames = [];
@@ -862,7 +869,7 @@ function leaveClearing() {
   playerRoot.position.set(back.x, back.y, back.z);
   if (camera) camera.up.set(0, 1, 0);
   explorer.setYaw?.(back.yaw);
-  explorer.setViewMul?.(1);
+  explorer.setViewMul?.(1, 0);
   if (scene.fog?.isFogExp2 && back.fog != null) scene.fog.density = back.fog;
   outsideClearing = null;
   toast('Back in the painted realm.');
@@ -907,7 +914,7 @@ function tryInteract() {
     return;
   }
 
-  const hit = explorer.nearestMarker(place.markers, inClearing ? 2.4 : 12);
+  const hit = explorer.nearestMarker(place.markers, inClearing ? 3.8 : 12);
   if (!hit) {
     toast('Nothing to interact with nearby');
     return;
@@ -1127,13 +1134,20 @@ function exploreFrame(now) {
       burst(touch.position.x, touch.position.y, touch.position.z, 0xfde68a);
       sfx.pickup();
       toast(found >= need
-        ? 'All three clearing relics. Stand in the exit ring and press E.'
+        ? 'All three clearing relics. Walk into the gold beam, or press E there.'
         : `Clearing relic ${found} of ${need}`);
       if (found >= need && !progress.flags.clearingDone) {
         progress.flags.clearingDone = true;
         progress = saveProgress(progress);
         grantXp(30);
       }
+    }
+    const exit = clearing.world.markers?.exit;
+    const stillOpen = clearing.world.relics.some((item) => !item.userData?.taken);
+    if (!stillOpen && exit) {
+      const dx = exit.position.x - playerRoot.position.x;
+      const dz = exit.position.z - playerRoot.position.z;
+      if (Math.hypot(dx, dz) < 2.15) leaveClearing();
     }
   }
 
@@ -1175,16 +1189,19 @@ function exploreFrame(now) {
     }
     if (els.waypointName) els.waypointName.textContent = dest.label || 'Goal';
     if (els.waypointDist) {
-      if (destDist < 12) {
-        if (inClearing && dest.label === 'Clearing relic') els.waypointDist.textContent = 'Walk into it';
-        else if (inClearing && dest.label === 'Exit ring') els.waypointDist.textContent = 'Press E';
-        else els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E';
+      const dir =
+        Math.abs(rel) < 0.4 ? 'ahead'
+          : Math.abs(rel) > 2.6 ? 'behind'
+            : rel > 0 ? 'right' : 'left';
+      const bearing = `${Math.max(0, destDist).toFixed(0)} u · ${dir}`;
+      if (inClearing && dest.label === 'Exit ring' && destDist <= 3.8) {
+        els.waypointDist.textContent = `${bearing} · press E`;
+      } else if (inClearing && dest.label === 'Clearing relic' && destDist < 2.4) {
+        els.waypointDist.textContent = `${bearing} · walk in`;
+      } else if (!inClearing && destDist < 12) {
+        els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : 'Nearby · press E';
       } else {
-        const dir =
-          Math.abs(rel) < 0.4 ? 'ahead'
-            : Math.abs(rel) > 2.6 ? 'behind'
-              : rel > 0 ? 'right' : 'left';
-        els.waypointDist.textContent = `${destDist.toFixed(0)} u · ${dir}`;
+        els.waypointDist.textContent = bearing;
       }
     }
     // Auto-complete reach missions when close enough
