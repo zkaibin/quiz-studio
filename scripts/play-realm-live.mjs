@@ -35,24 +35,54 @@ await page.addInitScript(() => {
 await page.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&hero=vrm', { waitUntil: 'domcontentloaded' });
 await page.click('#play-now');
 await page.waitForFunction(() => window.__realmDebug?.hero?.kind === 'vrm', null, { timeout: 25000 });
-const idleArm = await page.evaluate(() => {
-  const dbg = window.__realmDebug;
-  dbg.hero.setAnim('idle');
-  dbg.hero.animate(0.3, {});
-  let upper = null;
-  dbg.hero.root.traverse((obj) => { if (obj.name === 'left_upper_arm') upper = obj; });
-  const w = upper.quaternion.w;
-  const angle = 2 * Math.acos(Math.min(1, Math.abs(w)));
-  dbg.explorer.update = () => {};
-  const p = dbg.playerRoot.position;
-  dbg.camera.position.set(p.x + 2.4, p.y + 1.35, p.z + 2.6);
-  dbg.camera.lookAt(p.x, p.y + 1.05, p.z);
-  dbg.renderer.render(dbg.scene, dbg.camera);
-  return { angle, x: upper.rotation.x };
+const fallback = await page.evaluate(() => {
+  let visible = 0;
+  window.__realmDebug.scene.traverse((obj) => {
+    const marked = obj.userData?.fallbackMesh || obj.name === 'hero-fallback' || obj.name === 'hero-placeholder';
+    if (marked && obj.visible) visible += 1;
+  });
+  return visible;
 });
-console.log('idleArm', JSON.stringify(idleArm));
-if (!(idleArm.angle > 0.6)) throw new Error(`world idle arm is still near the T-pose (${idleArm.angle})`);
-await page.screenshot({ path: `${OUT}/after-world-idle.png` });
+console.log('fallbackVisible', fallback);
+if (fallback !== 0) throw new Error(`fallback mesh still visible (${fallback})`);
+async function frameHero(mode) {
+  return page.evaluate((mode) => {
+    const dbg = window.__realmDebug;
+    dbg.explorer.update = () => {};
+    dbg.hero.setAnim('idle');
+    dbg.hero.setPower(mode === 'dawn');
+    if (mode === 'walk') dbg.hero.animate(0.45, { moving: true, moveSpeed: 0.7, horizSpeed: 4 });
+    else dbg.hero.animate(0.25, {});
+    const p = dbg.playerRoot.position;
+    const cams = {
+      'idle-front': [0.1, 1.2, 3.2],
+      'idle-side': [3.0, 1.15, 0.35],
+      walk: [2.7, 1.15, 1.1],
+      dawn: [2.3, 1.25, 2.4]
+    };
+    const cam = cams[mode];
+    dbg.camera.position.set(p.x + cam[0], p.y + cam[1], p.z + cam[2]);
+    dbg.camera.lookAt(p.x, p.y + 0.95, p.z);
+    dbg.renderer.render(dbg.scene, dbg.camera);
+    let upper = null;
+    dbg.hero.root.traverse((obj) => { if (obj.name === 'left_upper_arm') upper = obj; });
+    const shell = dbg.hero.root.getObjectByName('ren-aura-shell');
+    const angle = upper ? 2 * Math.acos(Math.min(1, Math.abs(upper.quaternion.w))) : 0;
+    return { angle, opacity: shell?.material?.opacity ?? 0 };
+  }, mode);
+}
+const idleFront = await frameHero('idle-front');
+console.log('idleFront', JSON.stringify(idleFront));
+if (!(idleFront.angle > 0.6)) throw new Error(`world idle arm is still near the T-pose (${idleFront.angle})`);
+await page.screenshot({ path: `${OUT}/idle-front.png` });
+await frameHero('idle-side');
+await page.screenshot({ path: `${OUT}/idle-side.png` });
+await frameHero('walk');
+await page.screenshot({ path: `${OUT}/mid-walk.png` });
+const dawn = await frameHero('dawn');
+console.log('dawn', JSON.stringify(dawn));
+if (!(dawn.opacity > 0.08 && dawn.opacity < 0.45)) throw new Error(`dawn rim opacity ${dawn.opacity}`);
+await page.screenshot({ path: `${OUT}/dawn-aura.png` });
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.click('#play-now');
 await page.waitForFunction(() => window.__realmDebug?.hero?.kind === 'vrm', null, { timeout: 25000 });
@@ -188,6 +218,7 @@ async function readLayout() {
     const touch = box('#touch-attack');
     const lesson = box('.tutorial-banner');
     const talk = box('#interact-prompt');
+    const games = box('.back-link');
     const toast = getComputedStyle(document.querySelector('#toast')).zIndex;
     const banner = getComputedStyle(document.querySelector('.tutorial-banner')).zIndex;
     return {
@@ -200,6 +231,7 @@ async function readLayout() {
       mapZoom: overlap(map, zoom),
       lessonXp: overlap(lesson, xp),
       talkXp: overlap(talk, xp),
+      gamesMap: overlap(games, map),
       toast, banner
     };
   });
@@ -211,7 +243,7 @@ console.log('layout427', JSON.stringify(layout));
 if (layout.touch?.hidden || layout.touch.t < 0 || layout.touch.b > layout.vh + 1) {
   throw new Error(`touch buttons off-screen at 427px ${JSON.stringify(layout.touch)}`);
 }
-if (layout.goalXp || layout.mapXp || layout.goalMap || layout.mapZoom || layout.lessonXp || layout.talkXp) {
+if (layout.goalXp || layout.mapXp || layout.goalMap || layout.mapZoom || layout.lessonXp || layout.talkXp || layout.gamesMap) {
   throw new Error(`HUD overlap at 427px ${JSON.stringify(layout)}`);
 }
 if (Number(layout.toast) <= Number(layout.banner)) {
@@ -225,7 +257,7 @@ console.log('layout640', JSON.stringify(layout640));
 if (layout640.touch?.hidden || layout640.touch.t < 0 || layout640.touch.b > layout640.vh + 1) {
   throw new Error(`touch buttons off-screen at 640px ${JSON.stringify(layout640.touch)}`);
 }
-if (layout640.goalXp || layout640.mapXp || layout640.goalMap || layout640.mapZoom || layout640.lessonXp || layout640.talkXp) {
+if (layout640.goalXp || layout640.mapXp || layout640.goalMap || layout640.mapZoom || layout640.lessonXp || layout640.talkXp || layout640.gamesMap) {
   throw new Error(`HUD overlap at 640px ${JSON.stringify(layout640)}`);
 }
 
@@ -249,19 +281,13 @@ await zone.addInitScript(() => {
     inventory: []
   }));
 });
-await zone.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&hero=vrm&splat=on', { waitUntil: 'domcontentloaded' });
+await zone.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&hero=vrm&splat=on&zone=forest', { waitUntil: 'domcontentloaded' });
 await zone.click('#play-now');
-await zone.waitForFunction(() => window.__realmDebug?.hero && window.__realmDebug.world?.markers?.['splat-gate'], null, { timeout: 25000 });
-await zone.evaluate(() => {
-  const dbg = window.__realmDebug;
-  const gate = dbg.world.markers['splat-gate'];
-  dbg.playerRoot.position.set(gate.position.x, gate.position.y, gate.position.z + 1.2);
-});
-await zone.keyboard.press('KeyE');
 await zone.waitForFunction(() => {
   const group = window.__realmDebug?.scene?.getObjectByName('forest-clearing');
-  return group && group.visible;
-}, null, { timeout: 40000 });
+  const pill = document.querySelector('.waypoint-hud');
+  return window.__realmDebug?.inClearing && group?.visible && pill && !pill.hidden;
+}, null, { timeout: 45000 });
 await zone.waitForTimeout(800);
 const perf = await zone.evaluate(async () => {
   const dbg = window.__realmDebug;

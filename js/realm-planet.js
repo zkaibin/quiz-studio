@@ -835,22 +835,30 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
 
   const gate = new THREE.Group();
   gate.name = 'splat-gate';
-  gate.userData = { id: 'splat-gate', label: 'Forest clearing', kind: 'splat' };
+  gate.userData = { id: 'splat-gate', label: 'Enter the Forest Gate', kind: 'splat' };
   const gateX = 48;
   const gateZ = 26;
   const gateY = groundY(gateX, gateZ);
   gate.position.set(gateX, gateY, gateZ);
+  const gateBeamH = 22;
+  const gateBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.9, gateBeamH, 12),
+    new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.55, depthWrite: false })
+  );
+  gateBeam.position.y = gateBeamH / 2;
+  const gateOrb = new THREE.Mesh(
+    new THREE.SphereGeometry(1.15, 18, 14),
+    new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x4ade80, emissiveIntensity: 1.4, roughness: 0.35 })
+  );
+  gateOrb.position.y = gateBeamH + 0.2;
   const gateRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.35, 0.08, 10, 28),
-    new THREE.MeshBasicMaterial({ color: 0x86efac })
+    new THREE.TorusGeometry(1.6, 0.1, 10, 28),
+    new THREE.MeshBasicMaterial({ color: 0xbbf7d0 })
   );
-  gateRing.position.y = 1.45;
-  const gateGlow = new THREE.Mesh(
-    new THREE.CircleGeometry(1.2, 24),
-    new THREE.MeshBasicMaterial({ color: 0xbbf7d0, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
-  );
-  gateGlow.position.y = 1.45;
-  gate.add(gateRing, gateGlow);
+  gateRing.rotation.x = Math.PI / 2;
+  gateRing.position.y = 0.15;
+  gate.userData.beam = gateBeam;
+  gate.add(gateBeam, gateOrb, gateRing);
   gate.traverse((obj) => { obj.frustumCulled = false; });
   root.add(gate);
   markers['splat-gate'] = gate;

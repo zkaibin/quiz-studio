@@ -123,8 +123,8 @@ const WORLD_POSES = {
   idle: {
     duration: 1.6,
     bones: {
-      leftUpperArm: [[0, -1.28, 0, -0.18], [0.8, -1.46, 0, -0.28], [1.6, -1.28, 0, -0.18]],
-      rightUpperArm: [[0, -1.28, 0, 0.18], [0.8, -1.42, 0, 0.26], [1.6, -1.28, 0, 0.18]],
+      leftUpperArm: [[0, -1.5, 0, -0.08], [0.8, -1.62, 0, -0.12], [1.6, -1.5, 0, -0.08]],
+      rightUpperArm: [[0, -1.5, 0, 0.08], [0.8, -1.58, 0, 0.12], [1.6, -1.5, 0, 0.08]],
       leftLowerArm: [[0, -0.35, 0, 0], [0.8, -0.5, 0, 0], [1.6, -0.35, 0, 0]],
       rightLowerArm: [[0, -0.35, 0, 0], [0.8, -0.48, 0, 0], [1.6, -0.35, 0, 0]]
     }
@@ -132,35 +132,35 @@ const WORLD_POSES = {
   walk: {
     duration: 0.84,
     bones: {
-      leftUpperArm: [[0, -1.12, 0, -0.9], [0.42, -1.18, 0, 0.85], [0.84, -1.12, 0, -0.9]],
-      rightUpperArm: [[0, -1.18, 0, 0.85], [0.42, -1.12, 0, -0.9], [0.84, -1.18, 0, 0.85]],
-      leftLowerArm: [[0, -0.25, 0, 0], [0.42, -0.7, 0, 0], [0.84, -0.25, 0, 0]],
-      rightLowerArm: [[0, -0.7, 0, 0], [0.42, -0.25, 0, 0], [0.84, -0.7, 0, 0]],
-      leftUpperLeg: [[0, 0.7, 0, 0], [0.42, -0.55, 0, 0], [0.84, 0.7, 0, 0]],
-      rightUpperLeg: [[0, -0.55, 0, 0], [0.42, 0.7, 0, 0], [0.84, -0.55, 0, 0]],
-      leftLowerLeg: [[0, 0.15, 0, 0], [0.42, 0.95, 0, 0], [0.84, 0.15, 0, 0]],
-      rightLowerLeg: [[0, 0.95, 0, 0], [0.42, 0.15, 0, 0], [0.84, 0.95, 0, 0]],
+      leftUpperArm: [[0, -1.5, 0, -0.7], [0.42, -1.5, 0, 0.7], [0.84, -1.5, 0, -0.7]],
+      rightUpperArm: [[0, -1.5, 0, 0.7], [0.42, -1.5, 0, -0.7], [0.84, -1.5, 0, 0.7]],
+      leftLowerArm: [[0, -0.2, 0, 0], [0.42, -0.55, 0, 0], [0.84, -0.2, 0, 0]],
+      rightLowerArm: [[0, -0.55, 0, 0], [0.42, -0.2, 0, 0], [0.84, -0.55, 0, 0]],
+      leftUpperLeg: [[0, 0.38, 0, 0], [0.42, -0.32, 0, 0], [0.84, 0.38, 0, 0]],
+      rightUpperLeg: [[0, -0.32, 0, 0], [0.42, 0.38, 0, 0], [0.84, -0.32, 0, 0]],
+      leftLowerLeg: [[0, 0.08, 0, 0], [0.42, 0.42, 0, 0], [0.84, 0.08, 0, 0]],
+      rightLowerLeg: [[0, 0.42, 0, 0], [0.42, 0.08, 0, 0], [0.84, 0.42, 0, 0]],
       spine: [[0, 0.08, 0.08, 0], [0.42, 0.08, -0.08, 0], [0.84, 0.08, 0.08, 0]]
     }
   },
   run: {
     duration: 0.56,
     bones: {
-      leftUpperArm: [[0, -1.0, 0, -1.15], [0.28, -1.2, 0, 1.05], [0.56, -1.0, 0, -1.15]],
-      rightUpperArm: [[0, -1.2, 0, 1.05], [0.28, -1.0, 0, -1.15], [0.56, -1.2, 0, 1.05]],
-      leftLowerArm: [[0, -0.3, 0, 0], [0.28, -0.9, 0, 0], [0.56, -0.3, 0, 0]],
-      rightLowerArm: [[0, -0.9, 0, 0], [0.28, -0.3, 0, 0], [0.56, -0.9, 0, 0]],
-      leftUpperLeg: [[0, 0.95, 0, 0], [0.28, -0.75, 0, 0], [0.56, 0.95, 0, 0]],
-      rightUpperLeg: [[0, -0.75, 0, 0], [0.28, 0.95, 0, 0], [0.56, -0.75, 0, 0]],
-      leftLowerLeg: [[0, 0.2, 0, 0], [0.28, 1.2, 0, 0], [0.56, 0.2, 0, 0]],
-      rightLowerLeg: [[0, 1.2, 0, 0], [0.28, 0.2, 0, 0], [0.56, 1.2, 0, 0]],
+      leftUpperArm: [[0, -1.45, 0, -0.9], [0.28, -1.45, 0, 0.9], [0.56, -1.45, 0, -0.9]],
+      rightUpperArm: [[0, -1.45, 0, 0.9], [0.28, -1.45, 0, -0.9], [0.56, -1.45, 0, 0.9]],
+      leftLowerArm: [[0, -0.25, 0, 0], [0.28, -0.7, 0, 0], [0.56, -0.25, 0, 0]],
+      rightLowerArm: [[0, -0.7, 0, 0], [0.28, -0.25, 0, 0], [0.56, -0.7, 0, 0]],
+      leftUpperLeg: [[0, 0.48, 0, 0], [0.28, -0.4, 0, 0], [0.56, 0.48, 0, 0]],
+      rightUpperLeg: [[0, -0.4, 0, 0], [0.28, 0.48, 0, 0], [0.56, -0.4, 0, 0]],
+      leftLowerLeg: [[0, 0.1, 0, 0], [0.28, 0.5, 0, 0], [0.56, 0.1, 0, 0]],
+      rightLowerLeg: [[0, 0.5, 0, 0], [0.28, 0.1, 0, 0], [0.56, 0.5, 0, 0]],
       spine: [[0, 0.18, 0.1, 0], [0.28, 0.18, -0.1, 0], [0.56, 0.18, 0.1, 0]]
     }
   },
   punch: {
     duration: 0.36,
     bones: {
-      rightUpperArm: [[0, -1.2, 0, 0.25], [0.16, -0.35, 0, 1.2], [0.36, -1.25, 0, 0.2]],
+      rightUpperArm: [[0, -1.35, 0, 0.15], [0.16, -0.45, 0, 1.35], [0.36, -1.4, 0, 0.15]],
       rightLowerArm: [[0, -0.3, 0, 0], [0.16, -0.15, 0, 0], [0.36, -0.4, 0, 0]],
       leftUpperArm: [[0, -1.3, 0, -0.25], [0.16, -1.15, 0, -0.45], [0.36, -1.3, 0, -0.2]],
       spine: [[0, 0, 0, 0], [0.16, 0.05, 0.35, 0], [0.36, 0, 0, 0]]
@@ -178,20 +178,20 @@ const WORLD_POSES = {
   fly: {
     duration: 0.8,
     bones: {
-      leftUpperArm: [[0, -0.45, 0, 0.75], [0.4, -0.3, 0, 0.95], [0.8, -0.45, 0, 0.75]],
-      rightUpperArm: [[0, -0.45, 0, -0.75], [0.4, -0.3, 0, -0.95], [0.8, -0.45, 0, -0.75]],
-      leftUpperLeg: [[0, -0.35, 0, 0], [0.8, -0.35, 0, 0]],
-      rightUpperLeg: [[0, 0.2, 0, 0], [0.8, 0.2, 0, 0]],
+      leftUpperArm: [[0, -0.7, 0, -1.05], [0.4, -0.55, 0, -1.2], [0.8, -0.7, 0, -1.05]],
+      rightUpperArm: [[0, -0.7, 0, 1.05], [0.4, -0.55, 0, 1.2], [0.8, -0.7, 0, 1.05]],
+      leftUpperLeg: [[0, 0.15, 0, 0], [0.8, 0.15, 0, 0]],
+      rightUpperLeg: [[0, -0.1, 0, 0], [0.8, -0.1, 0, 0]],
       spine: [[0, 0.45, 0, 0], [0.8, 0.45, 0, 0]]
     }
   },
   jump: {
     duration: 0.4,
     bones: {
-      leftUpperArm: [[0, 0.45, 0, -0.25], [0.4, 0.45, 0, -0.25]],
-      rightUpperArm: [[0, 0.35, 0, 0.25], [0.4, 0.35, 0, 0.25]],
-      leftUpperLeg: [[0, -0.5, 0, 0], [0.4, -0.5, 0, 0]],
-      rightUpperLeg: [[0, -0.3, 0, 0], [0.4, -0.3, 0, 0]],
+      leftUpperArm: [[0, -1.1, 0, -0.35], [0.4, -1.1, 0, -0.35]],
+      rightUpperArm: [[0, -1.05, 0, 0.35], [0.4, -1.05, 0, 0.35]],
+      leftUpperLeg: [[0, -0.2, 0, 0], [0.4, -0.2, 0, 0]],
+      rightUpperLeg: [[0, -0.12, 0, 0], [0.4, -0.12, 0, 0]],
       spine: [[0, 0.12, 0, 0], [0.4, 0.12, 0, 0]]
     }
   },
@@ -248,9 +248,9 @@ const WORLD_POSES = {
 };
 
 function neutralEuler(boneName) {
-  if (boneName === 'leftUpperArm') return [-1.32, 0, -0.16];
-  if (boneName === 'rightUpperArm') return [-1.32, 0, 0.16];
-  if (boneName === 'leftLowerArm' || boneName === 'rightLowerArm') return [-0.35, 0, 0];
+  if (boneName === 'leftUpperArm') return [-1.5, 0, -0.08];
+  if (boneName === 'rightUpperArm') return [-1.5, 0, 0.08];
+  if (boneName === 'leftLowerArm' || boneName === 'rightLowerArm') return [-0.25, 0, 0];
   return [0, 0, 0];
 }
 
@@ -437,19 +437,19 @@ export async function loadVrmHero(def = {}) {
   root.add(aura);
 
   const auraShell = new THREE.Mesh(
-    new THREE.SphereGeometry(0.62, 20, 16),
+    new THREE.SphereGeometry(0.52, 20, 16),
     new THREE.MeshBasicMaterial({
       color: 0xf6d56a,
       transparent: true,
       opacity: 0,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.BackSide
+      blending: THREE.NormalBlending,
+      side: THREE.FrontSide
     })
   );
   auraShell.name = 'ren-aura-shell';
-  auraShell.position.y = 0.95;
-  auraShell.scale.set(1.15, 1.85, 1.15);
+  auraShell.position.y = 0.9;
+  auraShell.scale.set(1.02, 1.55, 1.02);
   root.add(auraShell);
 
   const auraLight = new THREE.PointLight(0xf6d56a, 0, 6, 2);
@@ -717,26 +717,32 @@ export async function loadVrmHero(def = {}) {
     const targetPower = powerOn || pose === 'special' ? 1 : 0;
     powerAmt += (targetPower - powerAmt) * Math.min(1, dt * 6);
     tintHair(vrm, powerAmt, gold);
-    if (powerAmt > 0.05) {
-      aura.material.color.copy(gold).lerp(auraColor, 1 - powerAmt);
-      const pulse = 0.5 + Math.sin(animT * 7) * 0.18;
-      aura.material.opacity = Math.max(aura.material.opacity, 0.34 + powerAmt * pulse);
-      aura.scale.set(1.35 + powerAmt * 0.45, 2.15 + powerAmt * 0.35, 1.35 + powerAmt * 0.45);
-      auraShell.material.opacity = 0.28 + powerAmt * 0.4 + Math.sin(animT * 5) * 0.08;
-      auraShell.scale.setScalar(1.2 + powerAmt * 0.55 + Math.sin(animT * 5) * 0.06);
-      auraLight.intensity = 1.4 + powerAmt * 2.4;
+    const showAura = powerOn || pose === 'special';
+    if (showAura) {
+      aura.material.opacity = 0;
+      auraShell.material.opacity = 0.18 + Math.sin(animT * 6) * 0.03;
+      auraShell.scale.set(1.02, 1.28, 1.02);
+      auraLight.intensity = 0.35;
       motes.children.forEach((mote, index) => {
         const ang = animT * 1.7 + mote.userData.orbit * Math.PI * 2;
-        const radius = 0.55 + (index % 3) * 0.16;
-        mote.position.set(Math.cos(ang) * radius, 0.7 + Math.sin(ang * 1.3) * 0.45, Math.sin(ang) * radius);
-        mote.material.opacity = 0.45 + powerAmt * 0.45;
+        const radius = 0.42 + (index % 3) * 0.08;
+        mote.position.set(Math.cos(ang) * radius, 0.85 + Math.sin(ang * 1.3) * 0.28, Math.sin(ang) * radius);
+        mote.material.opacity = 0.55;
+        mote.scale.setScalar(0.55);
       });
     } else {
+      powerAmt = 0;
       aura.material.color.setHex(hexOf(visual.aura, AUTHORED.aura));
+      aura.material.opacity = 0;
       aura.scale.set(1, 1.7, 1);
       auraShell.material.opacity = 0;
+      auraShell.scale.set(1.02, 1.55, 1.02);
       auraLight.intensity = 0;
       motes.children.forEach((mote) => { mote.material.opacity = 0; });
+    }
+    if (pose !== 'special') {
+      blast.scale.setScalar(0.01);
+      blast.material.opacity = 0;
     }
 
     const cycle = blinkT % 3.8;
@@ -795,6 +801,30 @@ export async function loadVrmHero(def = {}) {
   };
 }
 
+/** Drop every blocky stand-in, including outlines and shadow casters. */
+export function purgeFallbackMeshes(root) {
+  if (!root) return;
+  const doomed = [];
+  root.traverse((obj) => {
+    if (obj === root) return;
+    const marked = obj.userData?.fallbackMesh || obj.name === 'hero-placeholder' || obj.name === 'hero-fallback';
+    if (!marked) return;
+    if (obj.parent?.userData?.fallbackMesh || obj.parent?.name === 'hero-placeholder' || obj.parent?.name === 'hero-fallback') return;
+    doomed.push(obj);
+  });
+  for (const obj of doomed) {
+    obj.traverse((child) => {
+      child.visible = false;
+      if (child.isMesh || child.isSkinnedMesh) {
+        child.castShadow = false;
+        child.receiveShadow = false;
+      }
+    });
+    obj.removeFromParent?.();
+    obj.parent?.remove(obj);
+  }
+}
+
 export function scheduleHeroUpgrade(model, def) {
   if (!model?.root || !isVrmHero(def) || prefersProceduralHero()) return Promise.resolve(null);
   return loadVrmHero(def).then((next) => {
@@ -805,11 +835,13 @@ export function scheduleHeroUpgrade(model, def) {
     }
     const pos = model.root.position.clone();
     const quat = model.root.quaternion.clone();
-    parent.remove(model.root);
+    purgeFallbackMeshes(parent);
     model.dispose?.();
     parent.add(next.root);
     next.root.position.copy(pos);
     next.root.quaternion.copy(quat);
+    next.root.visible = true;
+    purgeFallbackMeshes(parent);
     return next;
   }).catch((err) => {
     console.warn('Ren Kai VRM failed, keeping the mesh hero.', err);

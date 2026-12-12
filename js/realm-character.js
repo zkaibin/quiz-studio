@@ -909,8 +909,9 @@ export function buildRealmCharacter(def = {}) {
   const buildScale = metrics.buildMul;
 
   const root = new THREE.Group();
-  root.name = def.id || 'realm_char';
+  root.name = 'hero-fallback';
   root.userData.figure = figure;
+  root.userData.fallbackMesh = true;
 
   const hips = new THREE.Group();
   hips.position.y = 0.92 * buildScale;
@@ -1534,6 +1535,9 @@ export function buildRealmCharacter(def = {}) {
   }
 
   setFacing(1);
+  root.traverse((obj) => {
+    obj.userData.fallbackMesh = true;
+  });
 
   return {
     root,

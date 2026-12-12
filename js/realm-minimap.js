@@ -109,6 +109,7 @@ export function createMinimap(canvas, {
   viewRadius = 120,
   getPlayer,
   getDestination,
+  getPins,
   getYaw,
   getFacing,
   onTapWorld,
@@ -244,6 +245,19 @@ export function createMinimap(canvas, {
     ctx.font = 'bold 8px Sora, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('FWD', cssW * 0.5, 12);
+
+    const pins = getPins?.() || [];
+    for (const pin of pins) {
+      if (!Number.isFinite(pin.x) || !Number.isFinite(pin.z)) continue;
+      const p = worldToMap(pin.x, pin.z, cssW, cssH, px, pz, yaw);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = pin.color || '#4ade80';
+      ctx.fill();
+      ctx.strokeStyle = '#ecfdf5';
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    }
 
     const dest = getDestination?.();
     let dMap = null;

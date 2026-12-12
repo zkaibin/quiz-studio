@@ -24,7 +24,7 @@
     {
       "id": "forest_relics",
       "title": "Forest Relics",
-      "summary": "Find 3 glowing relics hidden among the eastern trees.",
+      "summary": "Enter the Forest Gate, then find 3 glowing relics.",
       "kind": "collect",
       "collectKey": "relics",
       "collectNeed": 3,

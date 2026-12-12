@@ -904,6 +904,12 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     readInput();
     if (keys.KeyQ) yaw += 1.8 * dt;
     if (keys.KeyR) yaw -= 1.8 * dt;
+    input.faceGoal = false;
+    if (keys.KeyV && !input._vLatch) {
+      input._vLatch = true;
+      input.faceGoal = true;
+    }
+    if (!keys.KeyV) input._vLatch = false;
 
     const manualMove = stickState.active || Math.abs(input.x) > 0.08 || Math.abs(input.z) > 0.08;
     if (manualMove && holdSteer.active) endPointSteer();
@@ -1043,10 +1049,13 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
         airVy -= GRAVITY * dt;
         playerRoot.position.y += airVy * dt;
         const floorY = feetY(playerRoot.position.x, playerRoot.position.z);
-        if (playerRoot.position.y <= floorY) {
+        if (playerRoot.position.y <= floorY + 0.2) {
           playerRoot.position.y = floorY;
           airborne = false;
           airVy = 0;
+          if (activeCharacter?.anim === 'jump' || activeCharacter?.anim === 'fly') {
+            activeCharacter.setAnim?.('idle');
+          }
           hooks.onLand?.();
         }
       } else {
@@ -1088,6 +1097,16 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     }
     playerRoot.position.x = nextX;
     playerRoot.position.z = nextZ;
+    playerRoot.rotation.x = 0;
+    playerRoot.rotation.z = 0;
+    if (!flying) {
+      const stand = feetY(nextX, nextZ);
+      if (playerRoot.position.y <= stand + 0.25) {
+        playerRoot.position.y = stand;
+        airborne = false;
+        airVy = 0;
+      }
+    }
     if (!airborne && !flying) {
       playerRoot.position.y = feetY(nextX, nextZ);
       if (!activeWorld.collision?.overlaps(nextX, nextZ, playerRoot.position.y, 0.35)) {

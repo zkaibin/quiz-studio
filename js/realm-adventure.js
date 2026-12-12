@@ -2,7 +2,7 @@
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import * as THREE from './vendor/three/three.module.min.js';
 import { buildRealmCharacter } from './realm-character.js';
-import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade, loadVrmHero } from './realm-vrm-hero.js';
+import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade, loadVrmHero, purgeFallbackMeshes } from './realm-vrm-hero.js';
 import { prefersSplatZone, createSplatZone } from './realm-splat-zone.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
 import { createExplorer, frameDelta, substepSimulation } from './realm-explore.js';
@@ -327,10 +327,25 @@ function captureExploreSnapshot() {
   };
 }
 
+function clearLingeringFx() {
+  for (let i = energyBolts.length - 1; i >= 0; i--) {
+    const bolt = energyBolts[i];
+    bolt.mesh?.removeFromParent?.();
+    bolt.mesh?.geometry?.dispose();
+    bolt.mesh?.material?.dispose?.();
+    energyBolts.splice(i, 1);
+  }
+  document.querySelectorAll('.pop-float').forEach((el) => el.remove());
+  playerModel?.setPower?.(false);
+  dawnOn = false;
+}
+
 function restoreExploreSnapshot() {
   if (!exploreSnapshot || !playerRoot || !explorer) return;
   const snap = exploreSnapshot;
   exploreSnapshot = null;
+  clearLingeringFx();
+  purgeFallbackMeshes(playerRoot);
   playerRoot.rotation.set(0, snap.rotY || 0, 0);
   playerRoot.position.set(snap.x, snap.y, snap.z);
   if (camera) camera.up.set(0, 1, 0);
@@ -401,7 +416,7 @@ function launchEnergyBlast() {
     playerRoot.position.z + fz * 1.5
   );
   scene.add(bolt);
-  energyBolts.push({ mesh: bolt, vx: fx * 16, vz: fz * 16, life: 1.35 });
+  energyBolts.push({ mesh: bolt, vx: fx * 16, vz: fz * 16, life: 1 });
 }
 
 function clearHeroPlaceholder() {
@@ -422,7 +437,8 @@ function publishHeroDebug() {
     get hero() { return playerModel; },
     get playerRoot() { return playerRoot; },
     get world() { return world; },
-    get explorer() { return explorer; }
+    get explorer() { return explorer; },
+    get inClearing() { return inClearing; }
   };
 }
 
@@ -462,6 +478,8 @@ async function spawnPlayerModel() {
     }
     playerModel = next;
     playerModel.root.visible = true;
+    purgeFallbackMeshes(playerRoot);
+    purgeFallbackMeshes(scene);
     explorer?.setCharacter?.(next);
     publishHeroDebug();
   });
@@ -515,7 +533,14 @@ async function startExplore() {
       loading.hidden = true;
     }
 
-    const spawn = exploreStart(progress, progress.lastPosition, runtime?.content?.world?.spawn);
+    const startMission = getMission(progress.activeMissionId);
+    const startMarker = startMission?.targetId ? world.markers?.[startMission.targetId] : world.markers?.guide;
+    const spawn = exploreStart(
+      progress,
+      progress.lastPosition,
+      runtime?.content?.world?.spawn,
+      startMarker ? { x: startMarker.position.x, z: startMarker.position.z } : { x: 0, z: 38 }
+    );
     playerRoot = new THREE.Group();
     const sx = spawn.x || 0;
     const sz = spawn.z ?? -2;
@@ -605,9 +630,11 @@ async function startExplore() {
         : null,
       getYaw: () => explorer?.getYaw?.() ?? Math.PI,
       getFacing: () => explorer?.getFacing?.() ?? playerRoot?.rotation.y ?? 0,
-      getDestination: () => {
-        const mission = getMission(progress.activeMissionId || nextMissionId(progress));
-        return resolveMissionDestination(mission, world);
+      getDestination: () => currentDestination(),
+      getPins: () => {
+        const gate = world?.markers?.['splat-gate'];
+        if (!gate || inClearing) return [];
+        return [{ x: gate.position.x, z: gate.position.z, color: '#4ade80' }];
       },
       onHoldWorld: (x, z, meta = {}) => {
         if (!explorer) return;
@@ -657,7 +684,17 @@ async function startExplore() {
   paintTutorial();
   if (returning) restoreExploreSnapshot();
   if (!tutorialSkipped(progress) && tutorialStep(progress) === 'dummy') placeDummyAhead();
+  if (els.waypointHud && !els.waypointHud.dataset.bound) {
+    els.waypointHud.dataset.bound = '1';
+    els.waypointHud.addEventListener('click', () => faceActiveGoal(currentDestination()));
+  }
   attachRealmGuide();
+  faceActiveGoal();
+  const zone = new URLSearchParams(location.search).get('zone');
+  if (!returning && zone === 'forest') {
+    await enterClearing(true);
+    faceActiveGoal(currentDestination());
+  }
   const netMode = runtime?.config?.netMode || 'solo';
   if (tutorialSkipped(progress)) {
     toast(netMode === 'solo' ? 'Follow the gold arrow.' : `Online mode: ${netMode}`);
@@ -691,9 +728,32 @@ function advanceMission(mission, extra = {}) {
     : `Mission complete! +${mission.xp} XP · Level ${lvl}`);
 }
 
-function faceActiveGoal() {
+function currentDestination() {
+  const mission = getMission(progress.activeMissionId || nextMissionId(progress));
+  let dest = resolveMissionDestination(mission, inClearing ? (explorer?.getWorld?.() || world) : world);
+  const gate = world?.markers?.['splat-gate'];
+  const inForest = playerRoot
+    ? dominantBiome(playerRoot.position.x, playerRoot.position.z) === 'forest'
+    : false;
+  if (!inClearing && gate && (mission?.id === 'forest_relics' || inForest)) {
+    dest = { x: gate.position.x, z: gate.position.z, label: 'Enter the Forest Gate' };
+  } else if (inClearing && clearing?.world) {
+    const open = (clearing.world.relics || []).filter((item) => !item.userData?.taken);
+    const spot = open[0] || clearing.world.markers?.exit;
+    if (spot) {
+      dest = {
+        x: spot.position.x,
+        z: spot.position.z,
+        label: open.length ? 'Clearing relic' : 'Exit the clearing'
+      };
+    }
+  }
+  return dest;
+}
+
+function faceActiveGoal(forced) {
   const mission = getMission(progress.activeMissionId);
-  const dest = resolveMissionDestination(mission, world);
+  const dest = forced || resolveMissionDestination(mission, world);
   if (!dest || !playerRoot || !explorer?.setYaw) return;
   const dx = dest.x - playerRoot.position.x;
   const dz = dest.z - playerRoot.position.z;
@@ -720,8 +780,8 @@ function hideLoading() {
   loading.hidden = true;
 }
 
-async function enterClearing() {
-  if (splatDisabled || !prefersSplatZone()) {
+async function enterClearing(force = false) {
+  if (!force && (splatDisabled || !prefersSplatZone())) {
     toast('This device stays in the painted forest. Add ?splat=on to force the clearing.');
     return;
   }
@@ -842,6 +902,10 @@ function tryInteract() {
   }
 
   if (mission?.kind === 'talk' && mission.targetId === id) {
+    if (!tutorialSkipped(progress)) {
+      toast('Finish the lesson first. The dummy is step 5.');
+      return;
+    }
     advanceMission(mission);
     return;
   }
@@ -989,7 +1053,8 @@ function exploreFrame(now) {
 
   // Minimap + waypoint: player + mission destination
   const mission = getMission(progress.activeMissionId || nextMissionId(progress));
-  const dest = resolveMissionDestination(mission, world);
+  const dest = currentDestination();
+  if (input.faceGoal) faceActiveGoal(dest);
   if (els.minimapDestLabel) {
     els.minimapDestLabel.textContent = dest?.label || 'Free roam';
   }
@@ -1105,7 +1170,7 @@ function exploreFrame(now) {
   syncRemotePresence();
 
   positionSaveAcc += dt;
-  if (positionSaveAcc > 5 && tutorialSkipped(progress)) {
+  if (positionSaveAcc > 5 && tutorialSkipped(progress) && !inClearing) {
     positionSaveAcc = 0;
     progress = saveLastPosition(progress, {
       x: playerRoot.position.x,
@@ -1145,6 +1210,7 @@ function exploreFrame(now) {
 }
 
 async function beginBattle(bossId) {
+  clearLingeringFx();
   captureExploreSnapshot();
   mode = 'battle';
   explorePaused = false;
