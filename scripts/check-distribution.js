@@ -26,7 +26,7 @@ const allQuestions = [
 ];
 
 // Extract all unique categories
-const allCategories = [...new Set(allQuestions.map(q => q.category))].sort();
+const allCategories = [...new Set(allQuestions.map(q => q.category))].toSorted();
 
 function countByCategory(questions) {
   const counts = {};

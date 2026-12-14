@@ -200,7 +200,7 @@
         var img = document.createElement('img');
         img.setAttribute('src', currentProfile.avatar_url);
         img.setAttribute('alt', 'avatar');
-        avatarEl.innerHTML = '';
+        avatarEl.replaceChildren();
         avatarEl.appendChild(img);
       } else {
         avatarEl.textContent = name.charAt(0).toUpperCase();
@@ -380,12 +380,19 @@
       });
     });
 
+    function onAuthEnter(handler) {
+      return function (e) {
+        if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        handler();
+      };
+    }
     var loginPassword = $('qs-login-password');
-    if (loginPassword) loginPassword.addEventListener('keydown', function (e) { if (e.key === 'Enter') doSignIn(); });
+    if (loginPassword) loginPassword.addEventListener('keydown', onAuthEnter(doSignIn));
     var loginEmail = $('qs-login-email');
-    if (loginEmail) loginEmail.addEventListener('keydown', function (e) { if (e.key === 'Enter') doSignIn(); });
+    if (loginEmail) loginEmail.addEventListener('keydown', onAuthEnter(doSignIn));
     var signupPassword = $('qs-signup-password');
-    if (signupPassword) signupPassword.addEventListener('keydown', function (e) { if (e.key === 'Enter') doSignUp(); });
+    if (signupPassword) signupPassword.addEventListener('keydown', onAuthEnter(doSignUp));
 
     var signinBtn = $('qs-signin-btn');
     if (signinBtn) signinBtn.addEventListener('click', doSignIn);

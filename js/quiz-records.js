@@ -72,7 +72,7 @@
         listMsg.style.display = 'block';
         listMsg.className = 'list-msg';
       }
-      recordsList.innerHTML = '';
+      recordsList.replaceChildren();
       return;
     }
 

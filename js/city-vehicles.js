@@ -108,7 +108,7 @@ export function bodyPoints(top, axles, floor = 0.28, gap = 0.07) {
   const last = top[top.length - 1];
   const first = top[0];
   pts.push(new THREE.Vector2(last[0], floor));
-  for (const ax of [...axles].sort((p, q) => p.u - q.u)) {
+  for (const ax of axles.toSorted((p, q) => p.u - q.u)) {
     const a = ax.r + gap;
     for (let k = 0; k <= 12; k++) {
       const t = Math.PI - (k / 12) * Math.PI;

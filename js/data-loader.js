@@ -134,12 +134,12 @@ class DataManager {
   async getCategories(difficulty = 'all') {
     if (this.data.mathMeta && Array.isArray(this.data.mathMeta.categories)) {
       if (!difficulty || difficulty === 'all') {
-        return this.data.mathMeta.categories.slice().sort();
+        return this.data.mathMeta.categories.toSorted();
       }
       const match = (this.data.mathMeta.difficulties || []).find((d) => {
         return d.key === String(difficulty).toLowerCase() || d.id === difficulty;
       });
-      if (match && match.categories) return match.categories.slice().sort();
+      if (match && match.categories) return match.categories.toSorted();
     }
 
     if (difficulty && difficulty !== 'all') {
@@ -152,11 +152,11 @@ class DataManager {
             .map((q) => q.category)
         )
       ];
-      return cats.sort();
+      return cats.toSorted();
     }
 
     await this.ensureDifficultyLoaded('all');
-    return [...new Set(this.data.questions.map((q) => q.category))].sort();
+    return [...new Set(this.data.questions.map((q) => q.category))].toSorted();
   }
 
   getDifficulties() {

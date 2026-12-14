@@ -422,7 +422,7 @@
     state.paused = true;
     state.awaitingShop = true;
     ui.shopEssence.textContent = `Essence: ${state.essence}`;
-    ui.shopOptions.innerHTML = '';
+    ui.shopOptions.replaceChildren();
     shopCatalog.forEach((item) => {
       const owned = state.upgrades[item.id] || 0;
       const atCap = item.id !== 'heal' && owned >= item.max;

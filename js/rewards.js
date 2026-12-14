@@ -24,7 +24,7 @@
   }
 
   function mergeSkillStats(existing, incoming, subject) {
-    var merged = existing && typeof existing === 'object' ? JSON.parse(JSON.stringify(existing)) : {};
+    var merged = existing && typeof existing === 'object' ? structuredClone(existing) : {};
     if (!incoming || typeof incoming !== 'object') return merged;
     var subjectKey = subject || 'general';
     if (!merged[subjectKey]) merged[subjectKey] = {};

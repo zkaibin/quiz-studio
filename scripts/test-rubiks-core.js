@@ -16,7 +16,7 @@ function applyAndInverseIdentity(size) {
   const baseline = cube.serialize();
   const sequence = generateScramble(size, { seed: size * 101, length: Math.min(50, 12 + size * 3) });
   cube.applyMoves(sequence);
-  const inverted = [...sequence].reverse().map((m) => inverseMove(m, size));
+  const inverted = sequence.toReversed().map((m) => inverseMove(m, size));
   cube.applyMoves(inverted);
   assert.strictEqual(cube.serialize(), baseline, `inverse identity failed for ${size}x${size}`);
 }
@@ -95,7 +95,7 @@ function targetedLayerIdentity(size) {
     .map((move) => normalizeMoveToken(move, size))
     .filter(Boolean);
   cube.applyMoves(normalized);
-  const inverted = [...normalized].reverse().map((m) => inverseMove(m, size));
+  const inverted = normalized.toReversed().map((m) => inverseMove(m, size));
   cube.applyMoves(inverted);
   assert.strictEqual(cube.serialize(), baseline, `targeted layer identity failed for ${size}x${size}`);
 }
