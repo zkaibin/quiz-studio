@@ -135,7 +135,7 @@ export function createGlobe({ stage, labels, card, worlds, onDrive, getCurrentId
 
   const beaconMat = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
   const labelHost = labels;
-  labelHost.innerHTML = '';
+  labelHost.replaceChildren();
 
   function makePins(list, globe, radius, color = 0xffd23b) {
     const pins = [];

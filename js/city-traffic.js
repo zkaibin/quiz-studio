@@ -90,10 +90,21 @@ export function createTraffic({ scene, rand }) {
   // ----- Racers -----
   const CIRCUIT_LANE = [-4.5, 4.5];
 
+  function shuffleCopy(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
   function setupRace({ playerCar, playerColor, difficulty = 0, count = GRID.length }) {
     clearRacers();
     const pool = CARS.filter((c) => c.id !== playerCar.id);
-    const names = [...RACER_NAMES].sort(() => rand() - 0.5);
+    const names = shuffleCopy(RACER_NAMES);
     for (let i = 0; i < Math.min(count, GRID.length); i++) {
       const car = pool[Math.floor(rand() * pool.length)] || CARS[0];
       let color = car.colors[Math.floor(rand() * car.colors.length)];

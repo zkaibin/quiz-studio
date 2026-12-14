@@ -197,7 +197,7 @@
   function normalizeLayerValues(layerValues, size) {
     const sizeInt = ensureSize(size);
     const values = Array.isArray(layerValues) ? layerValues : [sizeInt - 1];
-    return [...new Set(values.map((value) => nearestCoordinate(value, sizeInt)))].sort((a, b) => b - a);
+    return [...new Set(values.map((value) => nearestCoordinate(value, sizeInt)))].toSorted((a, b) => b - a);
   }
 
   function layerValuesFromDepth(axis, depth, size) {

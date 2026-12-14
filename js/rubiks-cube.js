@@ -779,8 +779,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
       return;
     }
     const steps = stateMoveStack
-      .slice()
-      .reverse()
+      .toReversed()
       .map((move) => Core.inverseMove(move, size))
       .filter(Boolean);
     if (!steps.length) {
@@ -1009,6 +1008,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
     const target = event.target;
     if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
       if (target === refs.algInput && event.key === 'Enter') {
+        if (event.isComposing || event.keyCode === 229) return;
         event.preventDefault();
         applyAlgorithm();
       }

@@ -28,7 +28,7 @@ export async function runRealmBattle({
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  hostEl.innerHTML = '';
+  hostEl.replaceChildren();
   hostEl.appendChild(renderer.domElement);
 
   const stage = createBattleStage(scene, boss.biome || 'city');
@@ -215,7 +215,7 @@ export async function runRealmBattle({
   stage.dispose();
   fx.dispose();
   if (hud) hud.root.hidden = true;
-  hostEl.innerHTML = '';
+  hostEl.replaceChildren();
   renderer.dispose();
 
   return { result: ended || 'abort', bossId, foeName: foeDef.name };

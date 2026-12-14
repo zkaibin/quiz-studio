@@ -474,7 +474,7 @@ import {
       return;
     }
     if (mode === 'open') {
-      routeList.innerHTML = '';
+      routeList.replaceChildren();
       return;
     }
     routeList.innerHTML = routesFor(currentCity().id).map((r) => (

@@ -3,6 +3,17 @@
  * Generates printable exam papers following PSLE format
  */
 
+function shuffleCopy(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+    }
+    return arr;
+}
+
 class PaperGenerator {
     constructor() {
         this.dataManager = new DataManager();
@@ -62,7 +73,7 @@ class PaperGenerator {
     
     populateUniverseSelection() {
         const container = document.getElementById('universeSelection');
-        container.innerHTML = '';
+        container.replaceChildren();
         
         // Add "Select All" option
         const selectAllDiv = document.createElement('div');
@@ -122,7 +133,7 @@ class PaperGenerator {
         }
         
         // Shuffle and select questions
-        const shuffled = filteredQuestions.sort(() => Math.random() - 0.5);
+        const shuffled = shuffleCopy(filteredQuestions);
         const selected = shuffled.slice(0, Math.min(numQuestions, shuffled.length));
         
         // Assign characters from selected universes

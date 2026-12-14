@@ -245,7 +245,7 @@ function showOverlay(which) {
 function buildAvatarCards() {
   const grid = $('avatar-grid');
   if (!grid) return;
-  grid.innerHTML = '';
+  grid.replaceChildren();
   for (const preset of AVATAR_PRESETS) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -1359,7 +1359,7 @@ async function beginBattle(bossId) {
 function paintMissionList() {
   const list = $('mission-list');
   if (!list) return;
-  list.innerHTML = '';
+  list.replaceChildren();
   for (const m of MISSIONS) {
     const done = progress.completedMissions.includes(m.id);
     const active = progress.activeMissionId === m.id;

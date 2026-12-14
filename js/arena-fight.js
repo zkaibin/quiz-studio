@@ -210,7 +210,7 @@ import { preloadArenaVrm } from './arena-vrm.js';
   // ----- Roster UI -----
   function renderUniverseFilters() {
     const host = $('universe-filters');
-    host.innerHTML = '';
+    host.replaceChildren();
     const allBtn = document.createElement('button');
     allBtn.type = 'button';
     allBtn.textContent = 'All';
@@ -253,8 +253,8 @@ import { preloadArenaVrm } from './arena-vrm.js';
     const list = FIGHTERS.filter((f) => universeFilter === 'all' || f.universe === universeFilter);
     const p1List = $('p1-list');
     const p2List = $('p2-list');
-    p1List.innerHTML = '';
-    p2List.innerHTML = '';
+    p1List.replaceChildren();
+    p2List.replaceChildren();
     for (const f of list) {
       p1List.appendChild(fighterButton(f, p1Id, async (fighter) => {
         if (!store.isOwned(fighter.id)) {
@@ -301,7 +301,7 @@ import { preloadArenaVrm } from './arena-vrm.js';
         : 'Spend points to unlock fighters and teach them new moves. Starter skills stay free forever.';
     }
     const pills = $('dojo-fighter-pills');
-    pills.innerHTML = '';
+    pills.replaceChildren();
     for (const f of FIGHTERS.filter((x) => store.isOwned(x.id))) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -312,7 +312,7 @@ import { preloadArenaVrm } from './arena-vrm.js';
     }
     const fighter = getFighter(dojoFighterId);
     const host = $('dojo-skills');
-    host.innerHTML = '';
+    host.replaceChildren();
 
     // Character unlock section for locked fighters (skipped while UNLOCK_ALL)
     if (!UNLOCK_ALL) {
@@ -376,7 +376,7 @@ import { preloadArenaVrm } from './arena-vrm.js';
 
   function renderStages() {
     const host = $('stage-list');
-    host.innerHTML = '';
+    host.replaceChildren();
     for (const s of STAGES) {
       const btn = document.createElement('button');
       btn.type = 'button';

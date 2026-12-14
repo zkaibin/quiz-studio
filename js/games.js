@@ -17,6 +17,17 @@ const gameModals = {
     chengyu: { title: '🀄 成语游戏', subtitle: '猜猜成语的意思！' }
 };
 
+function shuffleCopy(list, random = Math.random) {
+    const arr = Array.isArray(list) ? list.slice() : [...list];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+    }
+    return arr;
+}
+
 function openGame(gameId) {
     const modal = document.getElementById(`modal-${gameId}`);
     if (!modal) {
@@ -915,7 +926,7 @@ function canMove2048() {
 function render2048() {
     const container = document.getElementById('grid2048');
     if (!container) return;
-    container.innerHTML = '';
+    container.replaceChildren();
     
     for (let r = 0; r < 4; r++) {
         for (let c = 0; c < 4; c++) {
@@ -1102,7 +1113,7 @@ function scrambleWord(word) {
 
 async function initScramble() {
     const library = await loadScrambleLibrary();
-    const queue = [...library].sort(() => Math.random() - 0.5).slice(0, Math.min(SCRAMBLE_QUIZ_SIZE, library.length));
+    const queue = shuffleCopy(library).slice(0, Math.min(SCRAMBLE_QUIZ_SIZE, library.length));
     window._scrambleQueue = queue;
 
     scrambleIndex = 0;
@@ -1133,7 +1144,9 @@ async function initScramble() {
         <div class="status-text" id="scramble-status" style="margin-top:15px;"></div>
     `;
     document.getElementById('scramble-input').addEventListener('keydown', e => {
-        if (e.key === 'Enter') checkScramble();
+        if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        checkScramble();
     });
     nextScramble();
 }
@@ -1295,7 +1308,7 @@ function nextMathQuestion() {
     // Generate 3 wrong answers with guaranteed distractors
     const wrongSet = new Set();
     const offsets = [-12, -8, -5, -3, -2, -1, 1, 2, 3, 5, 8, 12, 15, 20];
-    for (const offset of offsets.sort(() => Math.random() - 0.5)) {
+    for (const offset of shuffleCopy(offsets)) {
         const w = answer + offset;
         if (w > 0 && w !== answer) wrongSet.add(w);
         if (wrongSet.size >= 3) break;
@@ -1305,9 +1318,9 @@ function nextMathQuestion() {
         wrongSet.add(Math.max(1, answer + guard));
         guard++;
     }
-    const choices = [answer, ...wrongSet].sort(() => Math.random() - 0.5);
+    const choices = shuffleCopy([answer, ...wrongSet]);
 
-    optionsEl.innerHTML = '';
+    optionsEl.replaceChildren();
     choices.forEach(choice => {
         const btn = document.createElement('button');
         btn.className = 'math-option-btn';
@@ -3697,7 +3710,7 @@ function hangmanKeyHandler(e) {
 async function initHangman() {
     document.removeEventListener('keydown', hangmanKeyHandler);
     const library = await loadHangmanLibrary();
-    const queue = [...library].sort(() => Math.random() - 0.5).slice(0, Math.min(HANGMAN_QUIZ_SIZE, library.length));
+    const queue = shuffleCopy(library).slice(0, Math.min(HANGMAN_QUIZ_SIZE, library.length));
     window._hangmanQueue = queue;
 
     hangmanIndex = 0;
@@ -3741,7 +3754,7 @@ function renderHangman() {
 
     drawEl.textContent = hangmanStages[hangmanWrong];
 
-    wordEl.innerHTML = '';
+    wordEl.replaceChildren();
     hangmanWord.split('').forEach(letter => {
         const span = document.createElement('div');
         span.className = 'hangman-letter';
@@ -3753,7 +3766,7 @@ function renderHangman() {
 function buildHangmanKeyboard() {
     const kb = document.getElementById('hangman-keyboard');
     if (!kb) return;
-    kb.innerHTML = '';
+    kb.replaceChildren();
     'abcdefghijklmnopqrstuvwxyz'.split('').forEach(letter => {
         const btn = document.createElement('button');
         btn.className = 'hangman-key';
@@ -3915,7 +3928,7 @@ let kpopScore, kpopTotal, kpopCurrentIndex, kpopAnswered;
 
 async function initKpopEmoji() {
     const library = await loadKpopEmojiLibrary();
-    const shuffled = [...library].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleCopy(library);
 
     kpopScore = 0;
     kpopTotal = 0;
@@ -3977,11 +3990,11 @@ function renderKpopQuestion() {
 
     // Build 4 options: the correct answer + 3 random wrong answers
     const wrongPool = queue.filter((_, i) => i !== kpopCurrentIndex);
-    const wrongs = wrongPool.sort(() => Math.random() - 0.5).slice(0, 3);
-    const options = [item, ...wrongs].sort(() => Math.random() - 0.5);
+    const wrongs = shuffleCopy(wrongPool).slice(0, 3);
+    const options = shuffleCopy([item, ...wrongs]);
 
     const optionsEl = document.getElementById('kpop-options');
-    optionsEl.innerHTML = '';
+    optionsEl.replaceChildren();
     options.forEach(opt => {
         const btn = document.createElement('button');
         btn.className = 'kpop-opt-btn';
@@ -4137,7 +4150,7 @@ let kpopIdolScore, kpopIdolTotal, kpopIdolCurrentIndex, kpopIdolAnswered;
 
 async function initKpopIdol() {
     const library = await loadKpopIdolLibrary();
-    const shuffled = [...library].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleCopy(library);
 
     kpopIdolScore = 0;
     kpopIdolTotal = 0;
@@ -4199,11 +4212,11 @@ function renderKpopIdolQuestion() {
 
     // Build 4 options: the correct answer + 3 random wrong answers
     const wrongPool = queue.filter((_, i) => i !== kpopIdolCurrentIndex);
-    const wrongs = wrongPool.sort(() => Math.random() - 0.5).slice(0, 3);
-    const options = [item, ...wrongs].sort(() => Math.random() - 0.5);
+    const wrongs = shuffleCopy(wrongPool).slice(0, 3);
+    const options = shuffleCopy([item, ...wrongs]);
 
     const optionsEl = document.getElementById('idol-options');
-    optionsEl.innerHTML = '';
+    optionsEl.replaceChildren();
     options.forEach(opt => {
         const btn = document.createElement('button');
         btn.className = 'idol-opt-btn';
@@ -4489,7 +4502,7 @@ function buildChengyuQueue(categoryKey) {
     const pool = categoryKey === 'all'
         ? fullLibrary
         : fullLibrary.filter(item => item.category === categoryKey);
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleCopy(pool);
     const quizSize = Math.min(CHENGYU_QUIZ_SIZE, shuffled.length);
 
     window._chengyuPool = pool;
@@ -4646,11 +4659,11 @@ function renderChengyuQuestion() {
     // Build 4 options: the correct answer + 3 random wrong answers
     const optionPool = (window._chengyuPool && window._chengyuPool.length >= 4) ? window._chengyuPool : queue;
     const wrongPool = optionPool.filter(entry => entry.chengyu !== item.chengyu);
-    const wrongs = wrongPool.sort(() => Math.random() - 0.5).slice(0, 3);
-    const options = [item, ...wrongs].sort(() => Math.random() - 0.5);
+    const wrongs = shuffleCopy(wrongPool).slice(0, 3);
+    const options = shuffleCopy([item, ...wrongs]);
 
     const optionsEl = document.getElementById('cy-options');
-    optionsEl.innerHTML = '';
+    optionsEl.replaceChildren();
     options.forEach(opt => {
         const btn = document.createElement('button');
         btn.className = 'cy-opt-btn';

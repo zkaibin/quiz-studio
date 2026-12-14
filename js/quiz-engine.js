@@ -16,7 +16,7 @@
   }
 
   function clone(value) {
-    return JSON.parse(JSON.stringify(value));
+    return structuredClone(value);
   }
 
   function shuffleArray(array) {
@@ -672,7 +672,7 @@
     this._show('reviewSection');
     var reviewContainer = this._el('reviewContainer');
     if (!reviewContainer) return;
-    reviewContainer.innerHTML = '';
+    reviewContainer.replaceChildren();
 
     this.questions.forEach(function (question, index) {
       var userAnswer = this.answers[index];
