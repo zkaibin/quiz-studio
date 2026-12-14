@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ren Kai lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🥋</text></svg>">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./js/vendor/three/three.module.min.js",
+      "@pixiv/three-vrm": "./js/vendor/three-vrm/three-vrm.module.min.js"
+    }
+  }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #1c2430; color: #f8fafc; font-family: "Segoe UI", sans-serif; }
+    #stage { position: fixed; inset: 0; }
+    #bar {
+      position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 2;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      padding: 8px; border-radius: 12px; background: rgba(8, 12, 18, .82);
+    }
+    button {
+      min-height: 36px; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28);
+      background: #243044; color: #fff; font-weight: 700; cursor: pointer;
+    }
+    button.on { background: #0f766e; }
+    #readout { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+    label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div id="bar">
+    <button type="button" data-move="idle">Stance</button>
+    <button type="button" data-move="walk">Walk</button>
+    <button type="button" data-move="run">Run</button>
+    <button type="button" data-move="jab">Jab</button>
+    <button type="button" data-move="cross">Cross</button>
+    <button type="button" data-move="frontkick">Front kick</button>
+    <button type="button" data-move="roundhouse">Roundhouse</button>
+    <button type="button" data-move="block">Block</button>
+    <button type="button" data-move="hitreact">Hit react</button>
+    <button type="button" id="slow">Slow 0.25x</button>
+    <button type="button" id="all">Play all</button>
+    <label><input id="loop" type="checkbox" checked> Loop</label>
+    <div id="readout">Loading…</div>
+  </div>
+  <script type="module">
+    import * as THREE from './js/vendor/three/three.module.min.js';
+    import { loadVrmHero } from './js/realm-vrm-hero.js';
+    import { getAvatarPreset } from './js/realm-roster.js';
+
+    const MOVES = [
+      ['idle', 'Fighting stance', { horizSpeed: 0 }],
+      ['walk', 'Walk', { moving: true, horizSpeed: 4, moveSpeed: 0.7 }],
+      ['run', 'Run', { moving: true, sprint: true, horizSpeed: 8, moveSpeed: 1 }],
+      ['jab', 'Jab', { horizSpeed: 0 }],
+      ['cross', 'Cross', { horizSpeed: 0 }],
+      ['frontkick', 'Front kick', { horizSpeed: 0 }],
+      ['roundhouse', 'Roundhouse', { horizSpeed: 0 }],
+      ['block', 'Block', { horizSpeed: 0, guarding: true }],
+      ['hitreact', 'Hit react', { horizSpeed: 0 }]
+    ];
+    const KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Digit9: 8 };
+
+    const canvas = document.getElementById('stage');
+    const readout = document.getElementById('readout');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x8ea0b5);
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 40);
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3f3f46, 0.35));
+    const key = new THREE.DirectionalLight(0xfff4e5, 1.7);
+    key.position.set(2.2, 3.4, 2.4);
+    key.castShadow = true;
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xc7d7f0, 0.42);
+    fill.position.set(-2.4, 1.8, 1.2);
+    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0x9fd4ff, 0.7);
+    rim.position.set(-1.2, 2.2, -2.6);
+    scene.add(rim);
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(4, 48),
+      new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    scene.add(new THREE.GridHelper(8, 16, 0xcbd5e1, 0x64748b));
+
+    let yaw = 0.5;
+    let pitch = 0.28;
+    let dist = 3.4;
+    const look = new THREE.Vector3(0, 0.95, 0);
+    function placeCamera() {
+      const cp = Math.cos(pitch);
+      camera.position.set(Math.sin(yaw) * cp * dist, look.y + Math.sin(pitch) * dist, Math.cos(yaw) * cp * dist);
+      camera.lookAt(look);
+    }
+    placeCamera();
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointerup', () => { dragging = false; });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      yaw -= (e.clientX - lastX) * 0.008;
+      pitch = Math.max(-0.2, Math.min(1.1, pitch + (e.clientY - lastY) * 0.005));
+      lastX = e.clientX; lastY = e.clientY;
+      placeCamera();
+    });
+    canvas.addEventListener('wheel', (e) => { dist = Math.max(1.6, Math.min(7, dist + Math.sign(e.deltaY) * 0.25)); placeCamera(); }, { passive: true });
+
+    const hero = await loadVrmHero(getAvatarPreset('ren_kai'));
+    scene.add(hero.root);
+    let move = 0;
+    let slow = false;
+    let playAll = null;
+    function select(index, loop) {
+      move = index;
+      playAll = null;
+      const looping = loop ?? document.getElementById('loop').checked;
+      hero.setStrikeLoop(looping);
+      hero.setAnim(MOVES[index][0]);
+      document.querySelectorAll('#bar button[data-move]').forEach((btn, i) => btn.classList.toggle('on', i === index));
+    }
+    document.getElementById('bar').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-move]');
+      if (!btn) return;
+      select(MOVES.findIndex((row) => row[0] === btn.dataset.move));
+    });
+    document.getElementById('slow').addEventListener('click', (e) => {
+      slow = !slow;
+      e.currentTarget.classList.toggle('on', slow);
+    });
+    document.getElementById('all').addEventListener('click', () => {
+      playAll = { index: 0, left: 1.1 };
+      hero.setStrikeLoop(false);
+      hero.setAnim(MOVES[0][0]);
+      document.querySelectorAll('#bar button[data-move]').forEach((btn, i) => btn.classList.toggle('on', i === 0));
+    });
+    window.addEventListener('keydown', (e) => {
+      if (KEYS[e.code] != null) select(KEYS[e.code]);
+      if (e.code === 'Digit0') document.getElementById('slow').click();
+      if (e.code === 'Space') { e.preventDefault(); document.getElementById('all').click(); }
+    });
+    select(0, true);
+
+    function resize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    let last = performance.now();
+    let fps = 0;
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      fps = fps * 0.9 + (dt > 0 ? 1 / dt : 0) * 0.1;
+      const scale = slow ? 0.25 : 1;
+      if (playAll) {
+        playAll.left -= dt * scale;
+        if (playAll.left <= 0) {
+          playAll.index += 1;
+          if (playAll.index >= MOVES.length) playAll = null;
+          else {
+            playAll.left = MOVES[playAll.index][0] === 'walk' || MOVES[playAll.index][0] === 'run' ? 1.4 : 0.7;
+            hero.setAnim(MOVES[playAll.index][0]);
+            document.querySelectorAll('#bar button[data-move]').forEach((btn, i) => btn.classList.toggle('on', i === playAll.index));
+          }
+        }
+      }
+      const active = playAll ? playAll.index : move;
+      const spec = MOVES[active];
+      hero.animate(dt * scale, { forcePose: true, ...spec[2] });
+      readout.textContent = `${spec[1]} · ${Math.round(fps)} FPS${slow ? ' · 0.25x' : ''}`;
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
