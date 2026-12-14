@@ -5,33 +5,43 @@ export const TUTORIAL_STEPS = [
     id: 'walk',
     kicker: '1 of 5',
     title: 'Walk to the ring',
-    body: 'Press W, or hold the ground ahead. Walk into the golden ring.'
+    body: 'Press W, or hold the ground ahead. Walk into the golden ring.',
+    touch: 'Push the MOVE stick, or hold the ground ahead. Walk into the golden ring.'
   },
   {
     id: 'run',
     kicker: '2 of 5',
     title: 'Run',
-    body: 'Hold Shift and move. On a phone, push the stick all the way.'
+    body: 'Hold Shift and move. On a phone, push the stick all the way.',
+    touch: 'Push the MOVE stick all the way.'
   },
   {
     id: 'jump',
     kicker: '3 of 5',
     title: 'Jump',
-    body: 'Tap Space, or the JUMP button.'
+    body: 'Tap Space, or the JUMP button.',
+    touch: 'Tap the JUMP button.'
   },
   {
     id: 'fly',
     kicker: '4 of 5',
     title: 'Fly where you look',
-    body: 'Hold Space to take off. You fly the way the camera looks. A and D turn. Tap Space to land.'
+    body: 'Hold Space to take off. You fly the way the camera looks. A and D turn. Tap Space to land.',
+    touch: 'Hold JUMP to take off. You fly the way the camera looks. Drag the stick to turn. Tap JUMP to land.'
   },
   {
     id: 'dummy',
     kicker: '5 of 5',
     title: 'Hit the dummy',
-    body: 'Stand next to the training dummy and press J, or PUNCH.'
+    body: 'Stand next to the training dummy and press J, or PUNCH.',
+    touch: 'Stand next to the training dummy and tap PUNCH.'
   }
 ];
+
+export function tutorialCopy(id, touch) {
+  const info = tutorialInfo(id);
+  return touch && info.touch ? info.touch : info.body;
+}
 
 export function tutorialSkipped(progress) {
   return !!progress?.flags?.tutorialDone;

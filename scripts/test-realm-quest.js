@@ -403,7 +403,7 @@ async function main() {
   assert(PLAY_RADIUS >= 110 && PLAY_RADIUS <= 160, 'play radius hides the sea rim');
   assert(Math.hypot(phantom.x, phantom.z) < PLAY_RADIUS, 'phantom is inside the play radius');
 
-  const { exploreStart, tutorialSkipped, tutorialStep, nextTutorialStep, markTutorial, placeTrainingDummy } = await import('../js/realm-tutorial.js');
+  const { exploreStart, tutorialSkipped, tutorialStep, nextTutorialStep, markTutorial, placeTrainingDummy, tutorialCopy, TUTORIAL_STEPS } = await import('../js/realm-tutorial.js');
   let lesson = { flags: {}, completedMissions: [], wins: 0 };
   const lessonOrder = [];
   for (let i = 0; i < 5; i++) {
@@ -443,6 +443,28 @@ async function main() {
     { x: 0, z: 38 }
   );
   assert(Math.abs(far.z - 32) < 1, `a far save resumes near the goal (${far.z})`);
+  for (const step of TUTORIAL_STEPS) {
+    const touchCopy = tutorialCopy(step.id, true);
+    assert(!touchCopy.includes('Press W'), `touch lesson for ${step.id} does not say Press W`);
+    assert(touchCopy.length > 8, `touch lesson for ${step.id} has body text`);
+  }
+  assert(tutorialCopy('walk', false).includes('Press W'), 'keyboard lesson still names W');
+
+  const { exploreFogDensity, hitShakePixels, HIT_STOP_SEC, HIT_TEXT_MS } = await import('../js/realm-explore.js');
+  const fogSamples = [];
+  for (let i = 0; i < 30; i++) fogSamples.push(exploreFogDensity(0.0035, i % 2 === 0));
+  assert(fogSamples.every((d) => d === 0.0035), 'clearing fog density holds for 30 frames');
+  assert(exploreFogDensity(null, false) === 0.012, 'painted ground fog returns when the hold lifts');
+  assert(HIT_STOP_SEC >= 0.05 && HIT_STOP_SEC <= 0.08, 'hit-stop is 50–80 ms');
+  assert(HIT_TEXT_MS >= 400, 'damage text stays at least 400 ms');
+  assert(hitShakePixels(16) > 0 && hitShakePixels(16) <= 8, 'a short frame may shake by a few pixels');
+  assert(hitShakePixels(140) === 0, 'a frame over 100 ms skips the shake');
+
+  const { REALM_LIGHTING } = await import('../js/realm-planet.js');
+  const fill = REALM_LIGHTING.hemi + REALM_LIGHTING.ambient;
+  const ratio = REALM_LIGHTING.sun / fill;
+  assert(ratio > 3.6 && ratio < 4.4, `key-to-fill ratio is about 4:1 (${ratio.toFixed(2)})`);
+  assert(REALM_LIGHTING.rim >= 0.3, 'the cool rim light stays');
 
   const host = globalThis.window || globalThis;
   if (typeof host.addEventListener !== 'function') host.addEventListener = () => {};

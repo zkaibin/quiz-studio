@@ -70,6 +70,22 @@ export function substepSimulation(update, realDt) {
   if (last) Object.assign(last, edges);
   return last;
 }
+export const HIT_STOP_SEC = 0.065;
+export const HIT_TEXT_MS = 700;
+export const HIT_SHAKE_PX = 4;
+
+/** Painted-world fog, unless a zone is holding its own density. */
+export function exploreFogDensity(hold, flying) {
+  if (hold != null && Number.isFinite(hold)) return hold;
+  return flying ? 0.009 : 0.012;
+}
+
+/** Skip the shake when the last displayed frame was already a hitch. */
+export function hitShakePixels(frameMs, pixels = HIT_SHAKE_PX) {
+  if (!(frameMs >= 0) || frameMs > 100) return 0;
+  return pixels;
+}
+
 const FLY_ENTRY_ALT = 12;
 const FLY_FOV = 68;
 const BASE_FOV = 54;
@@ -148,7 +164,10 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   const tmpV2 = new THREE.Vector3();
   const FLY_STAMINA_MAX = 100;
   let flyStamina = FLY_STAMINA_MAX;
-  let shakeAmp = 0;
+  let shakePx = 0;
+  let shakePhase = 0;
+  let frameMs = 16;
+  let fogHold = null;
   let lastSafe = { x: playerRoot.position.x, z: playerRoot.position.z, y: playerRoot.position.y };
   let attack = null;
   const attackQueued = { id: null };
@@ -1231,7 +1250,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       camera.fov += (FLY_FOV - camera.fov) * Math.min(1, 4 * dt);
       camera.updateProjectionMatrix();
       const fog = sceneFog(world);
-      if (fog && fog.isFogExp2) fog.density = 0.009;
+      if (fog && fog.isFogExp2) fog.density = exploreFogDensity(fogHold, true);
     } else {
       camera.lookAt(
         playerRoot.position.x,
@@ -1241,12 +1260,19 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       camera.fov += ((zoom.fov + sprintKick) - camera.fov) * Math.min(1, 6 * dt);
       camera.updateProjectionMatrix();
       const fog = sceneFog(world);
-      if (fog && fog.isFogExp2) fog.density = 0.012;
+      if (fog && fog.isFogExp2) fog.density = exploreFogDensity(fogHold, false);
     }
-    if (shakeAmp > 0.001) {
-      camera.position.x += (Math.random() - 0.5) * shakeAmp;
-      camera.position.y += (Math.random() - 0.5) * shakeAmp * 0.65;
-      shakeAmp *= Math.max(0, 1 - dt * 10);
+    if (shakePx > 0.15 && frameMs <= 100) {
+      shakePhase += dt * 8 * Math.PI * 2;
+      const dist = Math.max(1.5, camera.position.distanceTo(playerRoot.position));
+      const viewH = (typeof window !== 'undefined' && window.innerHeight) || 800;
+      const worldPerPx = (2 * dist * Math.tan((camera.fov * Math.PI / 180) / 2)) / viewH;
+      const amp = shakePx * worldPerPx;
+      camera.position.x += Math.sin(shakePhase) * amp;
+      camera.position.y += Math.cos(shakePhase) * amp * 0.35;
+      shakePx *= Math.exp(-6 * dt);
+    } else if (frameMs > 100) {
+      shakePx = 0;
     }
 
     wasFlying = flying;
@@ -1314,7 +1340,15 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     lastSafe = { x, z, y };
   }
   function queueAttack(id = 'punch') { attackQueued.id = id; }
-  function bumpShake(amount = 0.2) { shakeAmp = Math.max(shakeAmp, amount); }
+  function noteFrame(ms) { frameMs = ms; }
+  function setFogHold(density) {
+    fogHold = density == null || !Number.isFinite(density) ? null : density;
+  }
+  function bumpShake(pixels = HIT_SHAKE_PX) {
+    const allowed = hitShakePixels(frameMs, pixels);
+    if (allowed <= 0) return;
+    shakePx = Math.max(shakePx, allowed);
+  }
   function bindAttack(btn) {
     if (!btn) return;
     btn.addEventListener('pointerdown', (e) => {
@@ -1384,7 +1418,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   return {
     update, setWorld, getWorld: () => activeWorld, setYaw, getYaw, requestFaceGoal, consumeFaceGoal, setViewMul, getFacing, syncCameraToFacing, resetView, setCharacter,
-    queueAttack, bindAttack, bumpShake,
+    queueAttack, bindAttack, bumpShake, noteFrame, setFogHold,
+    get hitStopFrameMs() { return frameMs; },
     getFlyStamina: () => flyStamina / FLY_STAMINA_MAX,
     bindStick, bindInteract, bindJump, bindFly, bindDescend, bindNavSurface,
     bindZoomControls, zoomIn, zoomOut, cycleZoom, getZoom: currentZoom,
