@@ -448,6 +448,80 @@ function sampleEuler(keys, t, fallback, ease) {
   return _qa.slerp(_qb, u);
 }
 
+function animeEyeMap() {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.fillStyle = '#f7f4ef';
+  g.beginPath();
+  g.ellipse(64, 70, 46, 40, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#1a120e';
+  g.lineWidth = 10;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(18, 46);
+  g.quadraticCurveTo(64, 18, 110, 46);
+  g.stroke();
+  g.fillStyle = '#0f766e';
+  g.beginPath();
+  g.arc(64, 74, 24, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#1a120e';
+  g.beginPath();
+  g.arc(64, 76, 12, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.arc(54, 64, 6, 0, Math.PI * 2);
+  g.arc(74, 68, 3, 0, Math.PI * 2);
+  g.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function styleRenKaiFace(vrm) {
+  const head = vrm.humanoid?.getRawBoneNode('head');
+  if (head) head.scale.multiplyScalar(1.08);
+  for (const name of ['left_lash', 'right_lash']) {
+    const lash = vrm.scene.getObjectByName(name);
+    if (lash) lash.visible = false;
+  }
+}
+
+function placeRenKaiEyes(vrm) {
+  const head = vrm.humanoid?.getRawBoneNode('head');
+  const map = animeEyeMap();
+  if (!head || !map || vrm.scene.getObjectByName('left_eye_decal')) return;
+  const geo = new THREE.PlaneGeometry(0.055, 0.044);
+  vrm.scene.updateMatrixWorld(true);
+  for (const name of ['left_eye', 'right_eye']) {
+    const old = vrm.scene.getObjectByName(name);
+    if (!old) continue;
+    old.visible = true;
+    const box = new THREE.Box3().setFromObject(old);
+    const center = box.getCenter(new THREE.Vector3());
+    center.x *= 0.8;
+    center.z = box.max.z + 0.04;
+    center.y += 0.128;
+    old.visible = false;
+    const eye = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      map, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide
+    }));
+    eye.name = `${name}_decal`;
+    eye.frustumCulled = false;
+    eye.renderOrder = 2;
+    vrm.scene.add(eye);
+    eye.position.copy(vrm.scene.worldToLocal(center.clone()));
+    eye.updateMatrixWorld(true);
+    head.attach(eye);
+  }
+}
+
 function calmMaterials(vrm) {
   vrm.scene.traverse((obj) => {
     if (!obj.isMesh) return;
@@ -504,9 +578,14 @@ export async function loadVrmHero(def = {}) {
         if (mat.rimColorFactor?.setRGB) mat.rimColorFactor.setRGB(0.72, 0.88, 1);
         if ('shadingToonyFactor' in mat) mat.shadingToonyFactor = 0.84;
         if ('outlineWidthFactor' in mat && mat.outlineWidthFactor > 0) mat.outlineWidthFactor = 0.0032;
+        if (/head/i.test(obj.name || '') && mat.shadeColorFactor?.copy && mat.color) {
+          mat.shadeColorFactor.copy(mat.color).multiplyScalar(0.55);
+          if ('shadingToonyFactor' in mat) mat.shadingToonyFactor = 0.92;
+        }
         mat.needsUpdate = true;
       }
     });
+    styleRenKaiFace(vrm);
   }
 
   const root = new THREE.Group();
@@ -969,6 +1048,10 @@ export async function loadVrmHero(def = {}) {
 
     vrm.update(dt);
     if (clipPlayed) writeBones(clipPose, poseClock, poseWeight);
+    if (renKai && !vrm.scene.getObjectByName('left_eye_decal')) {
+      root.userData.eyeFrame = (root.userData.eyeFrame || 0) + 1;
+      if (root.userData.eyeFrame >= 3) placeRenKaiEyes(vrm);
+    }
   }
 
   function dispose() {

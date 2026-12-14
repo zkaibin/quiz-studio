@@ -15,20 +15,34 @@
   </script>
   <style>
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: #1c2430; color: #f8fafc; font-family: "Segoe UI", sans-serif; }
-    #stage { position: fixed; inset: 0; }
+    html, body {
+      margin: 0; height: 100%; height: 100dvh; background: #1c2430; color: #f8fafc;
+      font-family: "Segoe UI", sans-serif;
+    }
+    body {
+      display: flex; flex-direction: column; min-height: 100dvh; overflow: hidden;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+    #stage { flex: 1 1 auto; min-height: 0; width: 100%; display: block; touch-action: none; }
     #bar {
-      position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 2;
-      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-      padding: 8px; border-radius: 12px; background: rgba(8, 12, 18, .82);
+      flex: 0 0 auto; display: grid; grid-template-rows: auto auto; grid-auto-flow: column;
+      grid-auto-columns: max-content; gap: 6px; overflow: auto; align-items: center;
+      padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+      background: rgba(8, 12, 18, .94); max-height: 6.6rem;
     }
     button {
-      min-height: 36px; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28);
+      min-height: 40px; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28);
       background: #243044; color: #fff; font-weight: 700; cursor: pointer;
     }
     button.on { background: #0f766e; }
-    #readout { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
-    label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+    #readout { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+    label { display: flex; align-items: center; gap: 6px; font-size: 14px; min-height: 40px; }
+    @media (orientation: landscape) and (max-height: 520px) {
+      #bar { display: flex; flex-wrap: nowrap; max-height: 3.4rem; }
+      button, label { flex: 0 0 auto; }
+    }
   </style>
 </head>
 <body>
@@ -45,6 +59,7 @@
     <button type="button" data-move="hitreact">Hit react</button>
     <button type="button" id="slow">Slow 0.25x</button>
     <button type="button" id="all">Play all</button>
+    <button type="button" id="reset">Reset view</button>
     <label><input id="loop" type="checkbox" checked> Loop</label>
     <div id="readout">Loading…</div>
   </div>
@@ -96,29 +111,93 @@
     scene.add(ground);
     scene.add(new THREE.GridHelper(8, 16, 0xcbd5e1, 0x64748b));
 
-    let yaw = 0.5;
-    let pitch = 0.28;
-    let dist = 3.4;
-    const look = new THREE.Vector3(0, 0.95, 0);
+    const home = { yaw: 0.4, pitch: 0.18 };
+    let yaw = home.yaw;
+    let pitch = home.pitch;
+    let userZoom = 1;
+    let fitDist = 3.2;
+    const look = new THREE.Vector3(0, 0.9, 0);
+    function neededDist(size) {
+      const vFov = camera.fov * Math.PI / 180;
+      const aspect = Math.max(0.2, camera.aspect);
+      const margin = 1.18;
+      const halfH = size.y * margin * 0.5;
+      const halfW = Math.max(size.x, size.z) * margin * 0.5;
+      const tan = Math.tan(vFov / 2);
+      return Math.max(halfH / tan, halfW / (tan * aspect));
+    }
     function placeCamera() {
       const cp = Math.cos(pitch);
-      camera.position.set(Math.sin(yaw) * cp * dist, look.y + Math.sin(pitch) * dist, Math.cos(yaw) * cp * dist);
+      const d = Math.max(1.2, fitDist * userZoom);
+      camera.position.set(look.x + Math.sin(yaw) * cp * d, look.y + Math.sin(pitch) * d, look.z + Math.cos(yaw) * cp * d);
       camera.lookAt(look);
     }
-    placeCamera();
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointerup', () => { dragging = false; });
+    function measureBody() {
+      hero.root.updateWorldMatrix(true, true);
+      const box = new THREE.Box3().setFromObject(hero.root);
+      return { size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) };
+    }
+    function refit() {
+      const { size, center } = measureBody();
+      const padded = size.clone();
+      padded.y *= 1.22;
+      padded.x = Math.max(padded.x * 1.7, padded.y * 0.7);
+      padded.z = padded.x;
+      look.copy(center);
+      fitDist = neededDist(padded);
+      placeCamera();
+    }
+    const faceShot = new URLSearchParams(location.search).has('face');
+    function holdFrame() {
+      const { size, center } = measureBody();
+      if (faceShot) {
+        look.set(0, center.y + size.y * 0.32, 0);
+        userZoom = 0.38;
+        pitch = 0.02;
+        placeCamera();
+        return;
+      }
+      look.lerp(center, 0.2);
+      const need = neededDist(size) * 1.06;
+      if (need > fitDist) fitDist = need;
+      placeCamera();
+    }
+    const pointers = new Map();
+    let pinch = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinch = Math.hypot(a.x - b.x, a.y - b.y);
+      }
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointerup', (e) => pointers.delete(e.pointerId));
+    canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
     canvas.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      yaw -= (e.clientX - lastX) * 0.008;
-      pitch = Math.max(-0.2, Math.min(1.1, pitch + (e.clientY - lastY) * 0.005));
-      lastX = e.clientX; lastY = e.clientY;
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size >= 2) {
+        const [a, b] = [...pointers.values()];
+        const next = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch > 0) userZoom = Math.max(0.45, Math.min(2.4, userZoom * (pinch / next)));
+        pinch = next;
+        placeCamera();
+        return;
+      }
+      yaw -= (e.clientX - prev.x) * 0.008;
+      pitch = Math.max(-0.15, Math.min(1.05, pitch + (e.clientY - prev.y) * 0.005));
       placeCamera();
     });
-    canvas.addEventListener('wheel', (e) => { dist = Math.max(1.6, Math.min(7, dist + Math.sign(e.deltaY) * 0.25)); placeCamera(); }, { passive: true });
+    canvas.addEventListener('wheel', (e) => {
+      userZoom = Math.max(0.45, Math.min(2.4, userZoom + Math.sign(e.deltaY) * 0.08));
+      placeCamera();
+    }, { passive: true });
+    document.getElementById('reset').addEventListener('click', () => {
+      yaw = home.yaw; pitch = home.pitch; userZoom = 1;
+      refit();
+    });
 
     const hero = await loadVrmHero(getAvatarPreset('ren_kai'));
     scene.add(hero.root);
@@ -156,11 +235,12 @@
     select(0, true);
 
     function resize() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = canvas.clientWidth;
+      const h = Math.max(1, canvas.clientHeight);
       renderer.setSize(w, h, false);
-      camera.aspect = w / Math.max(1, h);
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      refit();
     }
     resize();
     window.addEventListener('resize', resize);
@@ -186,6 +266,7 @@
       const active = playAll ? playAll.index : move;
       const spec = MOVES[active];
       hero.animate(dt * scale, { forcePose: true, ...spec[2] });
+      holdFrame();
       readout.textContent = `${spec[1]} · ${Math.round(fps)} FPS${slow ? ' · 0.25x' : ''}`;
       renderer.render(scene, camera);
       requestAnimationFrame(frame);
