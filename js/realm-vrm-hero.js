@@ -256,6 +256,131 @@ const WORLD_POSES = {
   }
 };
 
+const REN_KAI_GUARD = {
+  duration: 1.2,
+  ease: true,
+  bones: {
+    hips: [[0, 0.04, 0.06, 0], [0.6, 0.07, 0.06, 0], [1.2, 0.04, 0.06, 0]],
+    spine: [[0, 0.06, -0.06, 0], [0.6, 0.09, -0.06, 0], [1.2, 0.06, -0.06, 0]],
+    leftUpperArm: [[0, -1.32, 0.12, -0.42], [0.6, -1.38, 0.14, -0.48], [1.2, -1.32, 0.12, -0.42]],
+    rightUpperArm: [[0, -1.34, -0.08, 0.36], [0.6, -1.4, -0.1, 0.42], [1.2, -1.34, -0.08, 0.36]],
+    leftLowerArm: [[0, -1.05, 0, 0], [0.6, -1.18, 0, 0], [1.2, -1.05, 0, 0]],
+    rightLowerArm: [[0, -0.95, 0, 0], [0.6, -1.08, 0, 0], [1.2, -0.95, 0, 0]]
+  }
+};
+
+const REN_KAI_POSES = {
+  ...WORLD_POSES,
+  idle: REN_KAI_GUARD,
+  guard: REN_KAI_GUARD,
+  block: REN_KAI_GUARD,
+  walk: {
+    duration: 0.92,
+    ease: true,
+    bones: {
+      leftUpperArm: [[0, -1.2, 0, -0.62], [0.46, -1.2, 0, 0.62], [0.92, -1.2, 0, -0.62]],
+      rightUpperArm: [[0, -1.2, 0, -0.62], [0.46, -1.2, 0, 0.62], [0.92, -1.2, 0, -0.62]],
+      leftLowerArm: [[0, -0.35, 0, 0], [0.46, -0.7, 0, 0], [0.92, -0.35, 0, 0]],
+      rightLowerArm: [[0, -0.7, 0, 0], [0.46, -0.35, 0, 0], [0.92, -0.7, 0, 0]],
+      leftUpperLeg: [[0, 0.72, 0, 0], [0.46, -0.15, 0, 0], [0.92, 0.72, 0, 0]],
+      rightUpperLeg: [[0, -0.15, 0, 0], [0.46, 0.72, 0, 0], [0.92, -0.15, 0, 0]],
+      leftLowerLeg: [[0, 0.15, 0, 0], [0.23, 0.85, 0, 0], [0.46, 0.2, 0, 0], [0.92, 0.15, 0, 0]],
+      rightLowerLeg: [[0, 0.2, 0, 0], [0.46, 0.15, 0, 0], [0.69, 0.85, 0, 0], [0.92, 0.2, 0, 0]],
+      hips: [[0, 0.03, 0.12, 0], [0.46, 0.03, -0.12, 0], [0.92, 0.03, 0.12, 0]],
+      spine: [[0, 0.08, -0.14, 0], [0.46, 0.08, 0.14, 0], [0.92, 0.08, -0.14, 0]]
+    }
+  },
+  run: {
+    duration: 0.52,
+    ease: true,
+    bones: {
+      leftUpperArm: [[0, -1.15, 0, -0.85], [0.26, -1.15, 0, 0.85], [0.52, -1.15, 0, -0.85]],
+      rightUpperArm: [[0, -1.15, 0, -0.85], [0.26, -1.15, 0, 0.85], [0.52, -1.15, 0, -0.85]],
+      leftLowerArm: [[0, -0.45, 0, 0], [0.26, -1.05, 0, 0], [0.52, -0.45, 0, 0]],
+      rightLowerArm: [[0, -1.05, 0, 0], [0.26, -0.45, 0, 0], [0.52, -1.05, 0, 0]],
+      leftUpperLeg: [[0, 1.05, 0, 0], [0.26, -0.35, 0, 0], [0.52, 1.05, 0, 0]],
+      rightUpperLeg: [[0, -0.35, 0, 0], [0.26, 1.05, 0, 0], [0.52, -0.35, 0, 0]],
+      leftLowerLeg: [[0, 0.2, 0, 0], [0.13, 1.15, 0, 0], [0.26, 0.25, 0, 0], [0.52, 0.2, 0, 0]],
+      rightLowerLeg: [[0, 0.25, 0, 0], [0.26, 0.2, 0, 0], [0.39, 1.15, 0, 0], [0.52, 0.25, 0, 0]],
+      hips: [[0, 0.1, 0.16, 0], [0.26, 0.1, -0.16, 0], [0.52, 0.1, 0.16, 0]],
+      spine: [[0, 0.18, -0.18, 0], [0.26, 0.18, 0.18, 0], [0.52, 0.18, -0.18, 0]]
+    }
+  },
+  punch: {
+    duration: 0.42,
+    ease: true,
+    bones: {
+      rightUpperArm: [[0, -1.15, 0.2, -0.7], [0.08, -1.25, 0.35, -0.95], [0.16, -0.32, -0.1, 1.2], [0.3, -0.45, 0, 0.7], [0.42, -1.08, -0.1, 0.42]],
+      rightLowerArm: [[0, -1.25, 0, 0], [0.08, -1.45, 0, 0], [0.16, -0.06, 0, 0], [0.3, -0.35, 0, 0], [0.42, -1.05, 0, 0]],
+      leftUpperArm: [[0, -1.0, 0.2, -0.5], [0.16, -0.85, 0.35, -0.7], [0.42, -1.05, 0.15, -0.55]],
+      leftLowerArm: [[0, -1.1, 0, 0], [0.16, -1.2, 0, 0], [0.42, -1.15, 0, 0]],
+      hips: [[0, 0.04, -0.18, 0], [0.16, 0.1, 0.42, 0], [0.42, 0.04, 0.06, 0]],
+      spine: [[0, 0.06, -0.28, 0], [0.16, 0.08, 0.5, 0], [0.42, 0.1, -0.08, 0]]
+    }
+  },
+  kick: {
+    duration: 0.5,
+    ease: true,
+    bones: {
+      rightUpperLeg: [[0, -0.05, 0, 0], [0.12, -0.45, 0, 0.15], [0.24, -1.2, 0, 0], [0.38, -0.35, 0, 0], [0.5, 0, 0, 0]],
+      rightLowerLeg: [[0, 0.15, 0, 0], [0.12, 1.55, 0, 0], [0.24, 0.08, 0, 0], [0.38, 0.45, 0, 0], [0.5, 0.12, 0, 0]],
+      leftUpperLeg: [[0, 0.08, 0, 0], [0.24, 0.16, 0, -0.12], [0.5, 0.04, 0, 0]],
+      leftLowerLeg: [[0, 0.12, 0, 0], [0.24, 0.18, 0, 0], [0.5, 0.1, 0, 0]],
+      hips: [[0, 0.04, 0.04, 0], [0.24, -0.08, 0, -0.18], [0.5, 0.04, 0.06, 0]],
+      spine: [[0, 0.06, 0, 0], [0.24, 0.12, 0, 0.12], [0.5, 0.1, -0.08, 0]],
+      leftUpperArm: [[0, -1.05, 0.1, -0.5], [0.24, -0.9, 0.2, -0.85], [0.5, -1.05, 0.15, -0.55]],
+      rightUpperArm: [[0, -1.08, 0, 0.4], [0.24, -1.15, 0, 0.15], [0.5, -1.08, -0.1, 0.42]]
+    }
+  },
+  jab: {
+    duration: 0.36,
+    ease: true,
+    bones: {
+      leftUpperArm: [[0, -1.05, 0.15, -0.55], [0.08, -1.2, 0.4, -0.85], [0.16, -0.4, 0.05, -1.15], [0.28, -0.7, 0.1, -0.7], [0.36, -1.05, 0.15, -0.55]],
+      leftLowerArm: [[0, -1.15, 0, 0], [0.08, -1.4, 0, 0], [0.16, -0.08, 0, 0], [0.28, -0.55, 0, 0], [0.36, -1.15, 0, 0]],
+      rightUpperArm: [[0, -1.08, -0.1, 0.42], [0.16, -1.0, 0.15, 0.55], [0.36, -1.08, -0.1, 0.42]],
+      rightLowerArm: [[0, -1.05, 0, 0], [0.16, -1.15, 0, 0], [0.36, -1.05, 0, 0]],
+      hips: [[0, 0.04, 0.08, 0], [0.16, 0.06, -0.28, 0], [0.36, 0.04, 0.06, 0]],
+      spine: [[0, 0.1, -0.06, 0], [0.16, 0.08, -0.32, 0], [0.36, 0.1, -0.08, 0]]
+    }
+  },
+  roundhouse: {
+    duration: 0.62,
+    ease: true,
+    bones: {
+      rightUpperLeg: [[0, 0.05, 0, 0], [0.16, -1.15, 0, 0.35], [0.32, -0.35, 0.2, 1.15], [0.48, -0.4, 0, 0.3], [0.62, 0, 0, 0]],
+      rightLowerLeg: [[0, 0.12, 0, 0], [0.16, 1.7, 0, 0], [0.32, 0.55, 0, 0], [0.48, 0.7, 0, 0], [0.62, 0.12, 0, 0]],
+      leftUpperLeg: [[0, 0.1, 0, 0], [0.32, 0.22, 0, -0.25], [0.62, 0.05, 0, 0]],
+      leftLowerLeg: [[0, 0.15, 0, 0], [0.32, 0.35, 0, 0], [0.62, 0.12, 0, 0]],
+      hips: [[0, 0.04, 0.05, 0], [0.16, 0.1, -0.2, 0], [0.32, -0.05, 0.55, 0.15], [0.62, 0.04, 0.06, 0]],
+      spine: [[0, 0.08, 0, 0], [0.32, 0.16, -0.35, 0], [0.62, 0.1, -0.08, 0]],
+      leftUpperArm: [[0, -1.05, 0.15, -0.55], [0.32, -0.85, 0.3, -0.9], [0.62, -1.05, 0.15, -0.55]],
+      rightUpperArm: [[0, -1.08, -0.1, 0.42], [0.32, -1.2, 0.1, 0.2], [0.62, -1.08, -0.1, 0.42]]
+    }
+  },
+  hit: {
+    duration: 0.4,
+    ease: true,
+    bones: {
+      spine: [[0, 0.08, 0, 0], [0.08, -0.42, 0.2, 0], [0.22, -0.18, 0.08, 0], [0.4, 0.1, -0.08, 0]],
+      hips: [[0, 0.04, 0.06, 0], [0.08, -0.06, 0.12, 0], [0.4, 0.04, 0.06, 0]],
+      leftUpperArm: [[0, -1.05, 0.15, -0.55], [0.08, -0.7, 0.2, -0.7], [0.4, -1.05, 0.15, -0.55]],
+      rightUpperArm: [[0, -1.08, -0.1, 0.42], [0.08, -0.65, 0.1, 0.7], [0.4, -1.08, -0.1, 0.42]],
+      head: [[0, 0, 0, 0], [0.08, -0.25, 0.15, 0], [0.4, 0, 0, 0]]
+    }
+  }
+};
+REN_KAI_POSES.cross = REN_KAI_POSES.punch;
+REN_KAI_POSES.frontkick = REN_KAI_POSES.kick;
+REN_KAI_POSES.hitreact = REN_KAI_POSES.hit;
+
+const STRIKE_POSES = ['punch', 'kick', 'special', 'dash', 'hit', 'jab', 'cross', 'frontkick', 'roundhouse', 'hitreact'];
+
+function posesFor(def) {
+  const url = def?.visual?.vrm || '';
+  return url.includes('ren-kai') ? REN_KAI_POSES : WORLD_POSES;
+}
+
 function neutralEuler(boneName) {
   if (boneName === 'leftUpperArm') return [-1.5, 0, -0.08];
   if (boneName === 'rightUpperArm') return [-1.5, 0, 0.08];
@@ -308,14 +433,16 @@ const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
 const _qc = new THREE.Quaternion();
 
-function sampleEuler(keys, t, fallback) {
+function sampleEuler(keys, t, fallback, ease) {
   const series = keys || [[0, fallback[0], fallback[1], fallback[2]]];
+  series.ease = !!ease;
   let i = 0;
   while (i < series.length - 1 && series[i + 1][0] <= t) i += 1;
   const a = series[i];
   const b = series[Math.min(series.length - 1, i + 1)];
   const span = Math.max(0.0001, b[0] - a[0]);
-  const u = THREE.MathUtils.clamp((t - a[0]) / span, 0, 1);
+  let u = THREE.MathUtils.clamp((t - a[0]) / span, 0, 1);
+  if (series.ease) u = u * u * (3 - 2 * u);
   eulerQuat(a[1], a[2], a[3], _qa);
   eulerQuat(b[1], b[2], b[3], _qb);
   return _qa.slerp(_qb, u);
@@ -369,6 +496,18 @@ export async function loadVrmHero(def = {}) {
     }
   });
   applyPalette(vrm, visual);
+  if ((visual.vrm || '').includes('ren-kai')) {
+    vrm.scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      for (const mat of matsOf(obj)) {
+        if ('rimLightingMixFactor' in mat) mat.rimLightingMixFactor = 0.42;
+        if (mat.rimColorFactor?.setRGB) mat.rimColorFactor.setRGB(0.72, 0.88, 1);
+        if ('shadingToonyFactor' in mat) mat.shadingToonyFactor = 0.84;
+        if ('outlineWidthFactor' in mat && mat.outlineWidthFactor > 0) mat.outlineWidthFactor = 0.0032;
+        mat.needsUpdate = true;
+      }
+    });
+  }
 
   const root = new THREE.Group();
   root.name = def.name || 'vrm-hero';
@@ -406,8 +545,10 @@ export async function loadVrmHero(def = {}) {
   }
   const mixer = new THREE.AnimationMixer(vrm.scene);
   root.userData.mixer = mixer;
+  const POSES = posesFor(def);
+  const renKai = (visual.vrm || '').includes('ren-kai');
   const poseClips = new Map();
-  for (const [name, spec] of Object.entries(WORLD_POSES)) {
+  for (const [name, spec] of Object.entries(POSES)) {
     const tracks = [];
     for (const [boneName, node] of Object.entries(poseNodes)) {
       if (!node) continue;
@@ -429,15 +570,17 @@ export async function loadVrmHero(def = {}) {
   let clipKey = '';
   let poseClock = 0;
   function writeBones(name, time, weight = 1) {
-    const spec = WORLD_POSES[name] || WORLD_POSES.idle;
-    const looped = ['punch', 'kick', 'special', 'dash', 'hit'].includes(name)
-      ? Math.min(time, spec.duration)
-      : ((time % spec.duration) + spec.duration) % spec.duration;
+    const spec = POSES[name] || POSES.idle;
+    const duration = spec.duration || 1;
+    const holdEnd = STRIKE_POSES.includes(name) && !loopStrikes;
+    const looped = holdEnd
+      ? Math.min(time, duration)
+      : ((time % duration) + duration) % duration;
     const blend = Math.max(0, Math.min(1, weight));
     for (const [boneName, node] of Object.entries(poseNodes)) {
       if (!node) continue;
       const fallback = neutralEuler(boneName);
-      const full = sampleEuler(spec.bones[boneName], looped, fallback);
+      const full = sampleEuler(spec.bones[boneName], looped, fallback, !!spec.ease);
       _qc.copy(full);
       if (blend < 0.999) {
         eulerQuat(fallback[0], fallback[1], fallback[2], _qb);
@@ -569,6 +712,7 @@ export async function loadVrmHero(def = {}) {
   let stride = 0;
   let powerOn = false;
   let powerAmt = 0;
+  let loopStrikes = false;
 
   function setExpr(name, value) {
     vrm.expressionManager?.setValue(name, value);
@@ -583,7 +727,7 @@ export async function loadVrmHero(def = {}) {
     if (anim !== name) {
       anim = name;
       animT = 0;
-      if (name === 'punch' || name === 'kick' || name === 'special' || name === 'dash') attackT = 0;
+      if (STRIKE_POSES.includes(name) || name === 'dash') attackT = 0;
     }
   }
 
@@ -621,7 +765,7 @@ export async function loadVrmHero(def = {}) {
     const gait = horiz <= GAIT_DEAD ? 0 : Math.min(1, (horiz - GAIT_DEAD) / 2.6);
 
     let pose = anim;
-    if (!['punch', 'kick', 'special', 'dash', 'hit', 'victory'].includes(anim)) {
+    if (!state.forcePose && !STRIKE_POSES.includes(anim) && anim !== 'victory') {
       if (flying) pose = 'fly';
       else if (airborne) pose = 'jump';
       else if (guarding) pose = 'guard';
@@ -633,9 +777,13 @@ export async function loadVrmHero(def = {}) {
     const clipPose = powerOn && (pose === 'idle' || pose === 'victory') ? 'dawn' : pose;
     const poseWeight = (pose === 'walk' || pose === 'run') ? gait : 1;
     const clipPlayed = playClip(clipPose, dt, poseWeight);
-    if (clipPlayed && ['punch', 'kick', 'special', 'dash', 'hit'].includes(pose)) {
-      const limit = pose === 'kick' ? 0.42 : pose === 'special' ? 0.55 : pose === 'dash' ? 0.32 : 0.38;
+    if (clipPlayed && STRIKE_POSES.includes(pose) && !loopStrikes) {
+      const limit = (POSES[pose] && POSES[pose].duration) || 0.4;
       if (attackT >= limit) setAnim(gait > 0.02 ? (horiz > 6 || sprint ? 'run' : 'walk') : 'idle');
+    }
+    if (renKai && hips && (pose === 'idle' || pose === 'guard' || pose === 'block')) {
+      const bounce = (Math.sin(animT * 3.6) * 0.5 + 0.5) * 0.016;
+      hips.position.y = hipRest.y + bounce;
     }
     let shout = 0;
     if (!clipPlayed) {
@@ -880,6 +1028,7 @@ export async function loadVrmHero(def = {}) {
     kind: 'vrm',
     vrmUrl: url,
     figure: visual.figure || 'masculine',
+    setStrikeLoop(on) { loopStrikes = !!on; },
     get anim() { return anim; },
     get power() { return powerOn; }
   };
