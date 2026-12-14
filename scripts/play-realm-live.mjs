@@ -46,6 +46,95 @@ const fallback = await page.evaluate(() => {
 console.log('fallbackVisible', fallback);
 if (fallback !== 0) throw new Error(`fallback mesh still visible (${fallback})`);
 
+async function readHudGates() {
+  return page.evaluate(() => {
+    const rect = (el) => {
+      if (!el || el.hidden) return null;
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || r.width < 2 || r.height < 2) return null;
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    };
+    const overlap = (a, b) => !!(a && b && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t);
+    const dbg = window.__realmDebug;
+    const p = dbg.playerRoot.position;
+    const cam = dbg.camera;
+    const samples = [
+      [p.x, p.y + 0.05, p.z],
+      [p.x, p.y + 1.75, p.z],
+      [p.x + 0.4, p.y + 0.9, p.z],
+      [p.x - 0.4, p.y + 0.9, p.z]
+    ];
+    let l = Infinity; let t = Infinity; let r = -Infinity; let b = -Infinity;
+    for (const [x, y, z] of samples) {
+      const v = p.clone();
+      v.set(x, y, z);
+      v.project(cam);
+      if (v.z > 1) continue;
+      const sx = (v.x * 0.5 + 0.5) * innerWidth;
+      const sy = (-v.y * 0.5 + 0.5) * innerHeight;
+      l = Math.min(l, sx); r = Math.max(r, sx);
+      t = Math.min(t, sy); b = Math.max(b, sy);
+    }
+    const hero = { l, t, r, b };
+    const pill = rect(document.querySelector('.waypoint-hud'));
+    const talk = rect(document.getElementById('interact-prompt'));
+    const lesson = rect(document.querySelector('.tutorial-banner'));
+    const summary = rect(document.getElementById('hud-mission-summary'));
+    const touch = document.getElementById('touch-controls');
+    return {
+      vw: innerWidth,
+      vh: innerHeight,
+      pillHero: overlap(pill, hero),
+      pillTalk: overlap(pill, talk),
+      lessonSummary: overlap(lesson, summary),
+      lessonText: document.getElementById('tutorial-body')?.textContent || '',
+      touchShown: !!(touch && getComputedStyle(touch).display !== 'none'),
+      summaryInside: !!(summary && summary.t >= 0 && summary.b <= innerHeight && summary.l >= 0 && summary.r <= innerWidth)
+    };
+  });
+}
+
+await page.waitForTimeout(400);
+const deskHud = await readHudGates();
+console.log('gate1280', JSON.stringify(deskHud));
+if (deskHud.pillHero || deskHud.pillTalk) throw new Error(`pill covers the hero or the prompt at 1280 ${JSON.stringify(deskHud)}`);
+if (deskHud.lessonSummary || !deskHud.summaryInside) throw new Error(`lesson covers the mission at 1280 ${JSON.stringify(deskHud)}`);
+await page.screenshot({ path: `${OUT}/phase1-1280-after.png` });
+
+const fogHeld = await page.evaluate(() => {
+  const dbg = window.__realmDebug;
+  dbg.scene.fog.density = 0.0035;
+  dbg.explorer.setFogHold(0.0035);
+  const samples = [];
+  for (let i = 0; i < 30; i++) {
+    dbg.explorer.update(0);
+    samples.push(dbg.scene.fog.density);
+  }
+  dbg.explorer.setFogHold(null);
+  dbg.scene.fog.density = 0.012;
+  return samples.every((d) => Math.abs(d - 0.0035) < 1e-6);
+});
+console.log('fogHeld30', fogHeld);
+if (!fogHeld) throw new Error('clearing fog density did not hold for 30 frames');
+
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForFunction(() => {
+  const body = document.getElementById('tutorial-body')?.textContent || '';
+  const touch = document.getElementById('touch-controls');
+  const shown = !!(touch && getComputedStyle(touch).display !== 'none');
+  return shown && body.length > 0 && !body.includes('Press W');
+}, null, { timeout: 8000 });
+const phoneHud = await readHudGates();
+console.log('gate390', JSON.stringify(phoneHud));
+if (phoneHud.pillHero || phoneHud.pillTalk) throw new Error(`pill covers the hero or the prompt at 390 ${JSON.stringify(phoneHud)}`);
+if (!phoneHud.touchShown || phoneHud.lessonText.includes('Press W')) {
+  throw new Error(`touch lesson still says Press W ${JSON.stringify(phoneHud)}`);
+}
+await page.screenshot({ path: `${OUT}/phase1-390-after.png` });
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(300);
+
 const yawBefore = await page.evaluate(() => {
   const dbg = window.__realmDebug;
   const guide = dbg.world.markers.guide.position;
@@ -228,6 +317,61 @@ if (!dummy.visible) throw new Error('training dummy is not visible after steps 1
 if (!(dummy.dist <= 4)) throw new Error(`dummy is ${dummy.dist} U from the player`);
 if (Math.abs(dummy.rotX) > 0.2) throw new Error(`dummy is tipped (rotX ${dummy.rotX})`);
 await page.screenshot({ path: `${OUT}/live-dummy-after-steps.png` });
+
+const hitFeel = await page.evaluate(() => {
+  const dbg = window.__realmDebug;
+  const dummy = dbg.world.trainingDummy;
+  const p = dbg.playerRoot.position;
+  const y = dbg.world.groundY(p.x, p.z - 1.2);
+  dummy.position.set(p.x, y, p.z - 1.2);
+  dummy.userData.hits = 0;
+  dummy.visible = true;
+  dbg.explorer.noteFrame(16);
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ', key: 'j', bubbles: true }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyJ', key: 'j', bubbles: true }));
+  for (let i = 0; i < 20 && !(dummy.userData.hits > 0); i++) dbg.explorer.update(1 / 60);
+  const before = dbg.camera.position.clone();
+  dbg.explorer.update(0);
+  const dist = Math.max(1.5, dbg.camera.position.distanceTo(dbg.playerRoot.position));
+  const worldPerPx = (2 * dist * Math.tan((dbg.camera.fov * Math.PI / 180) / 2)) / innerHeight;
+  const pop = document.querySelector('.hit-pop');
+  return {
+    hits: dummy.userData.hits || 0,
+    text: pop?.textContent || '',
+    px: dbg.camera.position.distanceTo(before) / worldPerPx
+  };
+});
+await page.waitForTimeout(200);
+const hitLater = await page.evaluate(() => {
+  const pop = document.querySelector('.hit-pop');
+  if (!pop) return null;
+  return { text: pop.textContent, opacity: Number(getComputedStyle(pop).opacity) };
+});
+console.log('hitFeel', JSON.stringify({ hitFeel, hitLater }));
+if (!(hitFeel.hits >= 1) || !hitLater || !hitLater.text || !(hitLater.opacity > 0.2)) {
+  throw new Error(`damage text missing 200 ms after a hit ${JSON.stringify({ hitFeel, hitLater })}`);
+}
+if (hitFeel.px > 8) throw new Error(`camera moved ${hitFeel.px.toFixed(1)} px during the hit`);
+
+const miss = await page.evaluate(() => {
+  const dbg = window.__realmDebug;
+  const dummy = dbg.world.trainingDummy;
+  for (let i = 0; i < 24; i++) dbg.explorer.update(1 / 60);
+  dummy.position.set(dummy.position.x + 30, dummy.position.y, dummy.position.z);
+  document.querySelectorAll('.hit-pop').forEach((el) => el.remove());
+  const before = dbg.hitStopLeft;
+  dbg.explorer.noteFrame(16);
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ', key: 'j', bubbles: true }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyJ', key: 'j', bubbles: true }));
+  for (let i = 0; i < 20; i++) dbg.explorer.update(1 / 60);
+  return {
+    text: document.querySelector('.hit-pop')?.textContent || '',
+    before,
+    stop: dbg.hitStopLeft
+  };
+});
+console.log('missFeel', JSON.stringify(miss));
+if (miss.text || miss.stop > miss.before + 0.001) throw new Error(`a miss showed feedback ${JSON.stringify(miss)}`);
 
 await page.evaluate(() => {
   const dbg = window.__realmDebug;

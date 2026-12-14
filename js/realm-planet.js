@@ -14,6 +14,13 @@ import {
 } from './realm-three-live.js';
 import { createCollisionWorld } from './realm-collision.js';
 
+export const REALM_LIGHTING = Object.freeze({
+  sun: 1.72,
+  hemi: 0.32,
+  ambient: 0.11,
+  rim: 0.35
+});
+
 function yieldFrame() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -356,9 +363,10 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   scene.background = new THREE.Color(0x87b8d8);
   scene.fog = new THREE.FogExp2(0xb7d4e4, 0.012);
 
-  const hemi = new THREE.HemisphereLight(0xc9e4ff, 0x4a5d3a, 0.85);
+  // Key 1.72 against fill 0.32 + 0.11 is 4:1. The cool rim stays.
+  const hemi = new THREE.HemisphereLight(0xc9e4ff, 0x4a5d3a, REALM_LIGHTING.hemi);
   root.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff0d6, 1.55);
+  const sun = new THREE.DirectionalLight(0xfff0d6, REALM_LIGHTING.sun);
   sun.position.set(-140, 200, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -385,8 +393,8 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     sun.shadow.camera.updateProjectionMatrix();
   }
   updateShadow(0, 2, 0);
-  root.add(new THREE.AmbientLight(0xe8f0ff, 0.22));
-  const rim = new THREE.DirectionalLight(0xa5d8ff, 0.35);
+  root.add(new THREE.AmbientLight(0xe8f0ff, REALM_LIGHTING.ambient));
+  const rim = new THREE.DirectionalLight(0xa5d8ff, REALM_LIGHTING.rim);
   rim.position.set(100, 40, -120);
   root.add(rim);
 

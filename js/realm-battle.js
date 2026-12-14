@@ -128,7 +128,8 @@ export async function runRealmBattle({
   let raf = 0;
   let last = performance.now();
   let hitStop = 0;
-  let shake = 0;
+  let shakePx = 0;
+  let shakePhase = 0;
   let prevAttack = null;
 
   function paintHud() {
@@ -148,13 +149,24 @@ export async function runRealmBattle({
     if (result === 'win') p1.model.setAnim('victory');
   }
 
+  function showBattleDamage(text) {
+    const host = document.querySelector('.realm-game') || document.body;
+    const el = document.createElement('div');
+    el.className = 'pop-float hit-pop';
+    el.textContent = text;
+    host.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+  }
+
   function frame(now) {
     if (ended) return;
-    const realDt = Math.min(0.05, (now - last) / 1000);
+    const wallMs = Math.max(0, now - last);
+    const realDt = Math.min(0.05, wallMs / 1000);
     last = now;
     timeLeft -= realDt;
-    if (hitStop > 0) hitStop = Math.max(0, hitStop - realDt);
-    const dt = hitStop > 0 ? 0 : realDt;
+    const freeze = Math.min(realDt, hitStop);
+    hitStop = Math.max(0, hitStop - freeze);
+    const dt = realDt - freeze;
 
     syncHuman(p1);
     p1.assistTarget = p2;
@@ -166,17 +178,30 @@ export async function runRealmBattle({
     prevAttack = p1.attackTimer > 0 ? p1.attackId : null;
     const hits = resolveRealmCombat(p1, p2, fx, dt) || [];
     if (hits.length) {
-      hitStop = 0.07;
-      shake = 0.28;
+      hitStop = 0.065;
+      if (wallMs <= 100) shakePx = Math.max(shakePx, 4);
+      const dealt = Math.round(hits.reduce((sum, hit) => sum + (hit.dmg || 0), 0));
+      if (dealt > 0) showBattleDamage(`-${dealt}`);
       sfx.hit();
     }
     fx.update(realDt);
 
     const midX = (p1.x + p2.x) * 0.5;
     const midY = Math.max(p1.y, p2.y) * 0.5 + 1.3;
-    const jx = (Math.random() - 0.5) * shake;
-    const jy = (Math.random() - 0.5) * shake;
-    shake *= Math.max(0, 1 - realDt * 8);
+    let jx = 0;
+    let jy = 0;
+    if (wallMs <= 100 && shakePx > 0.15) {
+      shakePhase += realDt * 8 * Math.PI * 2;
+      const dist = 13.5;
+      const viewH = Math.max(1, hostEl.clientHeight || 800);
+      const worldPerPx = (2 * dist * Math.tan((camera.fov * Math.PI / 180) / 2)) / viewH;
+      const amp = shakePx * worldPerPx;
+      jx = Math.sin(shakePhase) * amp;
+      jy = Math.cos(shakePhase) * amp * 0.35;
+      shakePx *= Math.exp(-6 * realDt);
+    } else if (wallMs > 100) {
+      shakePx = 0;
+    }
     camera.position.set(midX + jx, midY + 4.8 + jy, 13.5);
     camera.lookAt(midX, midY, 0);
 

@@ -330,7 +330,7 @@ export function createBattleFx(scene) {
     sprite.position.set(x, y, 0.4);
     sprite.scale.set(1.4, 0.7, 1);
     scene.add(sprite);
-    numbers.push({ sprite, life: 0.7 });
+    numbers.push({ sprite, life: 0.8 });
   }
 
   function update(dt) {
@@ -350,7 +350,7 @@ export function createBattleFx(scene) {
       const n = numbers[i];
       n.life -= dt;
       n.sprite.position.y += dt * 1.4;
-      n.sprite.material.opacity = Math.max(0, n.life / 0.7);
+      n.sprite.material.opacity = n.life > 0.4 ? 1 : Math.max(0, n.life / 0.4);
       if (n.life <= 0) {
         scene.remove(n.sprite);
         n.sprite.material.map?.dispose();

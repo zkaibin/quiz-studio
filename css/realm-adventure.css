@@ -580,7 +580,8 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .tutorial-banner[hidden] { display: none !important; }
 .tutorial-kicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; color: #fde68a; }
-.tutorial-banner h2 { margin: 4px 0 6px; font-family: Fraunces, serif; font-size: 28px; line-height: 1.1; }
+.tutorial-banner h2 { margin: 4px 0 6px; font-family: Fraunces, serif; font-size: 28px; line-height: 1.1; text-wrap: balance; }
+.tutorial-banner p { text-wrap: pretty; }
 .tutorial-banner p { margin: 0 0 10px; font-size: 15px; line-height: 1.35; }
 #tutorial-skip {
   border: 0; border-radius: 999px; padding: 8px 14px;
@@ -621,7 +622,15 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .pop-float.xp-pop { color: #fde68a; }
 .pop-float.level-pop { font-size: 40px; color: #86efac; top: 30%; }
-.pop-float.hit-pop { font-size: 22px; top: 46%; }
+.pop-float.hit-pop {
+  font-size: 28px; top: 22%; left: auto; right: 18%;
+  color: #fecaca; opacity: 1;
+  animation: hit-rise 0.7s linear forwards;
+}
+@keyframes hit-rise {
+  from { transform: translateY(6px); }
+  to { transform: translateY(-12px); }
+}
 @keyframes pop-up {
   0% { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.9); }
   15% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
@@ -855,7 +864,10 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   .explore-hud .move-hint,
   .explore-hud .fly-hint { display: none; }
   #hud-mission-summary { display: block; overflow: visible; white-space: normal; }
-  #interact-prompt { top: auto; bottom: 46px; z-index: 46; }
+  #interact-prompt {
+    top: auto; bottom: 72px; left: 8px; right: auto;
+    transform: none; z-index: 46;
+  }
   .hud-actions { top: 84px; right: 6px; z-index: 16; gap: 4px; max-width: 108px; }
   .hud-actions button { padding: 6px 8px; font-size: 11px; }
   .tutorial-banner {
@@ -892,6 +904,34 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
     white-space: normal; max-width: 46%;
     padding: 3px 8px; font-size: 10px; z-index: 50;
   }
+}
+
+/* Wide screens: keep the goal and the interact prompt in the lower left, off the hero. */
+@media (min-width: 801px) and (min-height: 521px) {
+  .waypoint-hud {
+    left: max(16px, env(safe-area-inset-left, 0px));
+    right: auto;
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    top: auto;
+    transform: none;
+  }
+  #interact-prompt {
+    left: max(16px, env(safe-area-inset-left, 0px));
+    right: auto;
+    bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 84px);
+    transform: none;
+  }
+  .tutorial-banner {
+    left: auto;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    top: auto;
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    transform: none;
+    width: min(360px, 34vw);
+  }
+}
+@media (max-width: 700px) {
+  .pop-float.hit-pop { top: 42%; left: 12px; right: auto; }
 }
 
 /* Above the lesson banner and the touch cluster, so a tap on the pill lands on the pill. */

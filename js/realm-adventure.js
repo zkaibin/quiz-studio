@@ -5,7 +5,7 @@ import { buildRealmCharacter } from './realm-character.js';
 import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade, loadVrmHero, purgeFallbackMeshes } from './realm-vrm-hero.js';
 import { prefersSplatZone, createSplatZone } from './realm-splat-zone.js';
 import { createRealmWorld, dominantBiome } from './realm-world.js';
-import { createExplorer, frameDelta, substepSimulation } from './realm-explore.js';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js';
 import { runRealmBattle } from './realm-battle.js';
 import { MISSIONS, getMission, nextMissionId, hydrateMissions } from './realm-missions.js';
 import {
@@ -21,7 +21,7 @@ import { createMinimap, resolveMissionDestination, viewBearing } from './realm-m
 import { lockBrowserZoom } from './realm-browser-zoom.js';
 import { sfx, unlockAudio } from './realm-audio.js';
 import {
-  tutorialSkipped, tutorialStep, tutorialInfo, nextTutorialStep, markTutorial, exploreStart,
+  tutorialSkipped, tutorialStep, tutorialInfo, tutorialCopy, nextTutorialStep, markTutorial, exploreStart,
   placeTrainingDummyClear
 } from './realm-tutorial.js';
 
@@ -77,7 +77,7 @@ let minimap = null;
 let unlockBrowserZoom = null;
 let explorePaused = false;
 let flyLessonDist = 0;
-let exploreHitPause = 0;
+let hitStopLeft = 0;
 let playWanted = false;
 let bootPromise = null;
 let bootError = null;
@@ -98,14 +98,20 @@ function toast(msg) {
   runtime?.bus.emit(RealmEvents.TOAST, { message: msg });
 }
 
-function floatText(text, cls) {
+function floatText(text, cls, ms = 1200) {
   const host = document.querySelector('.realm-game');
   if (!host) return;
   const el = document.createElement('div');
   el.className = `pop-float ${cls || ''}`;
   el.textContent = text;
   host.appendChild(el);
-  setTimeout(() => el.remove(), 1200);
+  setTimeout(() => el.remove(), ms);
+}
+
+function lessonUsesTouch() {
+  const touch = document.getElementById('touch-controls');
+  if (touch && !touch.hidden && getComputedStyle(touch).display !== 'none') return true;
+  return !!window.matchMedia?.('(pointer: coarse)')?.matches;
 }
 
 function grantXp(amount) {
@@ -121,6 +127,17 @@ function grantXp(amount) {
   paintProgressHud();
   runtime?.bus.emit(RealmEvents.PROGRESS, progress);
   return progress;
+}
+
+function contactFlash(x, y, z) {
+  if (!scene) return;
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xfff7ed, transparent: true, opacity: 0.95 })
+  );
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  sparkles.push({ mesh, vx: 0, vy: 0.2, vz: 0, life: 0.12 });
 }
 
 function burst(x, y, z, color = 0xfde68a) {
@@ -148,13 +165,14 @@ function paintTutorial() {
   const show = mode === 'explore' && !explorePaused && !tutorialSkipped(progress) && !inClearing;
   banner.hidden = !show;
   if (!show) return;
-  const info = tutorialInfo(tutorialStep(progress));
+  const stepId = tutorialStep(progress);
+  const info = tutorialInfo(stepId);
   const kicker = $('tutorial-kicker');
   const title = $('tutorial-title');
   const body = $('tutorial-body');
   if (kicker) kicker.textContent = info.kicker;
   if (title) title.textContent = info.title;
-  if (body) body.textContent = info.body;
+  if (body) body.textContent = tutorialCopy(stepId, lessonUsesTouch());
 }
 
 function placeDummyAhead() {
@@ -438,7 +456,8 @@ function publishHeroDebug() {
     get playerRoot() { return playerRoot; },
     get world() { return world; },
     get explorer() { return explorer; },
-    get inClearing() { return inClearing; }
+    get inClearing() { return inClearing; },
+    get hitStopLeft() { return hitStopLeft; }
   };
 }
 
@@ -594,13 +613,12 @@ async function startExplore() {
               const green = ratio > 0.55 ? 0x4ade80 : ratio > 0.28 ? 0xfbbf24 : 0xf87171;
               fill.material?.color?.setHex(green);
             }
-            burst(dummy.position.x, dummy.position.y + 1.7, dummy.position.z, 0xfca5a5);
-            floatText(`-${dealt}`, 'hit-pop');
+            burst(dummy.position.x, dummy.position.y + 1.7, dummy.position.z, 0xfff7ed);
+            contactFlash(dummy.position.x, dummy.position.y + 1.35, dummy.position.z);
+            floatText(`-${dealt}`, 'hit-pop', HIT_TEXT_MS);
             sfx.hit();
-            explorer?.bumpShake?.(0.28);
-            exploreHitPause = performance.now() + 70;
-          } else {
-            floatText('Whoosh', 'hit-pop');
+            explorer?.bumpShake?.();
+            hitStopLeft = HIT_STOP_SEC;
           }
         }
       }
@@ -848,6 +866,7 @@ async function enterClearing(force = false) {
   explorer.setYaw(-2.356);
   explorer.setViewMul?.(3.05, 1.7);
   if (scene.fog?.isFogExp2) scene.fog.density = 0.0035;
+  explorer.setFogHold?.(0.0035);
   inClearing = true;
   clearingFrames = [];
   hideLoading();
@@ -870,6 +889,7 @@ function leaveClearing() {
   if (camera) camera.up.set(0, 1, 0);
   explorer.setYaw?.(back.yaw);
   explorer.setViewMul?.(1, 0);
+  explorer.setFogHold?.(null);
   if (scene.fog?.isFogExp2 && back.fog != null) scene.fog.density = back.fog;
   outsideClearing = null;
   toast('Back in the painted realm.');
@@ -1002,9 +1022,14 @@ function exploreFrame(now) {
   if (mode !== 'explore' || explorePaused || !explorer) return;
   const realDt = frameDelta(last, now);
   last = now;
-  const slow = now < exploreHitPause;
-  const simBudget = realDt * (slow ? 0.2 : 1);
-  let input = substepSimulation((step) => explorer.update(step), simBudget);
+  explorer.noteFrame?.(realDt * 1000);
+  const freeze = Math.min(realDt, hitStopLeft);
+  hitStopLeft = Math.max(0, hitStopLeft - freeze);
+  const simBudget = realDt - freeze;
+  if (freeze > 0) explorer.update(0);
+  let input = simBudget > 0
+    ? substepSimulation((step) => explorer.update(step), simBudget)
+    : null;
   if (!input) input = explorer.update(0) || {};
   const dt = realDt;
   if (!inClearing) {
