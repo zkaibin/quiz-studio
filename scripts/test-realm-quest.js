@@ -466,6 +466,100 @@ async function main() {
   assert(ratio > 3.6 && ratio < 4.4, `key-to-fill ratio is about 4:1 (${ratio.toFixed(2)})`);
   assert(REALM_LIGHTING.rim >= 0.3, 'the cool rim light stays');
 
+  {
+    const THREE = await import('../js/vendor/three/three.module.min.js');
+    const heroMod = await import('../js/realm-vrm-hero.js');
+    const { buildRealmCharacter } = await import('../js/realm-character.js');
+    const { createCombatant, updateCombatant, resolveRealmCombat, measureFighter } = await import('../js/realm-combat.js');
+    const { buildPlayerDef, getBossDef } = await import('../js/realm-roster.js');
+    const scene = new THREE.Scene();
+    const playerStand = buildRealmCharacter({ visual: { outfit: 0x0f766e } });
+    const foeStand = buildRealmCharacter({ visual: { model: 'vrm', vrm: 'mem://missing-opponent.vrm', outfit: 0x7c3aed } });
+    playerStand.root.position.set(-4.5, 0, 0);
+    foeStand.root.position.set(4.5, 0, 0);
+    scene.add(playerStand.root, foeStand.root);
+    const arrived = new THREE.Group();
+    arrived.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.7, 0.4)));
+    assert(heroMod.adoptHeroModel(playerStand.root, arrived), 'the loaded fighter joins its parent');
+    assert(arrived.parent === scene && playerStand.root.parent == null, 'only the upgraded fighter is detached');
+    assert(foeStand.root.parent === scene && foeStand.root.visible, 'the other fighter stays in the scene');
+    const previousFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) });
+    const failed = await heroMod.scheduleHeroUpgrade(foeStand, { visual: { model: 'vrm', vrm: 'mem://missing-opponent.vrm' } });
+    globalThis.fetch = previousFetch;
+    assert(failed == null, 'a failed VRM does not replace the fighter');
+    assert(foeStand.root.parent === scene && foeStand.root.visible, 'a failed VRM keeps a visible fallback');
+    let fallbackMeshes = 0;
+    foeStand.root.traverse((obj) => { if (obj.isMesh && obj.visible) fallbackMeshes += 1; });
+    assert(fallbackMeshes > 0, 'the fallback has visible meshes');
+
+    const vrmFiles = {};
+    for (const name of ['ren-kai.vrm', 'mira-sol.vrm', 'orin-quill.vrm', 'vesper-lane.vrm']) {
+      const buf = await fs.readFile(path.join(root, '../assets/realm', name));
+      vrmFiles[name] = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    }
+    const savedFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      const name = String(url).split('/').pop().replace(/^duel-/, '');
+      const bytes = vrmFiles[name];
+      if (!bytes) return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) };
+      return { ok: true, arrayBuffer: async () => bytes.slice(0) };
+    };
+    globalThis.self = globalThis;
+    const waitKind = async (combatant) => {
+      const start = Date.now();
+      while (Date.now() - start < 12000) {
+        if (combatant.model?.kind === 'vrm' && combatant.model.root?.parent) return;
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+      throw new Error(`${combatant.def?.name || combatant.id} never became a visible VRM`);
+    };
+    const bossFile = { city_echo: 'mira-sol.vrm', forest_echo: 'orin-quill.vrm', peak_echo: 'vesper-lane.vrm' };
+    for (const bossId of ['city_echo', 'forest_echo', 'peak_echo']) {
+      const arena = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, 1280 / 800, 0.1, 120);
+      camera.position.set(0, 4.8, 13.5);
+      camera.lookAt(0, 1.3, 0);
+      camera.updateProjectionMatrix();
+      const playerDef = buildPlayerDef({ presetId: 'ren_kai' });
+      playerDef.visual = { ...playerDef.visual, vrm: 'mem://duel-ren-kai.vrm' };
+      const foeDef = getBossDef(bossId);
+      foeDef.visual = { ...foeDef.visual, vrm: `mem://duel-${bossFile[bossId]}` };
+      const p1 = createCombatant({ scene: arena, def: playerDef, side: 'p1' });
+      const p2 = createCombatant({ scene: arena, def: foeDef, side: 'p2' });
+      await waitKind(p1);
+      await waitKind(p2);
+      const you = measureFighter(p1.model.root, camera);
+      const foe = measureFighter(p2.model.root, camera);
+      assert(you.inScene && you.visible && you.inFrustum && you.screenW > 1 && you.screenH > 1, `${bossId} player is on screen`);
+      assert(foe.inScene && foe.visible && foe.meshes > 0 && foe.inFrustum && foe.screenW > 1 && foe.screenH > 1, `${bossId} opponent is on screen (${JSON.stringify(foe)})`);
+      const faceGap = Math.abs(Math.atan2(Math.sin(p1.model.root.rotation.y - p2.model.root.rotation.y), Math.cos(p1.model.root.rotation.y - p2.model.root.rotation.y)));
+      assert(Math.abs(faceGap - Math.PI) < 0.25, `${bossId} fighters face each other`);
+      const mixer = p2.model.root.userData.mixer;
+      const beforeTime = mixer?.time || 0;
+      p2.model.setAnim?.('walk');
+      p2.model.animate?.(0.2, { moving: true, moveSpeed: 0.8, sprint: false, airborne: false, guarding: false });
+      assert((mixer?.time || 0) > beforeTime, `${bossId} opponent animates`);
+      p1.x = -0.8;
+      p2.x = 0.8;
+      p1.facing = 1;
+      p2.facing = -1;
+      const hp = p2.hp;
+      p1.assistTarget = p2;
+      p2.assistTarget = p1;
+      p1.input.punch = true;
+      for (let i = 0; i < 40; i++) {
+        updateCombatant(p1, 1 / 60, { radius: 9 });
+        updateCombatant(p2, 1 / 60, { radius: 9 });
+        resolveRealmCombat(p1, p2, null, 1 / 60);
+      }
+      assert(p2.hp < hp, `${bossId} punch lands (${p2.hp} of ${hp})`);
+      p1.model.dispose?.();
+      p2.model.dispose?.();
+    }
+    globalThis.fetch = savedFetch;
+  }
+
   const host = globalThis.window || globalThis;
   if (typeof host.addEventListener !== 'function') host.addEventListener = () => {};
   if (typeof host.removeEventListener !== 'function') host.removeEventListener = () => {};
