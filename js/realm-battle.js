@@ -2,7 +2,8 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
-  updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH
+  updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
+  measureFighter
 } from './realm-combat.js';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js';
 import { sfx, unlockAudio } from './realm-audio.js';
@@ -123,6 +124,24 @@ export async function runRealmBattle({
 
   onStatus?.(`Fight! ${playerDef.name} vs ${foeDef.name}`);
 
+  const debug = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
+  if (debug) {
+    window.__battleDebug = {
+      scene,
+      camera,
+      get p1() { return p1; },
+      get p2() { return p2; },
+      measure() {
+        const w = hostEl.clientWidth || 1280;
+        const h = hostEl.clientHeight || 800;
+        return {
+          p1: { ...measureFighter(p1.model.root, camera, w, h), kind: p1.model.kind, facing: p1.facing },
+          p2: { ...measureFighter(p2.model.root, camera, w, h), kind: p2.model.kind, facing: p2.facing, hp: p2.hp, maxHp: p2.maxHp }
+        };
+      }
+    };
+  }
+
   let timeLeft = REALM_MATCH.ROUND_TIME;
   let ended = null;
   let raf = 0;
@@ -230,6 +249,7 @@ export async function runRealmBattle({
   });
 
   cancelAnimationFrame(raf);
+  if (debug && window.__battleDebug?.scene === scene) window.__battleDebug = null;
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('resize', resize);

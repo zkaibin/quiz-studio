@@ -909,26 +909,44 @@ export function purgeFallbackMeshes(root) {
   }
 }
 
+/**
+ * Replace one placeholder without touching its siblings. Battle puts both
+ * fighters on the same scene, and a scene-wide fallback purge deleted the
+ * opponent when the player's VRM arrived first.
+ */
+export function adoptHeroModel(placeholderRoot, nextRoot) {
+  const parent = placeholderRoot?.parent;
+  if (!parent || !nextRoot) return false;
+  const pos = placeholderRoot.position.clone();
+  const quat = placeholderRoot.quaternion.clone();
+  placeholderRoot.traverse((obj) => {
+    obj.visible = false;
+    if (obj.isMesh || obj.isSkinnedMesh) {
+      obj.castShadow = false;
+      obj.receiveShadow = false;
+    }
+  });
+  placeholderRoot.removeFromParent();
+  parent.add(nextRoot);
+  nextRoot.position.copy(pos);
+  nextRoot.quaternion.copy(quat);
+  nextRoot.visible = true;
+  return true;
+}
+
 export function scheduleHeroUpgrade(model, def) {
   if (!model?.root || !isVrmHero(def) || prefersProceduralHero()) return Promise.resolve(null);
+  const placeholder = model;
   return loadVrmHero(def).then((next) => {
-    const parent = model.root.parent;
-    if (!parent) {
-      next.dispose();
+    if (!adoptHeroModel(placeholder.root, next.root)) {
+      next.dispose?.();
       return null;
     }
-    const pos = model.root.position.clone();
-    const quat = model.root.quaternion.clone();
-    purgeFallbackMeshes(parent);
-    model.dispose?.();
-    parent.add(next.root);
-    next.root.position.copy(pos);
-    next.root.quaternion.copy(quat);
-    next.root.visible = true;
-    purgeFallbackMeshes(parent);
+    try { placeholder.dispose?.(); } catch { /* the stand-in is already detached */ }
     return next;
   }).catch((err) => {
-    console.warn('Ren Kai VRM failed, keeping the mesh hero.', err);
+    console.warn('VRM failed, keeping the mesh hero.', err);
+    if (placeholder.root) placeholder.root.visible = true;
     return null;
   });
 }

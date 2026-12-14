@@ -648,5 +648,50 @@ const back = await zone.evaluate(() => {
 console.log('exit', JSON.stringify(back));
 if (back.clearing || !back.terra) throw new Error(`exit portal did not return (${back.toast})`);
 if (zoneErrors.length) console.log('zoneErrors', zoneErrors.slice(0, 6));
+
+await zone.evaluate(() => {
+  const dbg = window.__realmDebug;
+  const y = dbg.world.groundY(14, 32);
+  dbg.playerRoot.position.set(14, y, 32);
+  dbg.explorer.setYaw(0);
+});
+await zone.keyboard.press('KeyE');
+await zone.waitForFunction(() => {
+  const foe = window.__battleDebug?.measure?.().p2;
+  return foe && foe.inScene && foe.visible && foe.meshes > 0 && foe.kind === 'vrm';
+}, null, { timeout: 20000 });
+await zone.waitForTimeout(400);
+const duel = await zone.evaluate(() => {
+  const p1 = window.__battleDebug.p1;
+  const p2 = window.__battleDebug.p2;
+  p1.x = -0.8;
+  p2.x = 0.8;
+  p1.vx = 0;
+  p2.vx = 0;
+  p1.facing = 1;
+  p2.facing = -1;
+  const mixer = p2.model.root.userData.mixer;
+  const t0 = mixer?.time || 0;
+  p2.model.animate?.(0.05, { moving: true, moveSpeed: 0.4 });
+  return {
+    snap: window.__battleDebug.measure(),
+    hp: p2.hp,
+    advanced: (mixer?.time || 0) > t0
+  };
+});
+await zone.keyboard.down('KeyJ');
+await zone.waitForTimeout(700);
+await zone.keyboard.up('KeyJ');
+const afterPunch = await zone.evaluate(() => window.__battleDebug.p2.hp);
+console.log('duel', JSON.stringify({ ...duel.snap, advanced: duel.advanced, hp: duel.hp, afterPunch }));
+const foe = duel.snap.p2;
+if (!foe.inScene || !foe.visible || !foe.inFrustum || foe.screenW < 1 || foe.screenH < 1) {
+  throw new Error(`opponent is not on screen ${JSON.stringify(foe)}`);
+}
+if (!duel.snap.p1.inFrustum) throw new Error('player is not on screen in the duel');
+if (!duel.advanced) throw new Error('opponent animation did not advance');
+if (!(afterPunch < duel.hp)) throw new Error(`punch did not land (${afterPunch} of ${duel.hp})`);
+await zone.screenshot({ path: `${OUT}/duel-after.png` });
+
 console.log('PLAY_OK');
 await browser.close();

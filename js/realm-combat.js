@@ -6,6 +6,55 @@ import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade } from './realm-v
 const MAX_HP = 100;
 const MAX_STAMINA = 100;
 
+/** Screen and frustum facts for a fighter root. Used by the duel regression test. */
+export function measureFighter(root, camera, width = 1280, height = 800) {
+  const empty = {
+    inScene: false, visible: false, meshes: 0, inFrustum: false, screenW: 0, screenH: 0
+  };
+  if (!root?.parent || !camera) return empty;
+  root.updateWorldMatrix(true, true);
+  let meshes = 0;
+  root.traverse((obj) => {
+    if ((obj.isMesh || obj.isSkinnedMesh) && obj.visible) meshes += 1;
+  });
+  const box = new THREE.Box3().setFromObject(root);
+  if (box.isEmpty()) {
+    return { ...empty, inScene: true, visible: !!root.visible, meshes };
+  }
+  camera.updateMatrixWorld(true);
+  const frustum = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  );
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let inFront = 0;
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) {
+        const v = new THREE.Vector3(x, y, z).project(camera);
+        if (v.z > 1) continue;
+        inFront += 1;
+        const sx = (v.x * 0.5 + 0.5) * width;
+        const sy = (-v.y * 0.5 + 0.5) * height;
+        minX = Math.min(minX, sx);
+        maxX = Math.max(maxX, sx);
+        minY = Math.min(minY, sy);
+        maxY = Math.max(maxY, sy);
+      }
+    }
+  }
+  return {
+    inScene: true,
+    visible: !!root.visible && meshes > 0,
+    meshes,
+    inFrustum: frustum.intersectsBox(box) && inFront > 0,
+    screenW: Number.isFinite(maxX) ? Math.max(0, maxX - minX) : 0,
+    screenH: Number.isFinite(maxY) ? Math.max(0, maxY - minY) : 0
+  };
+}
+
 export function createCombatant({ scene, def, side = 'p1', control = 'human' }) {
   const model = buildRealmCharacter(def);
   scene.add(model.root);
