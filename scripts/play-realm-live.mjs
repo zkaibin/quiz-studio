@@ -521,13 +521,13 @@ zone.on('pageerror', (err) => zoneErrors.push(String(err)));
 await zone.addInitScript(() => {
   localStorage.setItem('realmQuestProgress', JSON.stringify({
     schemaVersion: 1,
-    xp: 40,
-    completedMissions: ['plaza_briefing'],
+    xp: 105,
+    completedMissions: ['plaza_briefing','battle_city'],
     activeMissionId: 'forest_relics',
     relics: 0,
     wins: 1,
     avatarId: 'ren_kai',
-    flags: {},
+    flags: {tutorialDone:true},
     inventory: []
   }));
 });

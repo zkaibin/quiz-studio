@@ -84,7 +84,7 @@ export function hydrateMissions(packMissions) {
 }
 
 export function getMission(id) {
-  return MISSIONS.find((m) => m.id === id) || MISSIONS[0];
+  return MISSIONS.find((m) => m.id === id) || null;
 }
 
 export function nextMissionId(progress) {
@@ -103,4 +103,33 @@ export function missionStatus(progress, mission) {
     return 'locked';
   }
   return idx === 0 ? 'active' : 'locked';
+}
+
+// Derive the cursor from earned completions, including saves from older builds.
+export function resumeCampaign(progress) {
+  const activeMissionId = nextMissionId(progress);
+  const collect = MISSIONS.find(m => m.kind === 'collect');
+  const relics = collect && progress.flags.clearingDone
+    ? collect.collectNeed : Math.min(progress.relics, collect?.collectNeed ?? 0);
+  return { ...progress, activeMissionId, relics };
+}
+
+export function canDuel(progress, bossId) {
+  const m = MISSIONS.find(item => item.bossId === bossId);
+  return !!m && (progress.activeMissionId === m.id || progress.completedMissions.includes(m.id));
+}
+
+export function finishMission(progress, mission) {
+  if (!mission || mission.id !== progress.activeMissionId || mission.id !== nextMissionId(progress)) return progress;
+  if (mission.kind === 'collect' && progress.relics < mission.collectNeed) return progress;
+  const completedMissions = [...progress.completedMissions, mission.id];
+  return resumeCampaign({ ...progress, completedMissions, xp: progress.xp + mission.xp });
+}
+
+export function pickRelic(progress, id) {
+  const mission = getMission(progress.activeMissionId);
+  const ids = Array.isArray(progress.flags.relicIds) ? progress.flags.relicIds : [];
+  if (!id || mission?.kind !== 'collect' || ids.includes(id) || progress.relics >= mission.collectNeed) return progress;
+  return { ...progress, relics: progress.relics + 1,
+    flags: { ...progress.flags, relicIds: [...ids, id] } };
 }

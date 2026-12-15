@@ -6,7 +6,7 @@ export const TUTORIAL_STEPS = [
     kicker: '1 of 5',
     title: 'Walk to the ring',
     body: 'Press W, or hold the ground ahead. Walk into the golden ring.',
-    touch: 'Push the MOVE stick, or hold the ground ahead. Walk into the golden ring.'
+    touch: 'Push MOVE toward the golden ring.'
   },
   {
     id: 'run',
@@ -26,8 +26,8 @@ export const TUTORIAL_STEPS = [
     id: 'fly',
     kicker: '4 of 5',
     title: 'Fly where you look',
-    body: 'Hold Space to take off. You fly the way the camera looks. A and D turn. Tap Space to land.',
-    touch: 'Hold JUMP to take off. You fly the way the camera looks. Drag the stick to turn. Tap JUMP to land.'
+    body: 'Hold Space to take off. You fly the way the camera looks. A and D turn. Release Space to land.',
+    touch: 'Hold JUMP and steer with MOVE. Release to land.'
   },
   {
     id: 'dummy',
@@ -100,19 +100,15 @@ export function placeTrainingDummyClear(dummy, player, yaw, groundY, overlaps) {
 }
 
 /** First lesson always begins at the plaza spawn. A saved spot is only for after the lesson. */
-export function exploreStart(progress, saved, worldSpawn = { x: 0, z: -2 }, goal = null) {
+export function exploreStart(progress, saved, worldSpawn = { x: 0, z: -2 }, goal = null, playRadius = 130) {
   const plaza = {
     x: Number.isFinite(+worldSpawn?.x) ? +worldSpawn.x : 0,
     z: worldSpawn?.z == null || Number.isNaN(+worldSpawn.z) ? -2 : +worldSpawn.z,
     yaw: +worldSpawn?.yaw || 0
   };
   if (!tutorialSkipped(progress)) return plaza;
-  const dist = (point) => {
-    if (!point || !Number.isFinite(+point.x) || !Number.isFinite(+point.z)) return Infinity;
-    if (!saved || !Number.isFinite(+saved.x) || !Number.isFinite(+saved.z)) return Infinity;
-    return Math.hypot(+saved.x - +point.x, +saved.z - +point.z);
-  };
-  if (saved && Number.isFinite(+saved.x) && Number.isFinite(+saved.z) && (dist(goal) <= 48 || dist(plaza) <= 90)) {
+  if (saved && Number.isFinite(+saved.x) && Number.isFinite(+saved.z)
+      && Math.hypot(saved.x, saved.z) <= playRadius) {
     return { x: +saved.x, z: +saved.z, yaw: +saved.yaw || 0 };
   }
   if (goal && Number.isFinite(+goal.x) && Number.isFinite(+goal.z)) {

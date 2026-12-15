@@ -285,6 +285,44 @@ async function main() {
   const packBosses = JSON.parse(await fs.readFile(path.join(dataDir, 'bosses.json'), 'utf8'));
   const packMissions = JSON.parse(await fs.readFile(path.join(dataDir, 'missions.json'), 'utf8'));
   missions.hydrateMissions(packMissions.missions);
+  // Replay the campaign through both forest routes, reloading after every award.
+  const storage = new Map();
+  globalThis.localStorage = {
+    getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v)
+  };
+  const {resumeCampaign,finishMission,canDuel,pickRelic,nextMissionId,getMission} = missions;
+  for (const route of ['clearing_relic_', 'relic_']) {
+    storage.clear();
+    let p = progress.loadProgress();
+    assert(!canDuel(p, 'city_echo'), 'guide required before first duel');
+    assert(finishMission(p,getMission('battle_peak')) === p, 'cannot skip ahead');
+    let expected = 0;
+    for (const m of missions.MISSIONS) {
+      assert(p.activeMissionId === m.id, 'correct next objective ' + m.id);
+      if (m.bossId) assert(canDuel(p, m.bossId), 'active duel unlocked');
+      if (m.kind === 'collect') {
+        assert(finishMission(p,m) === p, 'no credit for missing relics');
+        const old = resumeCampaign({...p, flags:{clearingDone:true}});
+        assert(finishMission(old,m).activeMissionId === 'lake_crossing','old clearing saves recover');
+        for (let i=0; i<3; ++i) {
+          const id=route+i;
+          p = pickRelic(p,id);
+          progress.saveProgress(p);
+          p = resumeCampaign(progress.loadProgress());
+          assert(p.relics===i+1 && pickRelic(p,id)===p, 'unique relics survive reload');
+        }
+      }
+      p = finishMission(p,m);
+      expected += m.xp;
+      progress.saveProgress(p);
+      p = resumeCampaign(progress.loadProgress());
+      assert(p.xp===expected && finishMission(p,m)===p, 'single mission award');
+    }
+    assert(p.activeMissionId===null && getMission(null)===null && nextMissionId(p)===null,'free roam persists');
+    assert(resumeCampaign({...p,activeMissionId:'plaza_briefing'}).activeMissionId===null,'repair old final save');
+    assert(canDuel(p,'peak_echo') && canDuel(p,'city_echo'),'rematches stay available');
+  }
+  delete globalThis.localStorage;
   roster.hydrateRoster({
     avatars: packAvatars.presets.map((p) => ({
       ...p,
@@ -366,6 +404,8 @@ async function main() {
   );
   assert(resumed.z === 38, 'after the lesson a saved position is kept');
   assert(!tutorialSkipped({ flags: {}, completedMissions: ['plaza_briefing'], wins: 1 }), 'the guide talk does not end the lesson');
+  const peak = exploreStart({flags:{tutorialDone:true}}, {x:22,z:100,yaw:1});
+  assert(peak.z===100, "valid mountain saves survive the free-roam transition");
   const far = exploreStart(
     { flags: { tutorialDone: true }, completedMissions: [], wins: 0 },
     { x: 180, z: 40, yaw: 0 },
@@ -473,6 +513,13 @@ async function main() {
       playerRoot: root,
       world: flightWorld
     });
+    const listeners = {};
+    pilot.bindStick({querySelector:()=>null, getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),
+      addEventListener:(key,fn)=>{listeners[key]=fn;}});
+    const pointer={pointerId:1,clientX:50,clientY:8,preventDefault(){},stopPropagation(){}};
+    listeners.pointerdown(pointer);
+    assert(pilot.update(1/60).sprinting, "full stick must advance the run lesson");
+    listeners.pointerup(pointer);
     pilot.pressKey('Space', true);
     pilot.pressKey('KeyW', true);
     pilot.setFlying(true);

@@ -66,7 +66,7 @@ function sanitize(data) {
   base.completedMissions = Array.isArray(migrated.completedMissions)
     ? [...new Set(migrated.completedMissions.filter((id) => typeof id === 'string'))]
     : [];
-  base.activeMissionId = typeof migrated.activeMissionId === 'string'
+  base.activeMissionId = migrated.activeMissionId === null || typeof migrated.activeMissionId === 'string'
     ? migrated.activeMissionId
     : base.activeMissionId;
   base.relics = Math.max(0, migrated.relics | 0);

@@ -891,7 +891,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     markers,
     relics,
     collision,
-    tutorialRing,
+    tutorialRing, ringPost,
     trainingDummy,
     lessonRing: lessonRingPos,
     sampleHeight,

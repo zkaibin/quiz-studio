@@ -874,7 +874,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     const len = Math.hypot(x, z);
     if (len > 1) { x /= len; z /= len; }
     input.x = x; input.z = z;
-    input.sprint = !!(keys.ShiftLeft || keys.ShiftRight);
+    input.sprint = !!(keys.ShiftLeft || keys.ShiftRight)
+      || (stickState.active && Math.hypot(stickState.dx, stickState.dy) >= 0.85);
 
     if (keys.KeyF && !input._fLatch) {
       input._fLatch = true;
