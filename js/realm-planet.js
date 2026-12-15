@@ -824,6 +824,9 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       if (Math.hypot(x - lake.x, z - lake.z) < lake.r) y = Math.max(y, lake.surface);
     }
     if (y < -0.85) y = -1.02;
+    // The starting platform sits above the terrain grid. Plant feet on its top face.
+    const {radiusTop, height} = plaza.geometry.parameters;
+    if (Math.hypot(x,z) <= radiusTop) return Math.max(y + 0.06, plaza.position.y + height / 2);
     return y + 0.06;
   }
 

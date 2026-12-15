@@ -6,7 +6,7 @@ import {
 } from './entities.js';
 import { createChunkStreamer } from './chunks.js';
 import { createNetSession } from './net.js';
-import { loadRealmContent, getMissionFromPack, getAvatarFromPack, getBossFromPack } from './content.js';
+import { loadRealmContent, getMissionFromPack, getAvatarFromPack, getBossFromPack } from './content.js?cast2';
 
 export {
   RealmEvents,

@@ -1,12 +1,11 @@
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import * as THREE from './vendor/three/three.module.min.js';
-import { buildRealmCharacter } from './realm-character.js';
-import { isVrmHero, prefersProceduralHero, scheduleHeroUpgrade, loadVrmHero, purgeFallbackMeshes } from './realm-vrm-hero.js';
+import {loadModel} from './realm-cast.js';
 import { prefersSplatZone, createSplatZone } from './realm-splat-zone.js';
-import { createRealmWorld, dominantBiome } from './realm-world.js';
+import { createRealmWorld, dominantBiome } from './realm-world.js?cast2';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js';
-import { runRealmBattle } from './realm-battle.js';
+import { runRealmBattle } from './realm-battle.js?cast2';
 import { MISSIONS, getMission, nextMissionId, hydrateMissions } from './realm-missions.js';
 import {
   loadProgress, saveProgress, awardXp, completeMission, levelFromXp, resetProgress,
@@ -14,8 +13,8 @@ import {
 } from './realm-progress.js';
 import {
   AVATAR_PRESETS, getAvatarPreset, buildPlayerDef, REALM_BOSSES, hydrateRoster
-} from './realm-roster.js';
-import { createRealmRuntime, RealmEvents } from './realm/runtime.js';
+} from './realm-roster.js?cast2';
+import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
 import { lockBrowserZoom } from './realm-browser-zoom.js';
@@ -363,7 +362,6 @@ function restoreExploreSnapshot() {
   const snap = exploreSnapshot;
   exploreSnapshot = null;
   clearLingeringFx();
-  purgeFallbackMeshes(playerRoot);
   playerRoot.rotation.set(0, snap.rotY || 0, 0);
   playerRoot.position.set(snap.x, snap.y, snap.z);
   if (camera) camera.up.set(0, 1, 0);
@@ -396,8 +394,8 @@ function attachRealmGuide() {
       aura: 0x7dd3fc,
       eyeColor: 0x3f5f86,
       height: 1.55,
-      model: 'vrm',
-      vrm: 'assets/realm/pia-brook.vrm'
+      model: 'glb',
+      glb: 'assets/realm/cast/pia_brook.glb'
     }
   };
   const groundY = marker.position.y;
@@ -409,13 +407,9 @@ function attachRealmGuide() {
     scene.add(hero.root);
     marker.userData.guideAvatar = hero;
   };
-  if (prefersProceduralHero()) {
-    place(buildRealmCharacter(pia));
-    return;
-  }
-  loadVrmHero(pia).then(place).catch((err) => {
-    console.warn('Realm Guide VRM failed, keeping the mesh mentor.', err);
-    place(buildRealmCharacter(pia));
+  loadModel(pia).then(place).catch(err => {
+    console.error('Could not load the Realm Guide', err);
+    toast('Guide model unavailable. Reload to retry.');
   });
 }
 
@@ -437,14 +431,6 @@ function launchEnergyBlast() {
   energyBolts.push({ mesh: bolt, vx: fx * 16, vz: fz * 16, life: 1 });
 }
 
-function clearHeroPlaceholder() {
-  const ring = playerRoot?.getObjectByName('hero-loading');
-  if (!ring) return;
-  playerRoot.remove(ring);
-  ring.geometry?.dispose();
-  ring.material?.dispose();
-}
-
 function publishHeroDebug() {
   const params = new URLSearchParams(location.search);
   if (!params.has('shot') && !params.has('debug')) return;
@@ -464,44 +450,17 @@ function publishHeroDebug() {
 async function spawnPlayerModel() {
   const generation = ++heroGeneration;
   const def = buildPlayerDef(currentAvatar());
-  const expectVrm = isVrmHero(def) && !prefersProceduralHero();
-  if (expectVrm && playerModel?.kind === 'vrm' && playerModel.vrmUrl === def.visual?.vrm) {
-    playerModel.root.visible = true;
-    if (playerModel.root.parent !== playerRoot) playerRoot.add(playerModel.root);
-    explorer?.setCharacter?.(playerModel);
-    publishHeroDebug();
+  const next = await loadModel(def);
+  if (generation !== heroGeneration) {
+    next.dispose();
     return;
   }
-  if (playerModel) {
-    playerRoot.remove(playerModel.root);
-    playerModel.dispose?.();
-    playerModel = null;
-  }
-  clearHeroPlaceholder();
-  playerModel = buildRealmCharacter(def);
-  playerModel.root.name = 'hero-placeholder';
-  playerRoot.add(playerModel.root);
-  // The blocky fallback stays hidden until the VRM is ready. It only shows
-  // for ?hero=mesh or when the VRM file fails to load.
-  playerModel.root.visible = !expectVrm;
-  explorer?.setCharacter?.(playerModel);
+  playerModel?.root.removeFromParent();
+  playerModel?.dispose();
+  playerModel = next;
+  playerRoot.add(next.root);
+  explorer?.setCharacter?.(next);
   publishHeroDebug();
-  if (!expectVrm) return;
-
-  scheduleHeroUpgrade(playerModel, def).then((next) => {
-    if (generation !== heroGeneration) return;
-    clearHeroPlaceholder();
-    if (!next) {
-      if (playerModel) playerModel.root.visible = true;
-      return;
-    }
-    playerModel = next;
-    playerModel.root.visible = true;
-    purgeFallbackMeshes(playerRoot);
-    purgeFallbackMeshes(scene);
-    explorer?.setCharacter?.(next);
-    publishHeroDebug();
-  });
 }
 
 function paintWelcomeCard() {

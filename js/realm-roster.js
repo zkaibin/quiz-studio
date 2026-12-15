@@ -8,8 +8,8 @@ const FALLBACK_PRESETS = [
     blurb: 'Hero · spiky-haired kid martial artist. Teal gi, coral wraps, Dawn Form.',
     tag: 'Hero',
     visual: {
-      model: 'vrm',
-      vrm: 'assets/realm/ren-kai.vrm',
+      model: 'glb',
+      glb: 'assets/realm/cast/ren_kai.glb',
       figure: 'masculine', outfitStyle: 'gi', hairStyle: 'spiky',
       hair: 0x2a2118, skin: 0xf3c7a5, outfit: 0x0f766e, undershirt: 0xf8f1e3,
       pants: 0xf4efe4, boots: 0x3f3a36, gloves: 0xfb7185,
@@ -22,7 +22,7 @@ const FALLBACK_PRESETS = [
     blurb: 'Rival · proud fighter in an indigo coat, silver swept hair.',
     tag: 'Rival',
     visual: {
-      model: 'vrm', vrm: 'assets/realm/kael-voss.vrm',
+      model: 'glb', glb: 'assets/realm/cast/kael_voss.glb',
       figure: 'masculine', outfitStyle: 'default', hairStyle: 'short',
       hair: 0xb8bcc8, skin: 0xdbb080, outfit: 0x1e295f, pants: 0xedf0f5,
       boots: 0x1a1a24, gloves: 0xc0c6d1, accent: 0xd12838,
@@ -35,7 +35,7 @@ const FALLBACK_PRESETS = [
     blurb: 'Heroine · honey-haired tinkerer in a charcoal gadget jacket.',
     tag: 'Heroine',
     visual: {
-      model: 'vrm', vrm: 'assets/realm/mira-sol.vrm',
+      model: 'glb', glb: 'assets/realm/cast/mira_sol.glb',
       figure: 'feminine', outfitStyle: 'default', hairStyle: 'bob',
       hair: 0xdbad47, skin: 0xedbda0, outfit: 0x1a1f29, pants: 0x2e6bb8,
       boots: 0x1e1e24, gloves: 0x34b8b3, accent: 0xf2c747,
@@ -48,7 +48,7 @@ const FALLBACK_PRESETS = [
     blurb: 'Mentor · tall mystic in plum robes. No antennae, no green skin.',
     tag: 'Mentor',
     visual: {
-      model: 'vrm', vrm: 'assets/realm/orin-quill.vrm',
+      model: 'glb', glb: 'assets/realm/cast/orin_quill.glb',
       figure: 'masculine', outfitStyle: 'default', hairStyle: 'long',
       hair: 0x1f141a, skin: 0x9e6b4d, outfit: 0x522961, pants: 0xc79e6b,
       boots: 0x2e1a1f, gloves: 0x8c5c38, accent: 0xc79e47,
@@ -61,7 +61,7 @@ const FALLBACK_PRESETS = [
     blurb: 'Villain · elegant duelist in a violet gown and pale hair.',
     tag: 'Villain',
     visual: {
-      model: 'vrm', vrm: 'assets/realm/vesper-lane.vrm',
+      model: 'glb', glb: 'assets/realm/cast/vesper_lane.glb',
       figure: 'feminine', outfitStyle: 'default', hairStyle: 'bun',
       hair: 0xb89ed1, skin: 0xe6c7bd, outfit: 0x5c297a, pants: 0xdbc7eb,
       boots: 0x331a38, gloves: 0xc79e47, accent: 0xebc247,
@@ -149,7 +149,7 @@ const FALLBACK_BOSSES = [
     difficulty: 'normal',
     hpMul: 0.6,
     visual: {
-      model: 'vrm', vrm: 'assets/realm/mira-sol.vrm', figure: 'feminine',
+      model: 'glb', glb: 'assets/realm/cast/mira_sol.glb', figure: 'feminine',
       hairStyle: 'bob', hair: 0xdbad47, skin: 0xedbda0,
       outfit: 0x1a1f29, pants: 0x2e6bb8, boots: 0x1e1e24,
       accent: 0xf2c747, aura: 0xfde68a, eyeColor: 0x1f619e, height: 1.66, build: 'athletic'
@@ -167,7 +167,7 @@ const FALLBACK_BOSSES = [
     difficulty: 'normal',
     hpMul: 1.1,
     visual: {
-      model: 'vrm', vrm: 'assets/realm/orin-quill.vrm',
+      model: 'glb', glb: 'assets/realm/cast/orin_quill.glb',
       hairStyle: 'long', hair: 0x1f141a, skin: 0x9e6b4d,
       outfit: 0x522961, pants: 0xc79e6b, boots: 0x2e1a1f,
       accent: 0xc79e47, aura: 0xc4b5fd, eyeColor: 0x59381f, height: 1.92, build: 'tall'
@@ -185,7 +185,7 @@ const FALLBACK_BOSSES = [
     difficulty: 'hard',
     hpMul: 1.25,
     visual: {
-      model: 'vrm', vrm: 'assets/realm/vesper-lane.vrm', figure: 'feminine',
+      model: 'glb', glb: 'assets/realm/cast/vesper_lane.glb', figure: 'feminine',
       hairStyle: 'bun', hair: 0xb89ed1, skin: 0xe6c7bd,
       outfit: 0x5c297a, pants: 0xdbc7eb, boots: 0x331a38,
       accent: 0xebc247, aura: 0xc084fc, eyeColor: 0x6b297a, height: 1.78, build: 'athletic'
@@ -232,6 +232,7 @@ export function buildPlayerDef(avatar) {
   const preset = getAvatarPreset(avatar?.presetId || avatar?.id || 'scout');
   return {
     id: 'realm_player',
+    castId: preset.id,
     name: avatar?.name || preset.name,
     blurb: preset.blurb,
     visual: {
@@ -249,7 +250,7 @@ export function buildPlayerFighterDef(avatar) {
 export function getBossDef(boss) {
   const b = typeof boss === 'string' ? getBoss(boss) : boss;
   const title = b.title || b.name || 'Boss';
-  const wearer = AVATAR_PRESETS.find((preset) => preset.visual?.vrm && preset.visual.vrm === b.visual?.vrm);
+  const wearer = AVATAR_PRESETS.find((preset) => preset.visual?.glb && preset.visual.glb === b.visual?.glb);
   return {
     id: b.characterId || b.id,
     name: wearer ? `${wearer.name}, ${title}` : title,

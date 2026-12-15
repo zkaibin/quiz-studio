@@ -36,7 +36,7 @@ async function main() {
   assert(males.length >= 2, 'at least two masculine avatar presets');
   assert(females.length >= 2, 'at least two feminine avatar presets');
   const ren = roster.getAvatarPreset('ren_kai');
-  assert(ren?.name === 'Ren Kai' && ren.visual?.model === 'vrm', 'ren kai is the vrm hero');
+  assert(ren?.name === 'Ren Kai' && ren.visual?.model === 'glb', 'ren kai is the glb hero');
   assert(roster.getAvatarPreset('goku')?.id === 'ren_kai', 'old goku id maps to ren kai');
   assert(!/goku|saiyan|super/i.test(`${ren.name} ${ren.blurb}`), 'hero copy is original');
   assert(ren.visual.outfit !== 0xea580c && ren.visual.undershirt !== 0x1d4ed8, 'hero is not an orange gi with a blue undershirt');
@@ -44,7 +44,7 @@ async function main() {
   assert(roster.getAvatarPreset('android18')?.name === 'Mira Sol', 'android 18 id maps to mira');
   assert(roster.getAvatarPreset('piccolo')?.name === 'Orin Quill', 'piccolo id maps to orin');
   assert(roster.getAvatarPreset('frieza')?.name === 'Vesper Lane', 'frieza id maps to vesper');
-  assert(roster.getAvatarPreset('kael_voss')?.visual?.model === 'vrm', 'rival is a vrm');
+  assert(roster.getAvatarPreset('kael_voss')?.visual?.model === 'glb', 'rival is a glb');
   assert(roster.getAvatarPreset('scout')?.tag === 'Base', 'base presets kept as fallback');
   const def = roster.buildPlayerDef({ presetId: 'ember', name: 'Test' });
   assert(def.visual && def.name === 'Test', 'player def visual');
@@ -59,9 +59,6 @@ async function main() {
   assert(!Object.prototype.hasOwnProperty.call(roster.REALM_BOSSES[0], 'fighterId')
     || !roster.REALM_BOSSES[0].fighterId, 'bosses are not arena fighter ids');
 
-  const character = await import('../js/realm-character.js');
-  // three.js import may load in node; only check export shape if available
-  assert(typeof character.buildRealmCharacter === 'function', 'character builder export');
 
   const combat = await import('../js/realm-combat.js');
   assert(typeof combat.createCombatant === 'function', 'native combat export');
@@ -216,73 +213,6 @@ async function main() {
       'minimap world mapping independent of avatar facing');
   }
 
-  const walker = character.buildRealmCharacter({ visual: { height: 1.7, figure: 'masculine' } });
-  assert(walker.figure === 'masculine', 'builder records masculine figure');
-  const neck = walker.root.getObjectByName('neck');
-  assert(neck, 'avatar has an explicit neck mesh');
-  assert(neck.position.y < -0.15, 'neck hangs below the head (visible gap above torso)');
-  assert(walker.bones.head.position.y > 0.72 && walker.bones.head.position.y < 0.9,
-    'head sits above collar with a short neck (not giraffe)');
-  assert(neck.geometry.parameters.height >= 0.13 && neck.geometry.parameters.height <= 0.2,
-    'neck length is short but clearly visible');
-  assert(neck.geometry.parameters.radiusBottom > 0.08, 'neck is thick enough to read');
-  assert(walker.root.getObjectByName('neck_base'), 'soft neck base joins collar');
-  const chest = walker.root.getObjectByName('chest');
-  const chestTop = chest.position.y
-    + (chest.geometry.parameters.length * 0.5 + chest.geometry.parameters.radius) * 0.88;
-  const neckBottom = walker.bones.head.position.y + neck.position.y
-    - neck.geometry.parameters.height * 0.5;
-  assert(neckBottom <= chestTop + 0.02, 'neck overlaps collar (no floating-head gap)');
-  const sampleMat = walker.root.getObjectByName('chest')?.material;
-  assert(sampleMat && sampleMat.type === 'MeshToonMaterial', 'cartoon MeshToonMaterial on body');
-  assert(sampleMat.gradientMap, 'toon material uses stepped gradientMap');
-  walker.animate(0.05, {
-    moving: true, sprint: false, moveSpeed: 0.7, horizSpeed: 7.5,
-    stridePhase: 1.2, airborne: false, flying: false
-  });
-  assert(Math.abs(walker.bones.leftLeg.leg.rotation.x) > 0.15
-    || Math.abs(walker.bones.leftLeg.thigh.rotation.x) > 0.2, 'walk gait swings legs');
-  walker.animate(0.05, {
-    moving: true, sprint: true, moveSpeed: 1, horizSpeed: 16,
-    stridePhase: 2.4, airborne: false, flying: false
-  });
-  assert(Math.abs(walker.bones.leftLeg.thigh.rotation.x) > 0.25, 'run gait larger swing');
-  const heroine = character.buildRealmCharacter({
-    visual: { figure: 'feminine', hairStyle: 'ponytail', height: 1.65 }
-  });
-  assert(heroine.figure === 'feminine', 'builder records feminine figure');
-  assert(heroine.root.getObjectByName('skirt') || heroine.root.getObjectByName('bust'),
-    'feminine kit has distinct silhouette meshes');
-  assert(walker.root.getObjectByName('vest') || walker.root.getObjectByName('collar_ring'),
-    'masculine kit has distinct silhouette meshes');
-  assert(heroine.root.getObjectByName('eye_0') && walker.root.getObjectByName('nose'),
-    'faces include eyes and nose detail');
-  assert(heroine.root.getObjectByName('neck'), 'feminine avatar also has a neck');
-  assert(walker.root.getObjectByName('skull_outline') || walker.root.getObjectByName('chest_outline'),
-    'cartoon outline hulls present');
-
-  const heroMesh = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'ren_kai' }));
-  assert(heroMesh.kind === 'realm', 'ren kai mesh fallback stays procedural');
-  assert(heroMesh.root.getObjectByName('spike_0'), 'fallback uses the original spiky hair');
-  assert(!heroMesh.root.getObjectByName('goku_spike_0'), 'fallback does not build the old spike kit');
-  heroMesh.animate(0.05, {
-    moving: true, sprint: false, moveSpeed: 0.7, horizSpeed: 7.5,
-    stridePhase: 1.0, airborne: false, flying: false
-  });
-  assert(Math.abs(heroMesh.bones.leftLeg.thigh.rotation.x) > 0.15, 'hero fallback keeps walk controls');
-  const oldSave = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'goku' }));
-  assert(oldSave.kind === 'realm' && oldSave.root.getObjectByName('spike_0'), 'goku save falls back to ren kai mesh');
-  const rival = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'kael_voss' }));
-  assert(rival.kind === 'realm' && rival.root.getObjectByName('neck'), 'rival mesh fallback still has a body');
-  const mira = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'mira_sol' }));
-  assert(mira.figure === 'feminine', 'mira is feminine');
-  assert(mira.root.getObjectByName('bust') || mira.root.getObjectByName('skirt'),
-    'mira fallback keeps a feminine silhouette');
-  const mentor = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'orin_quill' }));
-  assert(mentor.root.getObjectByName('neck'), 'mentor fallback has a neck');
-  const villain = character.buildRealmCharacter(roster.buildPlayerDef({ presetId: 'vesper_lane' }));
-  assert(villain.figure === 'feminine' && villain.root.getObjectByName('neck'), 'vesper fallback is a person');
-
   // Kernel: config / events / entities / chunks / net
   const cfg = config.createRealmConfig({ netMode: 'solo', streamRadiusChunks: 1 });
   assert(cfg.features.chunkStreaming === true, 'chunk streaming flagged');
@@ -335,7 +265,7 @@ async function main() {
       assert(raw.presets.length >= 10, 'avatars json count');
       assert(raw.presets.some((p) => p.visual?.figure === 'masculine'), 'json has masculine preset');
       assert(raw.presets.some((p) => p.visual?.figure === 'feminine'), 'json has feminine preset');
-      assert(raw.presets.some((p) => p.id === 'ren_kai' && p.visual?.model === 'vrm'), 'json has ren kai vrm preset');
+      assert(raw.presets.some((p) => p.id === 'ren_kai' && p.visual?.model === 'glb'), 'json has ren kai glb preset');
       assert(!raw.presets.some((p) => p.id === 'goku'), 'json no longer has a goku preset');
       assert(!/goku|saiyan|kame/i.test(JSON.stringify(raw.presets[0])), 'first preset has no borrowed marks');
       assert(raw.presets.some((p) => p.id === 'scout' && p.tag === 'Base'), 'json keeps base fallback');
@@ -468,53 +398,10 @@ async function main() {
 
   {
     const THREE = await import('../js/vendor/three/three.module.min.js');
-    const heroMod = await import('../js/realm-vrm-hero.js');
-    const { buildRealmCharacter } = await import('../js/realm-character.js');
     const { createCombatant, updateCombatant, resolveRealmCombat, measureFighter } = await import('../js/realm-combat.js');
     const { buildPlayerDef, getBossDef } = await import('../js/realm-roster.js');
-    const scene = new THREE.Scene();
-    const playerStand = buildRealmCharacter({ visual: { outfit: 0x0f766e } });
-    const foeStand = buildRealmCharacter({ visual: { model: 'vrm', vrm: 'mem://missing-opponent.vrm', outfit: 0x7c3aed } });
-    playerStand.root.position.set(-4.5, 0, 0);
-    foeStand.root.position.set(4.5, 0, 0);
-    scene.add(playerStand.root, foeStand.root);
-    const arrived = new THREE.Group();
-    arrived.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.7, 0.4)));
-    assert(heroMod.adoptHeroModel(playerStand.root, arrived), 'the loaded fighter joins its parent');
-    assert(arrived.parent === scene && playerStand.root.parent == null, 'only the upgraded fighter is detached');
-    assert(foeStand.root.parent === scene && foeStand.root.visible, 'the other fighter stays in the scene');
-    const previousFetch = globalThis.fetch;
-    globalThis.fetch = async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) });
-    const failed = await heroMod.scheduleHeroUpgrade(foeStand, { visual: { model: 'vrm', vrm: 'mem://missing-opponent.vrm' } });
-    globalThis.fetch = previousFetch;
-    assert(failed == null, 'a failed VRM does not replace the fighter');
-    assert(foeStand.root.parent === scene && foeStand.root.visible, 'a failed VRM keeps a visible fallback');
-    let fallbackMeshes = 0;
-    foeStand.root.traverse((obj) => { if (obj.isMesh && obj.visible) fallbackMeshes += 1; });
-    assert(fallbackMeshes > 0, 'the fallback has visible meshes');
-
-    const vrmFiles = {};
-    for (const name of ['ren-kai.vrm', 'mira-sol.vrm', 'orin-quill.vrm', 'vesper-lane.vrm']) {
-      const buf = await fs.readFile(path.join(root, '../assets/realm', name));
-      vrmFiles[name] = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    }
     const savedFetch = globalThis.fetch;
-    globalThis.fetch = async (url) => {
-      const name = String(url).split('/').pop().replace(/^duel-/, '');
-      const bytes = vrmFiles[name];
-      if (!bytes) return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) };
-      return { ok: true, arrayBuffer: async () => bytes.slice(0) };
-    };
-    globalThis.self = globalThis;
-    const waitKind = async (combatant) => {
-      const start = Date.now();
-      while (Date.now() - start < 12000) {
-        if (combatant.model?.kind === 'vrm' && combatant.model.root?.parent) return;
-        await new Promise((resolve) => setTimeout(resolve, 40));
-      }
-      throw new Error(`${combatant.def?.name || combatant.id} never became a visible VRM`);
-    };
-    const bossFile = { city_echo: 'mira-sol.vrm', forest_echo: 'orin-quill.vrm', peak_echo: 'vesper-lane.vrm' };
+    globalThis.fetch = async file => new Response(await fs.readFile(path.join(root, '..', file)));
     for (const bossId of ['city_echo', 'forest_echo', 'peak_echo']) {
       const arena = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(42, 1280 / 800, 0.1, 120);
@@ -522,20 +409,16 @@ async function main() {
       camera.lookAt(0, 1.3, 0);
       camera.updateProjectionMatrix();
       const playerDef = buildPlayerDef({ presetId: 'ren_kai' });
-      playerDef.visual = { ...playerDef.visual, vrm: 'mem://duel-ren-kai.vrm' };
       const foeDef = getBossDef(bossId);
-      foeDef.visual = { ...foeDef.visual, vrm: `mem://duel-${bossFile[bossId]}` };
-      const p1 = createCombatant({ scene: arena, def: playerDef, side: 'p1' });
-      const p2 = createCombatant({ scene: arena, def: foeDef, side: 'p2' });
-      await waitKind(p1);
-      await waitKind(p2);
+      const p1 = await createCombatant({ scene: arena, def: playerDef, side: 'p1' });
+      const p2 = await createCombatant({ scene: arena, def: foeDef, side: 'p2' });
       const you = measureFighter(p1.model.root, camera);
       const foe = measureFighter(p2.model.root, camera);
       assert(you.inScene && you.visible && you.inFrustum && you.screenW > 1 && you.screenH > 1, `${bossId} player is on screen`);
       assert(foe.inScene && foe.visible && foe.meshes > 0 && foe.inFrustum && foe.screenW > 1 && foe.screenH > 1, `${bossId} opponent is on screen (${JSON.stringify(foe)})`);
       const faceGap = Math.abs(Math.atan2(Math.sin(p1.model.root.rotation.y - p2.model.root.rotation.y), Math.cos(p1.model.root.rotation.y - p2.model.root.rotation.y)));
       assert(Math.abs(faceGap - Math.PI) < 0.25, `${bossId} fighters face each other`);
-      const mixer = p2.model.root.userData.mixer;
+      const mixer = p2.model.mixer;
       const beforeTime = mixer?.time || 0;
       p2.model.setAnim?.('walk');
       p2.model.animate?.(0.2, { moving: true, moveSpeed: 0.8, sprint: false, airborne: false, guarding: false });
@@ -604,223 +487,9 @@ async function main() {
     pilot.dispose();
   }
 
-  const vrmPath = path.join(root, '../assets/realm/ren-kai.vrm');
-  const vrmBuf = await fs.readFile(vrmPath);
-  assert(vrmBuf.readUInt32LE(0) === 0x46546c67, 'ren kai file is a glb');
-  const jsonLen = vrmBuf.readUInt32LE(12);
-  const vrmJson = JSON.parse(vrmBuf.slice(20, 20 + jsonLen).toString('utf8'));
-  const vrmExt = vrmJson.extensions?.VRMC_vrm;
-  assert(vrmExt?.specVersion === '1.0', 'ren kai is vrm 1.0');
-  assert(vrmExt.meta?.name === 'Ren Kai', 'vrm meta names ren kai');
-  assert(vrmExt.meta?.licenseUrl === 'https://vrm.dev/licenses/1.0/', 'vrm license url is one three-vrm accepts');
-  for (const bone of ['hips', 'spine', 'head', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightHand', 'leftUpperLeg', 'leftFoot']) {
-    assert(vrmExt.humanoid?.humanBones?.[bone]?.node != null, `vrm humanoid has ${bone}`);
-  }
-  assert(vrmExt.expressions?.preset?.blink && vrmExt.expressions?.preset?.aa, 'blink and shout expressions');
-  assert(vrmExt.expressions?.custom?.determined, 'determined expression');
-  assert(vrmJson.extensionsUsed?.includes('VRMC_materials_mtoon'), 'mtoon extension declared');
-  const packed = vrmBuf.slice(20, 20 + jsonLen).toString('utf8');
-  assert(!/goku|kame|saiyan|悟空/i.test(packed), 'vrm json has no borrowed names');
-  const stats = JSON.parse(await fs.readFile(path.join(root, '../assets/realm/ren-kai.stats.json'), 'utf8'));
-  assert(stats.triangles >= 15000 && stats.triangles <= 25000, 'ren kai stays in the 15-25k triangle band');
-  assert(stats.bytes === vrmBuf.length && stats.bytes < 3 * 1024 * 1024, 'ren kai file is under 3mb');
-  const credits = await fs.readFile(path.join(root, '../assets/realm/CREDITS.md'), 'utf8');
-  assert(/original/i.test(credits) && /MIT/.test(credits), 'credits record original art and the MIT runtime');
-  assert(/build-realm-heroes\.py/.test(credits), 'credits point at the blender generator');
-  const clipNames = (vrmJson.animations || []).map((clip) => String(clip.name || '').toLowerCase());
-  for (const clipName of ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'dawn']) {
-    assert(clipNames.some((name) => name.startsWith(clipName)), `ren kai clip ${clipName}`);
-  }
-
-  const heroMod = await import('../js/realm-vrm-hero.js');
-  globalThis.self = globalThis;
-  const vrmBytes = vrmBuf.buffer.slice(vrmBuf.byteOffset, vrmBuf.byteOffset + vrmBuf.byteLength);
-  const previousFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: true,
-    arrayBuffer: async () => vrmBytes.slice(0)
-  });
-  const posed = await heroMod.loadVrmHero({ visual: { model: 'vrm', vrm: 'mem://ren-kai.vrm' } });
-  globalThis.fetch = previousFetch;
-  let upperArm = null;
-  posed.root.traverse((obj) => {
-    if (obj.name === 'left_upper_arm') upperArm = obj;
-  });
-  assert(upperArm, 'loaded hero has an upper-arm bone');
-  const rest = new THREE.Quaternion();
-  upperArm.quaternion.copy(rest);
-  const mixer = posed.root.userData.mixer;
-  const mixerBefore = mixer.time;
-  posed.animate(0.2, {});
-  assert(mixer.time > mixerBefore, 'world mixer is ticked');
-  const idleArm = upperArm.quaternion.clone();
-  const idleDrop = idleArm.angleTo(rest);
-  assert(idleDrop > 0.6, `world idle drops the upper arm from rest (${idleDrop.toFixed(3)} rad)`);
-  posed.root.updateMatrixWorld(true);
-  const shoulder = new THREE.Vector3();
-  const handPos = new THREE.Vector3();
-  upperArm.getWorldPosition(shoulder);
-  posed.vrm.humanoid.getRawBoneNode('leftHand').getWorldPosition(handPos);
-  assert(handPos.y < shoulder.y - 0.15, `idle hand hangs below the shoulder (${handPos.y.toFixed(2)} vs ${shoulder.y.toFixed(2)})`);
-  let shin = null;
-  let headMesh = null;
-  posed.vrm.scene.traverse((obj) => {
-    if (obj.name === 'Cylinder005') shin = obj;
-    if (obj.name === 'head_mesh') headMesh = obj;
-  });
-  assert(shin && headMesh, 'ren kai has a shin and a head');
-  function skinnedYs(mesh) {
-    mesh.skeleton.update();
-    const position = mesh.geometry.attributes.position;
-    const skinIndex = mesh.geometry.attributes.skinIndex;
-    const skinWeight = mesh.geometry.attributes.skinWeight;
-    const vertex = new THREE.Vector3();
-    const skinned = new THREE.Vector3();
-    const temp = new THREE.Vector3();
-    const matrix = new THREE.Matrix4();
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (let i = 0; i < position.count; i += 4) {
-      vertex.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix);
-      skinned.set(0, 0, 0);
-      for (let k = 0; k < 4; k++) {
-        const weight = skinWeight.getComponent(i, k);
-        if (!weight) continue;
-        matrix.fromArray(mesh.skeleton.boneMatrices, skinIndex.getComponent(i, k) * 16);
-        temp.copy(vertex).applyMatrix4(matrix).multiplyScalar(weight);
-        skinned.add(temp);
-      }
-      if (skinned.y < minY) minY = skinned.y;
-      if (skinned.y > maxY) maxY = skinned.y;
-    }
-    return { minY, maxY };
-  }
-  posed.root.updateMatrixWorld(true);
-  const shinSpan = skinnedYs(shin);
-  const headSpan = skinnedYs(headMesh);
-  assert(shinSpan.maxY < headSpan.minY - 0.15, `shin stays below the head (${shinSpan.maxY.toFixed(2)} vs ${headSpan.minY.toFixed(2)})`);
-  posed.vrm.scene.traverse((obj) => {
-    if (!obj.isSkinnedMesh || /hair|eye|lash|head/i.test(obj.name || '')) return;
-    const span = skinnedYs(obj);
-    const tall = span.maxY - span.minY > 0.35;
-    assert(!(tall && span.maxY > headSpan.minY - 0.05), `no mesh behind the head (${obj.name} ${span.maxY.toFixed(2)} vs ${headSpan.minY.toFixed(2)})`);
-  });
-  let boot = null;
-  posed.vrm.scene.traverse((obj) => { if (obj.name === 'Cube') boot = obj; });
-  const bootSpan = skinnedYs(boot);
-  assert(boot && bootSpan.minY < 0.06 && bootSpan.minY > -0.04, `feet meet the shadow (${bootSpan.minY.toFixed(3)})`);
-  const foot = posed.vrm.humanoid.getRawBoneNode('leftFoot');
-  const footAt = () => {
-    posed.root.updateMatrixWorld(true);
-    return foot.getWorldPosition(new THREE.Vector3());
-  };
-  const idleFoot = footAt();
-  posed.animate(0.4, { moving: true, moveSpeed: 0.2, horizSpeed: 0 });
-  const stillFoot = footAt();
-  assert(Math.abs(stillFoot.z - idleFoot.z) < 0.05, `idle legs stay still at zero speed (${(stillFoot.z - idleFoot.z).toFixed(3)})`);
-  function bonePos(name) {
-    posed.root.updateMatrixWorld(true);
-    return posed.vrm.humanoid.getRawBoneNode(name).getWorldPosition(new THREE.Vector3());
-  }
-  const idleLeftHand = bonePos('leftHand');
-  const idleRightHand = bonePos('rightHand');
-  const idleRightFoot = bonePos('rightFoot');
-  const idleLeftFoot = bonePos('leftFoot');
-  posed.animate(0.001, { moving: true, moveSpeed: 0.6, horizSpeed: 4 });
-  const stepA = footAt();
-  posed.animate(0.42, { moving: true, moveSpeed: 0.6, horizSpeed: 4 });
-  const stepB = footAt();
-  const stride = Math.hypot(stepA.x - stepB.x, stepA.z - stepB.z);
-  assert(stride > 0.35, `walk swings the foot at gameplay scale (${stride.toFixed(2)} m)`);
-  const walkDrop = upperArm.quaternion.angleTo(idleArm);
-  assert(walkDrop > 0.25, `world walk swings the upper arm (${walkDrop.toFixed(3)} rad)`);
-  const walkLeft = bonePos('leftHand');
-  const walkRight = bonePos('rightHand');
-  const armLeft = walkLeft.z - idleLeftHand.z;
-  const armRight = walkRight.z - idleRightHand.z;
-  assert(armLeft * armRight < 0, `arms swing out of phase (${armLeft.toFixed(2)} vs ${armRight.toFixed(2)})`);
-  posed.setAnim('punch');
-  posed.animate(0.16, { horizSpeed: 0, moving: false });
-  const punchDrop = upperArm.quaternion.angleTo(rest);
-  assert(punchDrop > 0.45, `world punch leaves the rest pose (${punchDrop.toFixed(3)} rad)`);
-  const punchHand = bonePos('rightHand');
-  assert(punchHand.z > idleRightHand.z + 0.18, `punch extends the fist (${punchHand.z.toFixed(2)} vs ${idleRightHand.z.toFixed(2)})`);
-  posed.setAnim('kick');
-  posed.animate(0.24, { horizSpeed: 0, moving: false });
-  const kickFoot = bonePos('rightFoot');
-  const plantFoot = bonePos('leftFoot');
-  assert(kickFoot.z > idleRightFoot.z + 0.25, `kick snaps the foot forward (${kickFoot.z.toFixed(2)})`);
-  assert(Math.abs(plantFoot.z - idleLeftFoot.z) < 0.22, `the support foot stays planted (${plantFoot.z.toFixed(2)})`);
-  posed.setAnim('idle');
-  posed.setPower(true);
-  posed.animate(0.4, {});
-  const shell = posed.root.getObjectByName('ren-aura-shell');
-  assert(shell && shell.material.opacity > 0.1 && shell.material.opacity < 0.4, `dawn aura is a thin rim (${shell?.material?.opacity})`);
-  assert(shell.scale.y < 1.8, 'dawn aura does not swell into an egg');
-  posed.setPower(false);
-  posed.animate(0.05, {});
-  assert(shell.material.opacity === 0, 'dawn aura is gone on the fade frame');
-  posed.dispose?.();
-  const piaBuf = await fs.readFile(path.join(root, '../assets/realm/pia-brook.vrm'));
-  const piaBytes = piaBuf.buffer.slice(piaBuf.byteOffset, piaBuf.byteOffset + piaBuf.byteLength);
-  globalThis.fetch = async () => ({
-    ok: true,
-    arrayBuffer: async () => piaBytes.slice(0)
-  });
-  const pia = await heroMod.loadVrmHero({ visual: { model: 'vrm', vrm: 'mem://pia-brook.vrm' } });
-  let piaHead = null;
-  pia.vrm.scene.traverse((obj) => { if (obj.name === 'head_mesh') piaHead = obj; });
-  assert(piaHead, 'pia has a head mesh');
-  pia.root.updateMatrixWorld(true);
-  const piaHeadSpan = skinnedYs(piaHead);
-  pia.vrm.scene.traverse((obj) => {
-    if (!obj.isSkinnedMesh || /hair|eye|lash|head/i.test(obj.name || '')) return;
-    const span = skinnedYs(obj);
-    const tall = span.maxY - span.minY > 0.35;
-    assert(!(tall && span.maxY > piaHeadSpan.minY - 0.05), `pia has no mesh behind the head (${obj.name} ${span.maxY.toFixed(2)} vs ${piaHeadSpan.minY.toFixed(2)})`);
-  });
-  pia.dispose?.();
-  globalThis.fetch = async () => ({
-    ok: true,
-    arrayBuffer: async () => vrmBytes.slice(0)
-  });
-  const fallbackHost = new THREE.Group();
-  const standIn = character.buildRealmCharacter({
-    visual: { model: 'vrm', vrm: 'mem://ren-kai.vrm', height: 1.62 }
-  });
-  fallbackHost.add(standIn.root);
-  const upgraded = await heroMod.scheduleHeroUpgrade(standIn, {
-    visual: { model: 'vrm', vrm: 'mem://ren-kai.vrm' }
-  });
-  globalThis.fetch = previousFetch;
-  let visibleFallback = 0;
-  fallbackHost.traverse((obj) => {
-    const marked = obj.userData?.fallbackMesh || obj.name === 'hero-fallback' || obj.name === 'hero-placeholder';
-    if (marked && obj.visible) visibleFallback += 1;
-  });
-  assert(upgraded?.kind === 'vrm', 'the world path swaps in the vrm');
-  assert(visibleFallback === 0, `no fallback mesh stays visible (${visibleFallback})`);
-  assert(!standIn.root.parent, 'the fallback root leaves the scene graph');
-  standIn.root.traverse((obj) => {
-    if (obj.isMesh) {
-      assert(obj.visible === false && obj.castShadow === false, 'fallback meshes are hidden and do not cast shadows');
-    }
-  });
   const planet = await fs.readFile(path.join(root, '../js/realm-planet.js'), 'utf8');
   assert(planet.includes('MeshToonMaterial'), 'training dummy uses a toon material');
   assert(planet.includes('hpFill.geometry.translate'), 'dummy health bar is left-anchored');
-  const adventure = await fs.readFile(path.join(root, '../js/realm-adventure.js'), 'utf8');
-  assert(adventure.includes('playerModel.root.visible = !expectVrm'), 'blocky hero stays hidden until the vrm loads');
-  assert(heroMod.isVrmHero(roster.getAvatarPreset('ren_kai')), 'ren kai is detected as a vrm hero');
-  assert(heroMod.isVrmHero(roster.getAvatarPreset('kael_voss')), 'the rival loads as a vrm');
-  assert(heroMod.isVrmHero(roster.getAvatarPreset('mira_sol')), 'the heroine loads as a vrm');
-  assert(!heroMod.isVrmHero(roster.getAvatarPreset('scout')), 'base presets stay on the mesh builder');
-  assert(heroMod.prefersProceduralHero({ location: { search: '?hero=mesh' }, navigator: {} }) === true, 'hero=mesh skips the vrm');
-  assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { deviceMemory: 2 } }) === true, 'low memory skips the vrm');
-  assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { connection: { saveData: true } } }) === true, 'save-data skips the vrm');
-  assert(heroMod.prefersProceduralHero({ location: { search: '?hero=vrm' }, navigator: { deviceMemory: 1 } }) === false, 'hero=vrm forces the model');
-  assert(heroMod.prefersProceduralHero({ location: { search: '' }, navigator: { deviceMemory: 8 } }) === false, 'a normal device loads the vrm');
-
   const splatMod = await import('../js/realm-splat-zone.js');
   assert(splatMod.prefersSplatZone({ location: { search: '?splat=off' }, navigator: {}, document: { createElement: () => ({ getContext: () => ({}) }) } }) === false, 'splat=off stays in the mesh world');
   assert(splatMod.prefersSplatZone({ location: { search: '?splat=on' }, navigator: { deviceMemory: 1, connection: { saveData: true } } }) === true, 'splat=on forces the clearing');

@@ -40,7 +40,7 @@ Solo and multiplayer share the same client surface so features stay dual-mode.
 
 ## Characters & combat
 
-Realm Quest uses **native procedural characters** (`js/realm-character.js`) and
+Realm Quest uses **animated GLB characters** (`js/realm-cast.js`) and
 **native combat** (`js/realm-combat.js`). Arena Clash VRM/fighters are intentionally
 not required. A future merge can adapt Arena kits through `adaptArenaFighterToRealm`
 in `realm-roster.js` without rewriting the explore/battle loops.

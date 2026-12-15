@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Realm Quest · Motion Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101624;color:#fcf8ee;font:16px system-ui}main{max-width:1060px;margin:auto;padding:clamp(14px,3vw,36px)}header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}small{font-weight:800;color:#fbbe48;letter-spacing:.17em}h1{font-size:clamp(25px,4vw,42px);margin:4px 0 12px;letter-spacing:-.04em}section{background:#202a40;padding:16px;border-radius:0 0 16px 16px}label{display:grid;gap:5px;color:#bfcce0;font-size:13px;flex:1}select,button,a{font:600 15px system-ui;background:#33405a;color:white;border:0;padding:12px;border-radius:9px;cursor:pointer;text-decoration:none}button{align-self:end;min-width:86px;background:#ffbd4c;color:#15182d}canvas{display:block;width:100%;height:clamp(290px,61dvh,690px);touch-action:none;background:radial-gradient(ellipse at 50% 38%,#fffdf4,#bfdaeb);border-radius:16px 16px 0 0}input{width:100%;accent-color:#ffbe49}footer{color:#bfcce0;font-size:13px;padding-top:12px}#time{width:100%;flex:auto}select{min-width:105px;width:100%}a{margin-bottom:8px}
+</style>
+<main>
+<header><div><small>REALM QUEST / MOTION STUDIO</small><h1 id="title">Loading…</h1></div><a id="file" download>Download GLB ↓</a></header>
+<canvas aria-label="3D character. Drag to orbit or use the view selector."></canvas>
+<section>
+<label>Character<select id="hero"></select></label>
+<label>Motion<select id="move"></select></label>
+<label>View<select id="view"><option value="0">Front</option><option value="45">Three-quarter</option><option value="90">Side</option><option value="180">Back</option><option value="face">Portrait</option></select></label>
+<label>Speed<select id="speed"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option selected value="1">Normal</option></select></label>
+<button id="play">Pause</button>
+<label id="time">Timeline<input type="range" min="0" max="1" step=".001" value="0"></label>
+</section>
+<footer><span>Drag to rotate · Scroll or pinch to zoom</span><output id="info"></output></footer>
+</main>
+<script type="module">
+import * as T from './js/vendor/three/three.module.min.js';
+import {GLTFLoader} from './js/vendor/three/GLTFLoader.js';
+import {OrbitControls} from './js/vendor/three/OrbitControls.js';
+const $=id=>document.getElementById(id);
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),alpha:true,antialias:true});
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.01,50);
+const orbit=new OrbitControls(camera,renderer.domElement);
+const loader=new GLTFLoader(), clock=new T.Clock();
+const list=(await (await fetch('data/realm/avatars.json')).json()).presets;
+list.push({name:'Pia Brook',id:'pia_brook'});
+for(const item of list) $('hero').add(new Option(item.name,item.id));
+const param=new URLSearchParams(location.search);
+if(list.some(a=>a.id===param.get('hero'))) $('hero').value=param.get('hero');
+let model,mixer,action,clips=[],version=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resize(){
+ const el=renderer.domElement;
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.setSize(el.clientWidth,el.clientHeight,false);
+ camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();frame();
+}
+function frame(){
+ if(!model)return;
+ const box=new T.Box3().setFromObject(model), height=box.max.y;
+ const view=$('view').value,face=view==='face',a=face?0:Number(view)*Math.PI/180;
+ const d=height*(face?.68:2.13)/Math.min(1,camera.aspect*1.25);
+ orbit.target.set(0,height*(face?.818:.5),0);
+ camera.position.set(d*Math.sin(a),orbit.target.y,d*Math.cos(a));orbit.update();
+}
+function play(on){playing=on;$('play').textContent=on?'Pause':'Play'}
+function change(){
+ mixer.stopAllAction();
+ const clip=clips.find(c=>c.name===$('move').value);
+ action=mixer.clipAction(clip).reset().play();mixer.update(0);
+ $('info').textContent=clips.length+' clips · '+clip.duration.toFixed(2)+' s';
+ $('time').querySelector('input').value=0;
+}
+async function load(){
+ const id=$('hero').value,request=++version;
+ const url='assets/realm/cast/'+id+'.glb';
+ const gltf=await loader.loadAsync(url);
+ if(request!==version)return;
+ if(model){
+  mixer.stopAllAction();mixer.uncacheRoot(model);scene.remove(model);
+  model.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+ }
+ model=gltf.scene;scene.add(model);clips=gltf.animations;mixer=new T.AnimationMixer(model);
+ const prev=$('move').value||param.get('move');
+ $('move').replaceChildren(...clips.map(c=>new Option(c.name,c.name)));
+ if(clips.some(c=>c.name===prev))$('move').value=prev;
+ $('title').textContent=list.find(a=>a.id===id).name;
+ $('file').href=url;change();frame();
+}
+$('hero').onchange=()=>load().catch(e=>$('info').textContent=e.message);
+$('view').onchange=frame;$('move').onchange=change;
+$('play').onclick=()=>play(!playing);
+const slider=document.querySelector('input');
+slider.oninput=()=>{if(action){play(false);action.time=slider.value*Math.max(0,action.getClip().duration-.00001);mixer.update(0)}};
+new ResizeObserver(resize).observe(renderer.domElement);resize();play(playing);
+renderer.setAnimationLoop(()=>{
+ const dt=clock.getDelta();
+ if(action&&playing){mixer.update(Math.min(dt,.1)*Number($('speed').value));slider.value=action.time/action.getClip().duration}
+ renderer.render(scene,camera);
+});
+await load().catch(e=>$('info').textContent=e.message);
+</script>
+</html>

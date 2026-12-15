@@ -4,8 +4,8 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js';
-import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js';
+} from './realm-combat.js?cast2';
+import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?cast2';
 import { sfx, unlockAudio } from './realm-audio.js';
 
 /**
@@ -38,8 +38,10 @@ export async function runRealmBattle({
   const playerDef = buildPlayerDef(avatar);
   const foeDef = getBossDef(boss);
 
-  const p1 = createCombatant({ scene, def: playerDef, side: 'p1', control: 'human' });
-  const p2 = createCombatant({ scene, def: foeDef, side: 'p2', control: 'cpu' });
+  const [p1,p2] = await Promise.all([
+    createCombatant({scene, def:playerDef, side:'p1', control:'human'}),
+    createCombatant({scene, def:foeDef, side:'p2', control:'cpu'})
+  ]);
   resetCombatant(p1, 'p1');
   resetCombatant(p2, 'p2');
 

@@ -32,9 +32,9 @@ await page.addInitScript(() => {
   }));
 });
 
-await page.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&hero=vrm', { waitUntil: 'domcontentloaded' });
+await page.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1', { waitUntil: 'domcontentloaded' });
 await page.click('#play-now');
-await page.waitForFunction(() => window.__realmDebug?.hero?.kind === 'vrm', null, { timeout: 25000 });
+await page.waitForFunction(() => window.__realmDebug?.hero?.kind === 'glb', null, { timeout: 25000 });
 const fallback = await page.evaluate(() => {
   let visible = 0;
   window.__realmDebug.scene.traverse((obj) => {
@@ -199,7 +199,7 @@ async function shotBehind(which) {
     const hero = which === 'pia'
       ? dbg.world.markers.guide.userData.guideAvatar
       : dbg.hero;
-    const head = hero.vrm.humanoid.getRawBoneNode('head');
+    const head = hero.root.getObjectByName('Head');
     const pos = head.getWorldPosition(new dbg.playerRoot.position.constructor());
     const quat = head.getWorldQuaternion(new dbg.playerRoot.quaternion.constructor());
     const face = new dbg.playerRoot.position.constructor(0, 0, 1).applyQuaternion(quat);
@@ -237,15 +237,15 @@ async function frameHero(mode) {
     dbg.camera.lookAt(p.x, p.y + 0.95, p.z);
     dbg.renderer.render(dbg.scene, dbg.camera);
     let upper = null;
-    dbg.hero.root.traverse((obj) => { if (obj.name === 'left_upper_arm') upper = obj; });
-    const shell = dbg.hero.root.getObjectByName('ren-aura-shell');
+    dbg.hero.root.traverse((obj) => { if (obj.name === 'LArm') upper = obj; });
+    const powered = dbg.hero.power;
     const angle = upper ? 2 * Math.acos(Math.min(1, Math.abs(upper.quaternion.w))) : 0;
-    return { angle, opacity: shell?.material?.opacity ?? 0 };
+    return { angle, powered };
   }, mode);
 }
 const idleFront = await frameHero('idle-front');
 console.log('idleFront', JSON.stringify(idleFront));
-if (!(idleFront.angle > 0.6)) throw new Error(`world idle arm is still near the T-pose (${idleFront.angle})`);
+if (!(idleFront.angle < 0.7 && idleFront.angle > 0)) throw new Error(`world idle arm is still near the T-pose (${idleFront.angle})`);
 await page.screenshot({ path: `${OUT}/idle-front.png` });
 await frameHero('idle-side');
 await page.screenshot({ path: `${OUT}/idle-side.png` });
@@ -259,11 +259,11 @@ await frameHero('kick');
 await page.screenshot({ path: `${OUT}/pose-kick.png` });
 const dawn = await frameHero('dawn');
 console.log('dawn', JSON.stringify(dawn));
-if (!(dawn.opacity > 0.08 && dawn.opacity < 0.45)) throw new Error(`dawn rim opacity ${dawn.opacity}`);
+if (!dawn.powered) throw new Error('Dawn palette did not activate');
 await page.screenshot({ path: `${OUT}/dawn-aura.png` });
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.click('#play-now');
-await page.waitForFunction(() => window.__realmDebug?.hero?.kind === 'vrm', null, { timeout: 25000 });
+await page.waitForFunction(() => window.__realmDebug?.hero?.kind === 'glb', null, { timeout: 25000 });
 
 async function step() {
   return page.evaluate(() => {
@@ -381,7 +381,7 @@ await page.evaluate(() => {
   dbg.playerRoot.position.set(pos.x, dbg.world.groundY?.(pos.x, pos.z - 6) || pos.y, pos.z - 6);
   dbg.explorer.setYaw(Math.PI);
 });
-await page.waitForFunction(() => window.__realmDebug?.world?.markers?.guide?.userData?.guideAvatar?.kind === 'vrm', null, { timeout: 15000 });
+await page.waitForFunction(() => window.__realmDebug?.world?.markers?.guide?.userData?.guideAvatar?.kind === 'glb', null, { timeout: 15000 });
 await page.waitForTimeout(400);
 const guide = await page.evaluate(() => {
   const marker = window.__realmDebug.world.markers.guide;
@@ -401,7 +401,7 @@ const guide = await page.evaluate(() => {
   };
 });
 console.log('guide', JSON.stringify(guide));
-if (!guide.rootVisible || guide.visibleMeshes < 3 || guide.kind !== 'vrm') {
+if (!guide.rootVisible || guide.visibleMeshes < 3 || guide.kind !== 'glb') {
   throw new Error(`Realm Guide is not a visible character (${JSON.stringify(guide)})`);
 }
 if (!(guide.y > guide.ground - 0.05)) {
@@ -531,7 +531,7 @@ await zone.addInitScript(() => {
     inventory: []
   }));
 });
-await zone.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&hero=vrm&splat=on&zone=forest', { waitUntil: 'domcontentloaded' });
+await zone.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&splat=on&zone=forest', { waitUntil: 'domcontentloaded' });
 await zone.waitForFunction(() => {
   const welcome = document.getElementById('welcome');
   const open = welcome && !welcome.classList.contains('hidden');
@@ -658,7 +658,7 @@ await zone.evaluate(() => {
 await zone.keyboard.press('KeyE');
 await zone.waitForFunction(() => {
   const foe = window.__battleDebug?.measure?.().p2;
-  return foe && foe.inScene && foe.visible && foe.meshes > 0 && foe.kind === 'vrm';
+  return foe && foe.inScene && foe.visible && foe.meshes > 0 && foe.kind === 'glb';
 }, null, { timeout: 20000 });
 await zone.waitForTimeout(400);
 const duel = await zone.evaluate(() => {

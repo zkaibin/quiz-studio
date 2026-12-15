@@ -13,8 +13,8 @@
       "difficulty": "normal",
       "hpMul": 0.6,
       "visual": {
-        "model": "vrm",
-        "vrm": "assets/realm/mira-sol.vrm",
+        "model": "glb",
+        "glb": "assets/realm/cast/mira_sol.glb",
         "figure": "feminine",
         "hairStyle": "bob",
         "hair": "#dbad47",
@@ -41,8 +41,8 @@
       "difficulty": "normal",
       "hpMul": 1.1,
       "visual": {
-        "model": "vrm",
-        "vrm": "assets/realm/orin-quill.vrm",
+        "model": "glb",
+        "glb": "assets/realm/cast/orin_quill.glb",
         "hairStyle": "long",
         "hair": "#1f141a",
         "skin": "#9e6b4d",
@@ -68,8 +68,8 @@
       "difficulty": "hard",
       "hpMul": 1.25,
       "visual": {
-        "model": "vrm",
-        "vrm": "assets/realm/vesper-lane.vrm",
+        "model": "glb",
+        "glb": "assets/realm/cast/vesper_lane.glb",
         "figure": "feminine",
         "hairStyle": "bun",
         "hair": "#b89ed1",
