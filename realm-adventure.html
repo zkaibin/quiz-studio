@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css?v=20261214b">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=preview1">
   <script type="importmap">
   {
     "imports": {
@@ -194,6 +194,20 @@
       </div>
     </section>
 
+    <dialog id="avatar-preview" aria-labelledby="preview-name">
+      <header>
+        <div><p class="eyebrow">Avatar preview</p><h2 id="preview-name"></h2></div>
+        <form method="dialog"><button class="secondary-button" autofocus>Done</button></form>
+      </header>
+      <div id="preview-stage"></div>
+      <p id="preview-tip" role="status"></p>
+      <fieldset disabled>
+        <label>Move<select id="preview-move"></select></label>
+        <label>Speed<select id="preview-speed"><option value="1">Normal</option><option value=".5">Half</option><option value=".25">Quarter</option></select></label>
+        <button id="preview-play" class="primary-button" type="button">Pause</button>
+      </fieldset>
+    </dialog>
+
     <section id="avatar-overlay" class="overlay hidden" aria-label="Avatar creator">
       <div class="panel panel-avatar">
         <div class="panel-scroll">
@@ -217,6 +231,7 @@
           </div>
         </div>
         <div class="panel-actions">
+          <button type="button" class="secondary-button" id="preview-avatar" aria-haspopup="dialog">Preview &amp; test moves</button>
           <button type="button" class="primary-button" id="save-avatar">Save &amp; enter realm</button>
           <button type="button" class="secondary-button" id="cancel-avatar">Cancel</button>
         </div>
@@ -251,6 +266,6 @@
     </section>
   </main>
 
-  <script type="module" src="js/realm-adventure.js?v=cast2"></script>
+  <script type="module" src="js/realm-adventure.js?v=preview1"></script>
 </body>
 </html>

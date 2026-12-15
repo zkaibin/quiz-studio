@@ -68,7 +68,7 @@ export async function loadModel(def) {
     if (on && current.getClip().name==='idle') setAnim('dawn');
   }
   return {
-    root,height,mixer,kind:'glb',url,setAnim,animate,setPower,
+    root,height,mixer,animations,kind:'glb',url,setAnim,animate,setPower,
     get anim(){return current.getClip().name;},
     get power(){return powered;},
     setStrikeLoop(on){repeat=on;},

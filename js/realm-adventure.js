@@ -1469,6 +1469,24 @@ function wireUi() {
     }
   });
 
+  $('preview-avatar').addEventListener('click', async () => {
+    const button = $('preview-avatar');
+    button.disabled = true;
+    try {
+      const { previewAvatar } = await import('./realm-preview.js');
+      button.disabled = false;
+      if (!$('avatar-overlay').hidden && !$('avatar-overlay').classList.contains('hidden')) {
+        button.focus();
+        previewAvatar(buildPlayerDef(readDraftFromForm()));
+      }
+    } catch (error) {
+      console.error(error);
+      toast('Preview unavailable. Please try again.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   $('save-avatar')?.addEventListener('click', async () => {
     const saveBtn = $('save-avatar');
     if (saveBtn) {
