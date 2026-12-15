@@ -3,7 +3,6 @@
 export function createCollisionWorld() {
   const boxes = [];
   const cylinders = [];
-  const faded = new Set();
 
   function addBox(x, z, w, d, h, baseY = 0, mesh = null) {
     boxes.push({
@@ -97,60 +96,50 @@ export function createCollisionWorld() {
     };
   }
 
-  function restoreFades() {
-    for (const mesh of faded) {
-      const m = mesh?.material;
-      const saved = m?.userData?._fadeSaved;
-      if (!m || !saved) continue;
-      m.opacity = saved.opacity;
-      m.transparent = saved.transparent;
-      m.depthWrite = saved.depthWrite;
-      m.needsUpdate = true;
+  // Sweep the camera continuously so even a thin post stops a long orbit.
+  function segmentHit(ax, ay, az, bx, by, bz, radius = 0.16) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const length2 = dx*dx + dz*dz;
+    let first = Infinity, mesh = null;
+    let start, end;
+    function clip(a, delta, min, max) {
+      if (Math.abs(delta) < 1e-8) return a >= min && a <= max;
+      const t0 = (min-a)/delta, t1 = (max-a)/delta;
+      start = Math.max(start, Math.min(t0,t1));
+      end = Math.min(end, Math.max(t0,t1));
+      return start <= end;
     }
-    faded.clear();
-  }
-
-  function fadeMesh(mesh) {
-    const m = mesh?.material;
-    if (!m || !m.userData?.fadeOk || Array.isArray(mesh.material)) return;
-    if (!m.userData._fadeSaved) {
-      m.userData._fadeSaved = {
-        opacity: m.opacity,
-        transparent: m.transparent,
-        depthWrite: m.depthWrite
-      };
-    }
-    m.transparent = true;
-    m.opacity = 0.18;
-    m.depthWrite = false;
-    m.needsUpdate = true;
-    faded.add(mesh);
-  }
-
-  /** Returns the first blocking collider along a segment, or null. */
-  function segmentHit(ax, ay, az, bx, by, bz) {
-    const steps = 10;
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      const x = ax + (bx - ax) * t;
-      const y = ay + (by - ay) * t;
-      const z = az + (bz - az) * t;
-      for (const b of boxes) {
-        if (y < b.baseY - 0.2 || y > b.top) continue;
-        if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) {
-          if (b.mesh) fadeMesh(b.mesh);
-          return { t, mesh: b.mesh || null };
-        }
-      }
-      for (const c of cylinders) {
-        if (y < c.baseY - 0.2 || y > c.top) continue;
-        if (Math.hypot(x - c.x, z - c.z) < c.r) {
-          if (c.mesh) fadeMesh(c.mesh);
-          return { t, mesh: c.mesh || null };
-        }
+    function accept(c) {
+      if (clip(ay,dy,c.baseY-radius,c.top+radius) && start < first && start > 0) {
+        first = start;
+        mesh = c.mesh;
       }
     }
-    return null;
+    for (const b of boxes) {
+      start = 0;
+      end = 1;
+      if (clip(ax,dx,b.minX-radius,b.maxX+radius) && clip(az,dz,b.minZ-radius,b.maxZ+radius)) accept(b);
+    }
+    for (const c of cylinders) {
+      const x = ax-c.x, z = az-c.z, r = c.r+radius;
+      if (Math.abs(x)>Math.abs(dx)+r || Math.abs(z)>Math.abs(dz)+r) continue;
+      const dist = x*x + z*z - r*r;
+      if (length2 < 1e-8) {
+        if (dist > 0) continue;
+        start = 0;
+        end = 1;
+      } else {
+        const dot = x*dx + z*dz;
+        const discriminant = dot*dot - length2*dist;
+        if (discriminant < 0) continue;
+        const span = Math.sqrt(discriminant);
+        start = Math.max(0,(-dot-span)/length2);
+        end = Math.min(1,(-dot+span)/length2);
+        if (start > end) continue;
+      }
+      accept(c);
+    }
+    return first < Infinity ? {t:first,mesh} : null;
   }
 
   return {
@@ -159,7 +148,6 @@ export function createCollisionWorld() {
     resolve,
     overlaps,
     segmentHit,
-    restoreFades,
     get boxes() { return boxes; },
     get cylinders() { return cylinders; }
   };

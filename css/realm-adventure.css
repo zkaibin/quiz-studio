@@ -979,3 +979,31 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   #tutorial:not([hidden]) { left: auto; width: min(42vw, 330px); bottom: 62px; }
 }
 #hud-mission-title[hidden], #hud-mission-summary[hidden], #waypoint-hud[hidden] { display: none; }
+
+/* Keep the view down the avenue clear and allow two-thumb play. */
+@media (max-width: 700px) and (min-height: 570px) {
+  .explore-hud { width: 136px; background: rgb(12 30 39 / 82%); font-size: 12px; }
+  .explore-hud .xp-wrap { margin-top: 4px; }
+  .explore-hud .xp-wrap small { font-size: 10px; }
+  .hud-actions { top: 94px; }
+  .zoom-controls #zoom-label { display: none; }
+  .zoom-controls { gap: 6px; }
+  .zoom-controls button { width: 32px; height: 32px; }
+  .touch-controls:not([hidden]) {
+    align-items: center;
+    left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .virtual-stick {
+    width: 92px; height: 92px; flex: none;
+    border: 2px solid rgb(255 255 255 / 58%);
+    background: radial-gradient(#39566899, #0a2436d9);
+  }
+  .stick-knob { width: 40px; height: 40px; margin: -20px; }
+  .stick-label { bottom: 6px; }
+  .touch-right-actions {
+    display: grid; grid-template-columns: repeat(3, clamp(52px, 15vw, 64px)); gap: 6px;
+  }
+  .touch-btn { min-height: 44px; padding: 3px; font-size: 10px; border-radius: 16px; }
+  #tutorial:not([hidden]) { bottom: calc(116px + env(safe-area-inset-bottom)); }
+  #interact-prompt { bottom: calc(120px + env(safe-area-inset-bottom)); }
+}

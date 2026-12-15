@@ -1,0 +1,64 @@
+"""Capture repeatable in-game views with Python Playwright and local Chromium."""
+import base64
+import os
+from pathlib import Path
+import sys
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from playwright.sync_api import sync_playwright
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+out = Path(sys.argv[1])
+out.mkdir(exist_ok=True, parents=True)
+server = ThreadingHTTPServer(('127.0.0.1', 0), Quiet)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
+                                args=['--enable-unsafe-swiftshader'])
+    page = browser.new_page(viewport={'width': 390, 'height': 844})
+    page.set_default_timeout(120000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' and
+            ('WebGL' in msg.text or 'Realm frame error' in msg.text) else None)
+    page.goto(f'http://127.0.0.1:{server.server_port}/realm-adventure.html?debug=1')
+    page.click('#play-now')
+    page.wait_for_function('window.__realmDebug?.hero?.kind==="glb" && __realmDebug.world.markers.guide.userData.guideAvatar')
+    page.evaluate("""() => {
+      window.requestAnimationFrame = () => 0;
+      const {world} = __realmDebug;
+      for (let z = -2; z <= 38; z += 0.25) {
+        if (world.collision.overlaps(0, z, world.groundY(0,z), 0.48)) throw Error('Blocked avenue at ' + z);
+      }
+      for (const tree of world.collision.cylinders) {
+        if (Math.abs(tree.x+32)<9 && Math.abs(tree.z-48)<4) throw Error('Tree on the dock');
+      }
+    }""")
+    for name, width, height, eye, aim in [
+        ('plaza', 1024, 576, [0, 2.62, -6.68], [0, 1.7, -2]),
+        ('portrait', 390, 844, [0, 2.62, -6.68], [0, 1.7, -2]),
+        ('city', 1024, 576, [-9, 15, -13], [2, 3, 8]),
+        ('lake', 1024, 576, [-13, 6, 28], [-38, 1, 48]),
+    ]:
+        shot, stats = page.evaluate('''([width, height, eye, aim]) => {
+          const {renderer, camera, scene, world} = __realmDebug;
+          renderer.setPixelRatio(1);
+          renderer.setSize(width, height, false);
+          camera.aspect = width/height;
+          camera.fov = 54;
+          camera.position.set(...eye);
+          camera.lookAt(...aim);
+          camera.updateProjectionMatrix();
+          world.update(0, __realmDebug.playerRoot.position);
+          renderer.render(scene,camera);
+          return [renderer.domElement.toDataURL().split(',')[1], renderer.info.render];
+        }''', [width, height, eye, aim])
+        (out / (name+'.png')).write_bytes(base64.b64decode(shot))
+        print(name, stats)
+    assert not errors, errors
+    browser.close()

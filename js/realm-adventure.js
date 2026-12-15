@@ -1,10 +1,11 @@
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import * as THREE from './vendor/three/three.module.min.js';
-import {loadModel} from './realm-cast.js';
+import { resolutionBudget } from './realm-graphics.js';
+import {loadModel} from './realm-cast.js?phase2';
 import { prefersSplatZone, createSplatZone } from './realm-splat-zone.js';
-import { createRealmWorld, dominantBiome } from './realm-world.js?phase1';
-import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?phase1';
+import { createRealmWorld, dominantBiome } from './realm-world.js?phase2';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?phase2';
 import { runRealmBattle } from './realm-battle.js?cast2';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?phase1';
 import {
@@ -63,6 +64,7 @@ let explorer = null;
 let playerRoot = null;
 let playerModel = null;
 let renderer = null;
+let resolution = null;
 let camera = null;
 let scene = null;
 let raf = 0;
@@ -425,6 +427,7 @@ function attachRealmGuide() {
   const groundY = marker.position.y;
   const spot = new THREE.Vector3(marker.position.x, groundY + 0.02, marker.position.z - 2.6);
   const place = (hero) => {
+    hero.root.traverse(obj => { obj.castShadow = false; });
     hero.root.position.copy(spot);
     hero.root.rotation.y = Math.PI;
     hero.root.visible = true;
@@ -482,6 +485,7 @@ async function spawnPlayerModel() {
   playerModel?.root.removeFromParent();
   playerModel?.dispose();
   playerModel = next;
+  next.root.traverse(obj => { obj.castShadow = false; });
   playerRoot.add(next.root);
   explorer?.setCharacter?.(next);
   publishHeroDebug();
@@ -519,11 +523,17 @@ async function startExplore() {
     scene = new THREE.Scene();
     const worldSize = runtime?.content?.world?.size || 800;
     camera = new THREE.PerspectiveCamera(55, 1, 0.1, Math.max(900, worldSize * 2.2));
-    renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    renderer = new THREE.WebGLRenderer({ antialias: !matchMedia('(pointer: coarse)').matches });
+    const gl = renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const software = info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    resolution = resolutionBudget(devicePixelRatio, software);
+    renderer.setPixelRatio(resolution.ratio);
+    renderer.domElement.setAttribute('aria-label', 'Realm Quest exploration. Walk to the destination shown in the waypoint.');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = software ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
     els.scene.appendChild(renderer.domElement);
 
     const loading = $('loading-overlay');
@@ -850,10 +860,14 @@ async function enterClearing(force = false) {
     z: playerRoot.position.z,
     rotY: playerRoot.rotation.y,
     yaw: explorer.getYaw?.() ?? Math.PI,
+    visibleMeshes: [],
     fog: scene.fog?.density
   };
   world.root.traverse((obj) => {
-    if (obj.isMesh || obj.isInstancedMesh || obj.isSprite) obj.visible = false;
+    if ((obj.isMesh || obj.isSprite) && obj.visible) {
+      outsideClearing.visibleMeshes.push(obj);
+      obj.visible = false;
+    }
   });
   clearing.group.visible = true;
   clearing.shadow.visible = true;
@@ -880,9 +894,7 @@ function leaveClearing() {
   inClearing = false;
   clearing.group.visible = false;
   clearing.shadow.visible = false;
-  world.root.traverse((obj) => {
-    if (obj.isMesh || obj.isInstancedMesh || obj.isSprite) obj.visible = true;
-  });
+  for (const mesh of outsideClearing.visibleMeshes) mesh.visible = true;
   if (world.trainingDummy) world.trainingDummy.visible = false;
   explorer.setWorld(world);
   const back = outsideClearing;
@@ -1017,6 +1029,8 @@ function syncRemotePresence() {
 function exploreFrame(now) {
   try {
   if (mode !== 'explore' || explorePaused || !explorer) return;
+  resolution.sample(document.hidden ? 0 : now - last);
+  if (resolution.ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(resolution.ratio);
   const realDt = frameDelta(last, now);
   last = now;
   explorer.noteFrame?.(realDt * 1000);

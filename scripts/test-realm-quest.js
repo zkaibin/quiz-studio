@@ -430,6 +430,49 @@ async function main() {
   assert(hitShakePixels(16) > 0 && hitShakePixels(16) <= 8, 'a short frame may shake by a few pixels');
   assert(hitShakePixels(140) === 0, 'a frame over 100 ms skips the shake');
 
+  {
+    const { resolutionBudget, terrainWindow } = await import('../js/realm-graphics.js');
+    const { createCollisionWorld } = await import('../js/realm-collision.js');
+    const { PlaneGeometry } = await import('../js/vendor/three/three.module.min.js');
+    const adaptive = resolutionBudget(3, false);
+    const initial = adaptive.ratio;
+    const sample = (count, ms) => { for (let i=0; i<count; i++) adaptive.sample(ms); };
+    sample(19, 50);
+    assert(adaptive.ratio === initial, 'wait for a full frame window');
+    sample(1, 50);
+    const reduced = adaptive.ratio;
+    assert(reduced < initial, 'reduce pixel ratio on sustained slow frames');
+    sample(79, 16);
+    assert(adaptive.ratio === reduced, 'do not oscillate at the slow threshold');
+    sample(1, 16);
+    assert(adaptive.ratio > reduced, 'recover detail after four fast windows');
+    sample(500, 16);
+    assert(adaptive.ratio === 1.75, 'cap rendering on high-density displays');
+    sample(500, 80);
+    assert(adaptive.ratio === 0.8, 'bound resolution loss');
+
+    const terrain = new PlaneGeometry(800, 800, 192, 192);
+    const focus = terrainWindow(terrain, 800, 192);
+    focus(0,0,0.012);
+    const near = terrain.drawRange.count;
+    const original = terrain.index.array.slice(0, near);
+    const version = terrain.index.version;
+    focus(1,0,0.012);
+    assert(near < terrain.index.count / 3 && terrain.index.version === version, 'reuse the local terrain window');
+    focus(130,0,0.009);
+    assert(terrain.drawRange.count > near, 'draw a wider terrain window in flight');
+    focus(0,0,0.012);
+    assert(original.every((v,i) => terrain.index.array[i] === v), 'terrain survives a round trip');
+
+    const obstacles = createCollisionWorld();
+    obstacles.addBox(0, 7, 2, 1, 5);
+    obstacles.addCylinder(0, 2.5, 0.1, 3);
+    const hit = obstacles.segmentHit(0,1,0,0,1,20);
+    assert(Math.abs(hit.t*20 - 2.24) < 1e-6, 'camera stops at a thin post before the wall');
+    assert(!obstacles.segmentHit(0,6,0,0,6,20), 'camera clears low obstacles in flight');
+    assert(!obstacles.segmentHit(2,1,0,2,1,20), 'camera does not snag on a parallel wall');
+  }
+
   const { REALM_LIGHTING } = await import('../js/realm-planet.js');
   const fill = REALM_LIGHTING.hemi + REALM_LIGHTING.ambient;
   const ratio = REALM_LIGHTING.sun / fill;

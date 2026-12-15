@@ -712,20 +712,24 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   function bindStick(el) {
     if (!el) return;
     const knob = el.querySelector('.stick-knob');
-    const rectOf = () => el.getBoundingClientRect();
+    let bounds, travel;
     const setFrom = (clientX, clientY) => {
-      const r = rectOf();
+      const r = bounds;
       let dx = (clientX - (r.left + r.width / 2)) / (r.width * 0.42);
       let dy = (clientY - (r.top + r.height / 2)) / (r.height * 0.42);
       const len = Math.hypot(dx, dy) || 1;
       if (len > 1) { dx /= len; dy /= len; }
-      // Deadzone so near-center releases feel clean
-      if (len < 0.12) { dx = 0; dy = 0; }
+      // Remap the active range continuously so a small push allows a slow walk.
+      if (len <= 1) {
+        const gain = Math.max(0, len - 0.1) / (0.9 * len);
+        dx *= gain;
+        dy *= gain;
+      }
       stickState.dx = dx;
       stickState.dy = dy;
       if (knob) {
         knob.style.transition = 'none';
-        knob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+        knob.style.transform = `translate(${dx * travel}px, ${dy * travel}px)`;
       }
     };
     const end = (e) => {
@@ -746,6 +750,9 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       e.preventDefault();
       e.stopPropagation();
       endPointSteer();
+      if (stickState.active) return;
+      bounds = el.getBoundingClientRect();
+      travel = Math.max(0, (bounds.width - (knob?.offsetWidth || 0)) / 2);
       stickState.active = true;
       stickState.pointerId = e.pointerId;
       try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
@@ -1060,8 +1067,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       playerRoot.userData.flying = false;
       const maxSpeed = input.sprint ? RUN_SPEED : WALK_SPEED;
       if (wish.lengthSq() > 1e-6) {
-        wish.normalize();
-        const target = wish.multiplyScalar(maxSpeed);
+        const pressure = stickState.active ? Math.min(1, wish.length() * 1.3) : 1;
+        const target = wish.normalize().multiplyScalar(maxSpeed * pressure);
         vel.x += (target.x - vel.x) * Math.min(1, ACCEL * dt / maxSpeed);
         vel.z += (target.z - vel.z) * Math.min(1, ACCEL * dt / maxSpeed);
         const face = Math.atan2(vel.x, vel.z);
@@ -1221,25 +1228,19 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     const headX = playerRoot.position.x;
     const headY = playerRoot.position.y + 1.35;
     const headZ = playerRoot.position.z;
-    let camX = headX + Math.sin(yaw) * camDist;
-    let camY = playerRoot.position.y + camH;
-    let camZ = headZ + Math.cos(yaw) * camDist;
-    // In the clearing the follow camera stays back. A tree cylinder would
-    // otherwise yank it into the splats in front of the hero.
+    const target = new THREE.Vector3(headX + Math.sin(yaw) * camDist,
+      playerRoot.position.y + camH, headZ + Math.cos(yaw) * camDist);
+    // Ease back out, but constrain the actual interpolated position immediately.
+    // The splat clearing uses its own wide camera and tree visibility rules.
+    camera.position.lerp(target, 1 - Math.exp(-(flying ? 4.5 : 10) * dt));
     if (viewMul < 1.4 && activeWorld.collision?.segmentHit) {
-      const hit = activeWorld.collision.segmentHit(headX, headY, headZ, camX, camY, camZ);
-      if (hit && hit.t < 0.92) {
-        const dist = Math.hypot(camX - headX, camY - headY, camZ - headZ) || 1;
-        const stop = Math.min(dist * 0.92, Math.max(1.7, dist * (hit.t - 0.07)));
-        const pull = stop / dist;
-        camX = headX + (camX - headX) * pull;
-        camY = headY + (camY - headY) * pull;
-        camZ = headZ + (camZ - headZ) * pull;
+      const eye = camera.position;
+      const hit = activeWorld.collision.segmentHit(headX, headY, headZ, eye.x, eye.y, eye.z);
+      if (hit) {
+        const pull = Math.max(0, hit.t - 0.01);
+        eye.set(headX + (eye.x-headX)*pull, headY + (eye.y-headY)*pull, headZ + (eye.z-headZ)*pull);
       }
     }
-    const target = new THREE.Vector3(camX, camY, camZ);
-    camera.position.lerp(target, 1 - Math.exp(-(flying ? 4.5 : 10) * dt));
-
     const sprintKick = input.sprinting ? 7 : 0;
     if (flying) {
       const look = new THREE.Vector3(

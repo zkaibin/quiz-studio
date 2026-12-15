@@ -23,3 +23,13 @@ A compressed proof-of-concept zone, not the whole planet.
 ## Samples that were not used
 
 pixiv’s VRoid Studio AvatarSample A–Z models are not CC0. The official help page says the licence is not CC0, copyright is not waived, and setting the VRM licence to CC0 is prohibited: https://vroid.pixiv.help/hc/ja/articles/4402394424089-AvatarSample-A-Z and https://hub.vroid.com/en/characters/2843975675147313744. The VRoid Project VRMA motion pack also keeps copyright with pixiv and does not allow redistribution of the motions. These characters stay original.
+
+## Capital and landscape
+
+These [Poly Haven CC0 assets](https://polyhaven.com/license) are served locally from `world/`. The diffuse maps were resized to 768 × 768 and compressed as WebP. The 2K sky was converted from HDR to sRGB WebP.
+
+- [Sandstone Blocks 05](https://polyhaven.com/a/sandstone_blocks_05) for masonry and window surrounds
+- [Medieval Blocks 03](https://polyhaven.com/a/medieval_blocks_03) for paving
+- [Roof Tiles 14](https://polyhaven.com/a/roof_tiles_14) for roofing and dock surface detail
+- [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) for the landscape
+- [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) for the sky and lake reflections

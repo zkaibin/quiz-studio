@@ -45,6 +45,11 @@ export async function loadModel(def) {
     if (!next || (current===next && !impacts.has(name))) return;
     const once = impacts.has(name) && !repeat;
     next.reset().setLoop(once ? T.LoopOnce : T.LoopRepeat,once ? 1 : Infinity);
+    // Keep the planted foot in phase when crossing the walk/run threshold.
+    const previous = current?.getClip();
+    if ((name==='walk' && previous?.name==='run') || (name==='run' && previous?.name==='walk')) {
+      next.time = (current.time / previous.duration % 1) * next.getClip().duration;
+    }
     next.clampWhenFinished = once;
     next.setEffectiveWeight(1).play();
     if (current && current!==next) next.crossFadeFrom(current,once ? .045 : .105,false);
@@ -57,6 +62,9 @@ export async function loadModel(def) {
       const moving = state.horizSpeed == null ? state.moving : state.horizSpeed>.45;
       setAnim(state.flying ? 'fly' : state.airborne ? 'jump' : state.guarding ? 'guard'
         : moving ? (state.sprint ? 'run' : 'walk') : 'idle');
+    }
+    if (state.moveSpeed != null && ['walk','run'].includes(current.getClip().name)) {
+      current.timeScale = Math.max(0.48, Math.min(1, state.moveSpeed));
     }
     mixer.update(dt);
   }

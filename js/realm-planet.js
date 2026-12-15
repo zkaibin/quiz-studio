@@ -7,18 +7,18 @@ import {
 } from './city-gfx.js';
 import {
   getThreeLiveKits,
-  buildKitBuilding,
-  buildPlazaKit,
   buildIndustrialYard,
   buildDockKit
 } from './realm-three-live.js';
-import { createCollisionWorld } from './realm-collision.js';
+import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js';
+import { terrainWindow, lakeMaterial } from './realm-graphics.js';
+import { createCollisionWorld } from './realm-collision.js?phase2';
 
 export const REALM_LIGHTING = Object.freeze({
-  sun: 1.72,
-  hemi: 0.32,
-  ambient: 0.11,
-  rim: 0.35
+  sun: 3.2,
+  hemi: 0.65,
+  ambient: 0.15,
+  rim: 0.62
 });
 
 function yieldFrame() {
@@ -49,7 +49,6 @@ function collapseToMaterials(root) {
     try { merged = mergeGeometries(geos, false); } catch { merged = null; }
     geos.forEach((g) => g.dispose?.());
     if (!merged) return root;
-    if (mat) mat.userData.fadeOk = true;
     const mesh = new THREE.Mesh(merged, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -225,49 +224,20 @@ export function dominantBiome(x, z) {
 
 function terrainColor(x, z, h) {
   const b = sampleBiomes(x, z);
-  const c = new THREE.Color(0x3f7a45);
+  const c = new THREE.Color(0xb4efae);
   c.lerp(new THREE.Color(0x1b4f72), b.sea);
   c.lerp(new THREE.Color(0xd2b48c), b.beach);
   c.lerp(new THREE.Color(0xc2b280), b.desert);
-  c.lerp(new THREE.Color(0x2f6b3a), b.forest);
-  c.lerp(new THREE.Color(0x6b7280), b.mountain);
+  c.lerp(new THREE.Color(0x83cfa3), b.forest);
+  c.lerp(new THREE.Color(0x94aac1), b.mountain);
   c.lerp(new THREE.Color(0xe7e5e4), b.mountain * clamp((h - 18) / 20, 0, 1));
-  c.lerp(new THREE.Color(0x8a9aaa), b.city * 0.55);
+  c.lerp(new THREE.Color(0xdceacc), b.city * 0.55);
   c.lerp(new THREE.Color(0x3a7d5a), b.lake * 0.2);
   const n = (fbm(x * 0.08, z * 0.08) - 0.5) * 0.07;
   c.offsetHSL(0, 0, n);
   return c;
 }
 
-function makeBuilding(w, d, h, maps, opts = {}) {
-  const roofStyles = ['gable', 'hip', 'shed', 'mansard', 'flat-parapet', 'gambrel'];
-  const kit = buildKitBuilding({
-    width: w,
-    depth: d,
-    height: h,
-    roofStyle: opts.roofStyle || roofStyles[Math.abs(Math.floor(w + h)) % roofStyles.length],
-    facade: opts.facade || 0xd6d3d1,
-    roofColor: opts.roofColor || 0x7f1d1d,
-    accent: opts.accent || 0x334155
-  });
-  if (kit) return kit;
-
-  const mat = new THREE.MeshStandardMaterial({
-    map: maps?.map || null,
-    color: maps?.map ? 0xffffff : 0xd6d3d1,
-    roughness: 0.78,
-    metalness: 0.08
-  });
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  mesh.geometry.translate(0, h / 2, 0);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/**
- * Build Mini Terra into the scene.
- */
 function addGuidePerson(parent) {
   const person = new THREE.Group();
   person.name = 'realm-guide';
@@ -354,20 +324,23 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const collision = createCollisionWorld();
 
   // Sky dome + atmospheric fog
+  await report(0.06, 'Loading stone, grass and sky');
+  const maps = await loadSurfaces();
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(HALF * 1.6, 48, 24),
-    new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, depthWrite: false })
+    new THREE.MeshBasicMaterial({ map: maps.sky || skyTexture(), side: THREE.BackSide, depthWrite: false, fog:false, toneMapped:false })
   );
-  sky.position.y = 40;
+  sky.renderOrder = 10;
+  sky.rotation.y = -1.2;
   root.add(sky);
   scene.background = new THREE.Color(0x87b8d8);
-  scene.fog = new THREE.FogExp2(0xb7d4e4, 0.012);
+  scene.fog = new THREE.FogExp2(0xbad3e6, 0.012);
 
-  // Key 1.72 against fill 0.32 + 0.11 is 4:1. The cool rim stays.
+  // Key 3.2 against fill 0.65 + 0.15 is 4:1. The cool rim stays.
   const hemi = new THREE.HemisphereLight(0xc9e4ff, 0x4a5d3a, REALM_LIGHTING.hemi);
   root.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d6, REALM_LIGHTING.sun);
-  sun.position.set(-140, 200, 80);
+  sun.shadow.autoUpdate = false;
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0004;
@@ -381,14 +354,15 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   sun.shadow.camera.far = 120;
   root.add(sun);
   root.add(sun.target);
-  let shadowX = 0;
+  let shadowX = Infinity;
   let shadowZ = 0;
   function updateShadow(x, y, z) {
     if (Math.hypot(x - shadowX, z - shadowZ) < 6) return;
     shadowX = x;
     shadowZ = z;
     sun.target.position.set(x, y, z);
-    sun.position.set(x - 24, y + 48, z + 18);
+    sun.position.set(x - 31, y + 48, z - 23);
+    sun.shadow.needsUpdate = true;
     sun.target.updateMatrixWorld();
     sun.shadow.camera.updateProjectionMatrix();
   }
@@ -399,10 +373,10 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   root.add(rim);
 
   // Textured terrain with biome-aware tinting
-  const grass = grassTexture();
+  const grass = maps.meadow || grassTexture();
   grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
   grass.repeat.set(1, 1);
-  grass.anisotropy = 8;
+  grass.anisotropy = 2;
   const rock = rockTexture();
   rock.wrapS = rock.wrapT = THREE.RepeatWrapping;
   rock.repeat.set(1, 1);
@@ -430,8 +404,8 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       heightGrid[gz * gridN + gx] = h;
       const col = terrainColor(x, z, h);
       colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
-      // One tile per 16 world units. Do not also set material.repeat or the grass speckle tiles thousands of times.
-      uvs.setXY(i, (x + HALF) / 4, (z + HALF) / 4);
+      // One tile per 12 world units.
+      uvs.setXY(i, (x + HALF) / 12, (z + HALF) / 12);
     }
     await report(0.08 + 0.32 * (end / pos.count), 'Painting biomes');
   }
@@ -439,13 +413,10 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   geo.computeVertexNormals();
   const terrain = new THREE.Mesh(
     geo,
-    new THREE.MeshStandardMaterial({
-      map: grass,
-      vertexColors: true,
-      roughness: 0.92,
-      metalness: 0.03
-    })
+    new THREE.MeshLambertMaterial({map:grass, vertexColors:true})
   );
+  const focusTerrain = terrainWindow(geo, WORLD_SIZE, SEG);
+  focusTerrain(0, 0, scene.fog.density);
   terrain.receiveShadow = true;
   root.add(terrain);
 
@@ -470,7 +441,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const oceanTex = waterTexture();
   oceanTex.wrapS = oceanTex.wrapT = THREE.RepeatWrapping;
   oceanTex.repeat.set(48, 48);
-  oceanTex.anisotropy = 8;
+  oceanTex.anisotropy = 2;
   const ocean = new THREE.Mesh(
     new THREE.CircleGeometry(HALF * 1.15, 128),
     new THREE.MeshStandardMaterial({
@@ -489,19 +460,11 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   root.add(ocean);
 
   // Major inland lakes
-  const lakeMat = new THREE.MeshStandardMaterial({
-    map: oceanTex,
-    color: 0x2a7a96,
-    transparent: true,
-    opacity: 0.86,
-    roughness: 0.22,
-    metalness: 0.35,
-    depthWrite: false
-  });
+  const lakeMat = lakeMaterial(sky.material.map, oceanTex, sky.rotation.y);
   const lakeSurfaces = [];
   for (const [lx, lz, r] of [[-32, 42, 26], [120, -60, 22], [-150, -20, 18]]) {
-    const surface = sampleHeight(lx, lz) + 0.15;
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(r, 24), lakeMat.clone());
+    const surface = sampleHeight(lx, lz) + (lx === -32 ? 0.48 : 0.15);
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(r, 56), lakeMat);
     lake.rotation.x = -Math.PI / 2;
     lake.position.set(lx, surface - 0.05, lz);
     root.add(lake);
@@ -513,7 +476,6 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     color: 0x3a8fb0, transparent: true, opacity: 0.8, roughness: 0.2, metalness: 0.4, depthWrite: false
   });
   for (const path of [
-    [[-20, 80], [-10, 40], [0, 10], [8, -30], [20, -80]],
     [[100, 40], [80, 10], [60, -20], [40, -50]]
   ]) {
     for (let i = 0; i < path.length - 1; i++) {
@@ -528,12 +490,11 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     }
   }
 
-  // Cities — google/three-live Architecture assemblies (box fallback)
-  const paver = paverTexture();
+  // Capital and settlements share surfaces but retain independent culling.
+  const paver = maps.stone || paverTexture();
+  paver.repeat.set(9,9);
   const cityGroup = new THREE.Group();
   const kitsReady = !!getThreeLiveKits();
-  const facadePalette = [0xd6d3d1, 0xe7e5e4, 0xcbd5e1, 0xf5f5f4, 0xddd6fe];
-  const roofPalette = [0x7f1d1d, 0x9a3412, 0x1e293b, 0x44403c, 0x334155, 0xb45309];
   const footprints = worldConfig?.buildings?.length ? worldConfig.buildings : [
     [14, 12, 12, 10, 18], [22, -10, 10, 12, 24], [-18, 16, 11, 11, 16],
     [30, 20, 9, 9, 28], [-10, -18, 14, 10, 12], [8, 28, 8, 10, 20],
@@ -545,41 +506,30 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     const fp = footprints[i];
     const [bx, bz, w, d, h] = fp;
     const baseY = sampleHeight(bx, bz);
-    let built = makeBuilding(w, d, h, null, {
-      facade: facadePalette[i % facadePalette.length],
-      roofColor: roofPalette[i % roofPalette.length]
-    });
-    built = collapseToMaterials(built);
+    const built = residence(w, d, h, maps, i);
     built.position.set(bx, baseY, bz);
-    built.traverse((obj) => { if (obj.isMesh) obj.castShadow = false; });
     cityGroup.add(built);
     collision.addBox(bx, bz, w + 1.2, d + 1.2, h + 1.5, baseY, built.children[0] || built);
     if (i % 4 === 3) await report(0.5 + 0.15 * (i / footprints.length), 'Raising the city');
   }
   const plaza = new THREE.Mesh(
     new THREE.CylinderGeometry(14, 14, 0.35, 40),
-    new THREE.MeshStandardMaterial({ map: paver, color: 0xcfd6dc, roughness: 0.85 })
+    new THREE.MeshLambertMaterial({ map: paver, color: 0xfff7e6 })
   );
   plaza.position.y = sampleHeight(0, 0) + 0.15;
   plaza.receiveShadow = true;
   cityGroup.add(plaza);
-  const plazaKit = buildPlazaKit(13);
-  if (plazaKit) {
-    const plazaY = sampleHeight(0, 0) + 0.2;
-    const collapsedPlaza = collapseToMaterials(plazaKit);
-    collapsedPlaza.position.y = plazaY;
-    cityGroup.add(collapsedPlaza);
-    const colR = 13 - 2.2;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      collision.addCylinder(Math.cos(a) * colR, Math.sin(a) * colR, 0.55, 5.2, plazaY, null);
-    }
-  }
+  const dock = buildDockKit();
+  if (dock) dock.position.set(-32, lakeSurfaces[0].surface, 48);
+  const plazaY = plaza.position.y + 0.175;
+  const seal = compassRose();
+  seal.position.set(0, plazaY + 0.006, 0);
+  cityGroup.add(seal, gateway(maps, collision, plazaY));
+  cityGroup.add(avenue(paver,groundY), flowerBeds(groundY));
   root.add(cityGroup);
 
   // Industrial yards + dock from three-live Industrial / Architecture kits
   const industrialSpots = [
-    [-48, 36, 1.1],
     [150, -45, 1.0],
     [-165, 55, 0.95]
   ];
@@ -592,45 +542,55 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     root.add(collapsed);
     collision.addBox(ix, iz, 14 * sc, 12 * sc, 5 * sc, baseY, collapsed.children[0] || null);
   }
-  const dock = buildDockKit();
   if (dock) {
-    dock.position.set(-32, sampleHeight(-32, 42) + 0.05, 48);
+    dock.traverse(obj => {
+      if (obj.isMesh && obj.material.color.getHex() === 0x78716c) {
+        obj.material.map = maps.roof || null;
+        obj.material.color.setHex(0xe5be8a);
+      }
+    });
     root.add(dock);
   }
   if (kitsReady) {
     console.info('[realm] google/three-live Architecture + Industrial kits active');
   }
 
-  // Forests — two instanced meshes instead of a mesh per trunk and puff
+  // All trunks and crowns share two instanced draws.
   await report(0.72, 'Planting trees');
   let seed = 99;
   const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const treeSpots = [];
-  for (let i = 0; i < 380; i++) {
-    const x = -HALF + rng() * WORLD_SIZE;
-    const z = -HALF + rng() * WORLD_SIZE;
-    if (sampleBiomes(x, z).forest < 0.22) continue;
-    // Keep the plaza and the first lesson clear
-    if (Math.hypot(x, z + 4) < 28) continue;
-    treeSpots.push({
-      x, z,
-      y: sampleHeight(x, z),
-      s: 0.65 + rng() * 1.05,
-      rot: rng() * Math.PI * 2,
-      leaf: 0.28 + rng() * 0.08
-    });
+  const plant = (x,z,s,slim) => {
+    const y = groundY(x,z);
+    if (collision.overlaps(x,z,y,0.95) || lakeSurfaces.some(lake => Math.hypot(x-lake.x,z-lake.z)<lake.r && y<=lake.surface+0.15)) return;
+    const tree = {x,z,y,s,slim,rot:rng()*Math.PI,leaf:rng()};
+    // Reserve the deck and approaches without changing the rest of the seeded grove.
+    if (dock && Math.abs(x-dock.position.x)<11 && Math.abs(z-dock.position.z)<6) return;
+    treeSpots.push(tree);
+  };
+  for (const side of [-1,1]) {
+    plant(side*5.25,7.25,1.15,true);
+    for (let j=0;j<5;j++) plant(side*3.75,15+j*4.7,0.82+rng()*0.35,true);
   }
-  const trunkGeo = new THREE.CylinderGeometry(0.2, 0.32, 2.6, 6);
-  const leafGeo = new THREE.SphereGeometry(1.15, 7, 5);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.94 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const reserved = [...(worldConfig?.markers || []), ...(worldConfig?.relics || []), {x:48,z:26}];
+  for (let i=0;i<580;i++) {
+    const x = (rng()-0.5)*310, z = (rng()-0.5)*310;
+    if (Math.hypot(x,z)<20 || (Math.abs(x)<6 && z>0 && z<44)) continue;
+    if (reserved.some(p=>Math.hypot(x-p.x,z-p.z)<4)) continue;
+    const b = sampleBiomes(x,z);
+    if (b.mountain>0.52 || b.sea>0.1 || b.desert>0.38) continue;
+    plant(x,z,0.64+rng()*1.14,rng()<0.34);
+  }
+  const trunkGeo = new THREE.CylinderGeometry(0.12,0.22,2.8,5,1,true);
+  const {geometry:leafGeo, material:leafMat} = foliage();
+  const trunkMat = new THREE.MeshLambertMaterial({color:0xffffff});
   const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.max(1, treeSpots.length));
   const leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, Math.max(1, treeSpots.length));
   trunkMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, treeSpots.length) * 3), 3);
   leafMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, treeSpots.length) * 3), 3);
-  trunkMesh.castShadow = false;
+  trunkMesh.castShadow = true;
   trunkMesh.receiveShadow = true;
-  leafMesh.castShadow = false;
+  leafMesh.castShadow = true;
   leafMesh.receiveShadow = true;
   const dummyM = new THREE.Matrix4();
   const dummyC = new THREE.Color();
@@ -639,19 +599,21 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const treeHidden = [];
   treeSpots.forEach((t, i) => {
     dummyM.makeRotationY(t.rot);
-    dummyM.scale(new THREE.Vector3(t.s, t.s, t.s));
-    dummyM.setPosition(t.x, t.y + 1.3 * t.s, t.z);
+    const trunkScale = t.slim ? 0.5 : 0.86;
+    dummyM.scale(new THREE.Vector3(t.s * 0.75,t.s * trunkScale,t.s * 0.75));
+    dummyM.setPosition(t.x,t.y + 1.18 * trunkScale * t.s,t.z);
     trunkMesh.setMatrixAt(i, dummyM);
     trunkBases.push(dummyM.clone());
     dummyC.setHex(0x5c4033);
     trunkMesh.setColorAt(i, dummyC);
     dummyM.makeRotationY(t.rot);
-    dummyM.scale(new THREE.Vector3(t.s * 1.15, t.s * 0.85, t.s * 1.1));
-    dummyM.setPosition(t.x, t.y + 2.7 * t.s, t.z);
+    const width = (t.slim ? 1.86 : 5.1)*t.s;
+    dummyM.scale(new THREE.Vector3(width,(t.slim ? 5.8 : 4.2)*t.s,width));
+    dummyM.setPosition(t.x, t.y + (t.slim ? 3.35 : 3.8)*t.s, t.z);
     leafMesh.setMatrixAt(i, dummyM);
     leafBases.push(dummyM.clone());
     treeHidden.push(0);
-    dummyC.setHSL(t.leaf, 0.45, 0.28);
+    dummyC.setRGB(0.38 + t.leaf*0.5,0.6 + t.leaf*0.4,0.52 + t.leaf*0.12);
     leafMesh.setColorAt(i, dummyC);
     collision.addCylinder(t.x, t.z, 0.55 * t.s, 2.4 * t.s, t.y, null);
   });
@@ -668,7 +630,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     rockSpots.push({
       x, z,
       y: sampleHeight(x, z),
-      s: 1.4 + rng() * 3.2,
+      s: 0.7 + rng() * 1.9,
       rx: rng() * 3,
       ry: rng() * 3,
       rz: rng() * 3
@@ -684,7 +646,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   rockSpots.forEach((r, i) => {
     dummyM.makeRotationFromEuler(new THREE.Euler(r.rx, r.ry, r.rz));
     dummyM.scale(new THREE.Vector3(r.s, r.s * 0.85, r.s));
-    dummyM.setPosition(r.x, r.y + r.s * 0.4, r.z);
+    dummyM.setPosition(r.x, r.y - r.s * 0.25, r.z);
     rockMesh.setMatrixAt(i, dummyM);
   });
   rockMesh.count = rockSpots.length;
@@ -694,7 +656,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const markers = {};
   function addMarker(id, x, z, color, label, extra = {}) {
     const group = new THREE.Group();
-    group.position.set(x, sampleHeight(x, z), z);
+    group.position.set(x, groundY(x, z), z);
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.6, 2.2, 32),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
@@ -704,15 +666,15 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     group.add(ring);
     const isGuide = id === 'guide';
     const tall = extra.bossId || extra.kind === 'boss' || String(id).startsWith('boss_') || isGuide;
-    const beamH = tall ? 22 : 7;
+    const beamH = tall ? 12 : 5;
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(tall ? 0.45 : 0.28, tall ? 0.7 : 0.45, beamH, 12),
+      new THREE.CylinderGeometry(tall ? 0.18 : 0.12, tall ? 0.25 : 0.2, beamH, 12),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isGuide ? 0.9 : (tall ? 0.5 : 0.38), depthWrite: false })
     );
     beam.position.y = beamH / 2;
     group.add(beam);
     const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(tall ? 1.35 : 1.05, 20, 16),
+      new THREE.OctahedronGeometry(tall ? 1.1 : 0.8),
       new THREE.MeshStandardMaterial({
         color, emissive: color, emissiveIntensity: tall ? 1.6 : 1.15, roughness: 0.35, metalness: 0.2
       })
@@ -728,7 +690,6 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     group.add(tip);
     group.userData = { id, label, x, z, ...extra, beam, orb, ring, tip, beamH };
     if (isGuide) addGuidePerson(group);
-    group.traverse((obj) => { obj.frustumCulled = false; });
     root.add(group);
     markers[id] = group;
     return group;
@@ -766,45 +727,6 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     relics.push(relic);
   }
 
-  // Clouds — one instanced mesh so they stay cheap while the group drifts
-  const clouds = new THREE.Group();
-  const cloudCount = 48;
-  const cloudMesh = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(10, 7, 5),
-    new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.38, depthWrite: false }),
-    cloudCount
-  );
-  for (let i = 0; i < cloudCount; i++) {
-    const sx = 1.6 + rng();
-    const sy = 0.35 + rng() * 0.25;
-    const sz = 1.1 + rng() * 0.6;
-    dummyM.makeScale(sx, sy, sz);
-    dummyM.setPosition(-HALF + rng() * WORLD_SIZE, 52 + rng() * 48, -HALF + rng() * WORLD_SIZE);
-    cloudMesh.setMatrixAt(i, dummyM);
-  }
-  clouds.add(cloudMesh);
-  root.add(clouds);
-
-  // Distant mini-globe (shows planet metaphor)
-  const globe = new THREE.Mesh(
-    new THREE.SphereGeometry(18, 32, 24),
-    new THREE.MeshStandardMaterial({
-      color: 0x2a6f8f,
-      emissive: 0x0b3a4a,
-      emissiveIntensity: 0.2,
-      roughness: 0.55,
-      metalness: 0.2
-    })
-  );
-  // Continents on globe via vertex colors roughly
-  globe.position.set(0, 90, -HALF - 40);
-  root.add(globe);
-  const atmos = new THREE.Mesh(
-    new THREE.SphereGeometry(19.5, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0x7ec8e3, transparent: true, opacity: 0.18, side: THREE.BackSide })
-  );
-  globe.add(atmos);
-
   function groundY(x, z) {
     const fx = THREE.MathUtils.clamp(((x + HALF) / WORLD_SIZE) * SEG, 0, SEG);
     const fz = THREE.MathUtils.clamp(((z + HALF) / WORLD_SIZE) * SEG, 0, SEG);
@@ -823,6 +745,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     for (const lake of lakeSurfaces) {
       if (Math.hypot(x - lake.x, z - lake.z) < lake.r) y = Math.max(y, lake.surface);
     }
+    if (dock && Math.abs(x + 32) <= 9 && Math.abs(z - 48) <= 4) y = Math.max(y, dock.position.y + 0.3);
     if (y < -0.85) y = -1.02;
     // The starting platform sits above the terrain grid. Plant feet on its top face.
     const {radiusTop, height} = plaza.geometry.parameters;
@@ -832,16 +755,16 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
 
   const lessonRingPos = { x: 0, z: 7 };
   const tutorialRing = new THREE.Mesh(
-    new THREE.TorusGeometry(2.15, 0.16, 8, 28),
-    new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+    new THREE.TorusGeometry(2.15, 0.065, 6, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffd64a, toneMapped:false })
   );
   tutorialRing.rotation.x = Math.PI / 2;
-  tutorialRing.position.set(lessonRingPos.x, groundY(lessonRingPos.x, lessonRingPos.z) + 0.4, lessonRingPos.z);
+  tutorialRing.position.set(lessonRingPos.x, groundY(lessonRingPos.x, lessonRingPos.z) + 0.14, lessonRingPos.z);
   const ringPost = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6),
-    new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 })
+    new THREE.OctahedronGeometry(0.41),
+    new THREE.MeshLambertMaterial({ color: 0xffc43e, emissive:0xac5403,flatShading:true })
   );
-  ringPost.position.set(lessonRingPos.x, groundY(lessonRingPos.x, lessonRingPos.z) + 1.6, lessonRingPos.z);
+  ringPost.position.set(lessonRingPos.x, groundY(lessonRingPos.x, lessonRingPos.z) + 1.9, lessonRingPos.z);
   root.add(tutorialRing, ringPost);
 
   const gate = new THREE.Group();
@@ -870,7 +793,6 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   gateRing.position.y = 0.15;
   gate.userData.beam = gateBeam;
   gate.add(gateBeam, gateOrb, gateRing);
-  gate.traverse((obj) => { obj.frustumCulled = false; });
   root.add(gate);
   markers['splat-gate'] = gate;
 
@@ -881,6 +803,20 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
 
   await report(0.92, 'Placing markers');
 
+  // Only stationary scenery casts into the cached shadow map.
+  trainingDummy.traverse(obj => { obj.castShadow = false; });
+  const contactMap = canvasTexture(64, 64, ctx => {
+    const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+    g.addColorStop(0, '#151324ce');
+    g.addColorStop(0.42, '#15132488');
+    g.addColorStop(1, '#15132400');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+  }, {repeat:false, anisotropy:1});
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.92),
+    new THREE.MeshBasicMaterial({map:contactMap, transparent:true, depthWrite:false}));
+  contact.rotation.x = -Math.PI / 2;
+  root.add(contact);
   const api = {
     size: WORLD_SIZE,
     half: HALF,
@@ -905,9 +841,10 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       const abz = player.z - cam.z;
       const ab2 = abx * abx + abz * abz || 1;
       let dirty = false;
-      const hide = new THREE.Matrix4();
+      const hide = dummyM;
       for (let i = 0; i < treeSpots.length; i++) {
         const t = treeSpots[i];
+        if (!treeHidden[i] && Math.abs(t.x-cam.x)>Math.abs(abx)+2) continue;
         const apx = t.x - cam.x;
         const apz = t.z - cam.z;
         const u = Math.max(0, Math.min(1, (apx * abx + apz * abz) / ab2));
@@ -940,22 +877,27 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       return { x: x * s, z: z * s };
     },
     update(t, focus) {
-      if (focus) updateShadow(focus.x, focus.y || 0, focus.z);
-      collision.restoreFades();
-      tutorialRing.rotation.z = t * 1.2;
+      if (focus) {
+        const floor = groundY(focus.x, focus.z);
+        updateShadow(focus.x, floor, focus.z);
+        focusTerrain(focus.x, focus.z, scene.fog.density);
+        contact.position.set(focus.x, floor + 0.018, focus.z);
+        contact.material.opacity = clamp(1 - (focus.y - floor) / 4, 0, 1);
+      }
+      ringPost.rotation.y = t * 1.2;
+      ringPost.position.y = tutorialRing.position.y + 1.8 + Math.sin(t * 2) * 0.12;
       if (trainingDummy.userData.hp > 0 && trainingDummy.visible) {
         trainingDummy.rotation.x = 0;
         trainingDummy.rotation.z = 0;
         trainingDummy.rotation.y = Math.sin(t * 1.4) * 0.08;
       }
+      lakeMat.uniforms.phase.value = t;
       ocean.material.opacity = 0.86 + Math.sin(t * 0.55) * 0.035;
       if (ocean.material.map) {
         ocean.material.map.offset.x = (t * 0.008) % 1;
         ocean.material.map.offset.y = (t * 0.005) % 1;
       }
-      clouds.rotation.y = t * 0.006;
-      sky.rotation.y = t * 0.002;
-      globe.rotation.y = t * 0.05;
+      if (focus) sky.position.copy(focus);
       for (const relic of relics) {
         if (relic.userData.taken) continue;
         relic.rotation.y = t * 1.5;
@@ -987,13 +929,16 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     },
     dispose() {
       scene.remove(root);
+      const textures = new Set(Object.values(maps));
       root.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
+        if (obj.material?.map) textures.add(obj.material.map);
         if (obj.material) {
           if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.());
           else obj.material.dispose?.();
         }
       });
+      textures.forEach(map => map.dispose());
     }
   };
   return api;
