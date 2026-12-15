@@ -285,7 +285,7 @@ async function main() {
   const packBosses = JSON.parse(await fs.readFile(path.join(dataDir, 'bosses.json'), 'utf8'));
   const packMissions = JSON.parse(await fs.readFile(path.join(dataDir, 'missions.json'), 'utf8'));
   missions.hydrateMissions(packMissions.missions);
-  // Replay the campaign through both forest routes, reloading after every award.
+  // Replay the campaign with legacy and current relic IDs, reloading after every award.
   const storage = new Map();
   globalThis.localStorage = {
     getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v)
@@ -421,10 +421,7 @@ async function main() {
   assert(tutorialCopy('walk', false).includes('Press W'), 'keyboard lesson still names W');
 
   const { exploreFogDensity, hitShakePixels, HIT_STOP_SEC, HIT_TEXT_MS } = await import('../js/realm-explore.js');
-  const fogSamples = [];
-  for (let i = 0; i < 30; i++) fogSamples.push(exploreFogDensity(0.0035, i % 2 === 0));
-  assert(fogSamples.every((d) => d === 0.0035), 'clearing fog density holds for 30 frames');
-  assert(exploreFogDensity(null, false) === 0.012, 'painted ground fog returns when the hold lifts');
+  assert(exploreFogDensity(false) === 0.012 && exploreFogDensity(true) === 0.009, 'ground and flight fog');
   assert(HIT_STOP_SEC >= 0.05 && HIT_STOP_SEC <= 0.08, 'hit-stop is 50–80 ms');
   assert(HIT_TEXT_MS >= 400, 'damage text stays at least 400 ms');
   assert(hitShakePixels(16) > 0 && hitShakePixels(16) <= 8, 'a short frame may shake by a few pixels');
@@ -580,59 +577,11 @@ async function main() {
   const planet = await fs.readFile(path.join(root, '../js/realm-planet.js'), 'utf8');
   assert(planet.includes('MeshToonMaterial'), 'training dummy uses a toon material');
   assert(planet.includes('hpFill.geometry.translate'), 'dummy health bar is left-anchored');
-  const splatMod = await import('../js/realm-splat-zone.js');
-  assert(splatMod.prefersSplatZone({ location: { search: '?splat=off' }, navigator: {}, document: { createElement: () => ({ getContext: () => ({}) }) } }) === false, 'splat=off stays in the mesh world');
-  assert(splatMod.prefersSplatZone({ location: { search: '?splat=on' }, navigator: { deviceMemory: 1, connection: { saveData: true } } }) === true, 'splat=on forces the clearing');
-  assert(splatMod.prefersSplatZone({ location: { search: '' }, navigator: { deviceMemory: 2 }, document: { createElement: () => ({ getContext: () => ({}) }) } }) === false, 'low memory skips the splat');
-  const ground = JSON.parse(await fs.readFile(path.join(root, '../assets/realm/forest-relics-ground.json'), 'utf8'));
-  assert(ground.nx * ground.nz === ground.heights.length, 'clearing heightfield is a full grid');
-  assert(ground.relics.length === 3, 'the clearing hides three relics');
-  assert((ground.obstacles || []).length < 64, 'clearing collision is a few cylinders, not the splat list');
-  const thinned = splatMod.thinPackedSplats({
-    numSplats: 8,
-    packedArray: Uint32Array.from([0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23, 30, 31, 32, 33, 40, 41, 42, 43, 50, 51, 52, 53, 60, 61, 62, 63, 70, 71, 72, 73]),
-    needsUpdate: false
-  }, 4);
-  assert(thinned === 4, 'a weak device keeps a 120k-style stride subset');
-  assert(splatMod.weakSplatDevice({ location: { search: '?splat=low' }, navigator: {} }) === true, 'splat=low forces the small cloud');
-  assert(splatMod.splatBudget({ location: { search: '?splat=low' }, navigator: {} }) === 120000, 'a weak device uses the 120k cloud');
-  const software = {
-    getContext: () => ({
-      getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }),
-      getParameter: () => 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))'
-    })
-  };
-  assert(splatMod.splatBudget({ location: { search: '' }, navigator: { deviceMemory: 8 } }, software) === 52000, 'software rendering keeps a tree-weighted cloud');
-  const mixed = {
-    numSplats: 6,
-    packedArray: Uint32Array.from([1, 0, 0, 5, 2, 0, 0, 9, 3, 0, 0, 250, 4, 0, 0, 8, 5, 0, 0, 7, 6, 0, 0, 6]),
-    needsUpdate: false
-  };
-  assert(splatMod.keepForestSplats(mixed, 3, 0.34) === 3, 'the forest mix keeps a fixed count');
-  const scores = [];
-  for (let i = 0; i < 3; i++) scores.push(mixed.packedArray[i * 4 + 3]);
-  assert(scores.includes(250), `the forest mix keeps the biggest splat (${scores.join(',')})`);
-  const fresh = {
-    numSplats: 4,
-    packedArray: Uint32Array.from([1, 0, 0, 10, 2, 0, 0, 240, 3, 0, 0, 40, 4, 0, 0, 180]),
-    needsUpdate: false
-  };
-  assert(splatMod.keepLargestSplats(fresh, 2) === 2, 'the software cloud keeps a fixed count');
-  assert(fresh.packedArray[3] === 240 && fresh.packedArray[7] === 180, `largest splats stay (${fresh.packedArray[3]}, ${fresh.packedArray[7]})`);
-  assert(splatMod.weakSplatDevice({ location: { search: '' }, navigator: { deviceMemory: 8 } }) === false, 'a normal device keeps the full cloud');
   const exploreSrc = await fs.readFile(path.join(root, '../js/realm-explore.js'), 'utf8');
   assert(/e\.code === 'KeyV'[\s\S]{0,180}faceGoalQueued = true/.test(exploreSrc), 'V queues the camera turn on keydown');
   const adventureSrc = await fs.readFile(path.join(root, '../js/realm-adventure.js'), 'utf8');
-  assert(adventureSrc.includes("label: open.length ? 'Clearing relic' : 'Exit ring'"), 'the pill names the exit ring only after the relics');
-  assert(adventureSrc.includes('const relic = inClearing ? null'), 'E in the clearing does not collect a relic');
-  assert(adventureSrc.includes('walk in'), 'a nearby clearing relic does not ask for E');
-  assert(adventureSrc.includes('u · ${dir}'), 'the exit pill keeps a distance and a direction');
-  assert(/press E/.test(adventureSrc) && adventureSrc.includes('destDist <= 3.8'), 'press E is only added inside the exit ring');
-  const exitWalk = Math.hypot(ground.exit.x - ground.spawn.x, ground.exit.z - ground.spawn.z);
-  assert(exitWalk > 2.4 && exitWalk < 4.2, `exit ring is a short walk from spawn (${exitWalk.toFixed(2)})`);
-  const sog = await fs.readFile(path.join(root, '../assets/realm/forest-relics.sog'));
-  assert(sog.readUInt32LE(0) === 0x04034b50, 'clearing file is a sog zip');
-  assert(sog.length > 100000 && sog.length < 12 * 1024 * 1024, 'clearing stays small enough to commit');
+  assert(adventureSrc.includes('explorer.nearestRelic(world.relics, Infinity)'), 'waypoint uses available world relics');
+  assert(worldPack.relics.length >= 3 && worldPack.relics.every(r => Math.hypot(r.x,r.z) < world.PLAY_RADIUS), 'world relics are in reach');
 
   console.log('realm-quest smoke OK');
 }

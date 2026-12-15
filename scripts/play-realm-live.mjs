@@ -102,22 +102,6 @@ if (deskHud.pillHero || deskHud.pillTalk) throw new Error(`pill covers the hero 
 if (deskHud.lessonSummary || !deskHud.summaryInside) throw new Error(`lesson covers the mission at 1280 ${JSON.stringify(deskHud)}`);
 await page.screenshot({ path: `${OUT}/phase1-1280-after.png` });
 
-const fogHeld = await page.evaluate(() => {
-  const dbg = window.__realmDebug;
-  dbg.scene.fog.density = 0.0035;
-  dbg.explorer.setFogHold(0.0035);
-  const samples = [];
-  for (let i = 0; i < 30; i++) {
-    dbg.explorer.update(0);
-    samples.push(dbg.scene.fog.density);
-  }
-  dbg.explorer.setFogHold(null);
-  dbg.scene.fog.density = 0.012;
-  return samples.every((d) => Math.abs(d - 0.0035) < 1e-6);
-});
-console.log('fogHeld30', fogHeld);
-if (!fogHeld) throw new Error('clearing fog density did not hold for 30 frames');
-
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForFunction(() => {
   const body = document.getElementById('tutorial-body')?.textContent || '';
@@ -531,123 +515,20 @@ await zone.addInitScript(() => {
     inventory: []
   }));
 });
-await zone.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1&splat=on&zone=forest', { waitUntil: 'domcontentloaded' });
-await zone.waitForFunction(() => {
-  const welcome = document.getElementById('welcome');
-  const open = welcome && !welcome.classList.contains('hidden');
-  return window.__realmDebug?.inClearing || open;
-}, null, { timeout: 30000 });
-const welcomeOpen = await zone.evaluate(() => {
-  const welcome = document.getElementById('welcome');
-  return !!(welcome && !welcome.classList.contains('hidden'));
-});
-if (welcomeOpen) await zone.click('#play-now');
-await zone.waitForFunction(() => {
-  const group = window.__realmDebug?.scene?.getObjectByName('forest-clearing');
-  const pill = document.querySelector('.waypoint-hud');
-  return window.__realmDebug?.inClearing && group?.visible && pill && !pill.hidden;
-}, null, { timeout: 45000 });
-await zone.waitForTimeout(2800);
-const lessonHidden = await zone.evaluate(() => {
-  const banner = document.getElementById('tutorial');
-  return !banner || banner.hidden || banner.classList.contains('hidden');
-});
-if (!lessonHidden) throw new Error('the lesson banner stays up inside the clearing');
-await zone.screenshot({ path: `${OUT}/live-forest-first.png` });
-const perf = await zone.evaluate(async () => {
-  const dbg = window.__realmDebug;
-  const samples = [];
-  let last = performance.now();
-  await new Promise((resolve) => {
-    const step = (now) => {
-      samples.push(now - last);
-      last = now;
-      if (samples.length < 12) requestAnimationFrame(step);
-      else resolve();
-    };
-    requestAnimationFrame(step);
+await zone.goto('http://127.0.0.1:3000/realm-adventure.html?debug=1', { waitUntil: 'domcontentloaded' });
+await zone.click('#play-now');
+await zone.waitForFunction(() => window.__realmDebug?.hero && document.querySelector('#waypoint-name').textContent === 'Forest relic');
+for (let n = 1; n <= 3; n++) {
+  await zone.evaluate(() => {
+    const {world, explorer, playerRoot} = window.__realmDebug;
+    const {x,z} = explorer.nearestRelic(world.relics, Infinity).position;
+    playerRoot.position.set(x,world.groundY(x,z),z);
   });
-  samples.sort((a, b) => a - b);
-  const mid = samples[Math.floor(samples.length / 2)];
-  const original = dbg.explorer.update.bind(dbg.explorer);
-  dbg.explorer.update = (dt) => {
-    const input = original(dt);
-    if (window.__shot) {
-      const p = dbg.playerRoot.position;
-      dbg.camera.position.set(p.x + 2.4, p.y + 1.7, p.z + 2.6);
-      dbg.camera.lookAt(p.x, p.y + 1.05, p.z);
-    }
-    return input;
-  };
-  const relic = dbg.explorer.getWorld().relics[0];
-  dbg.playerRoot.position.set(relic.position.x, relic.position.y - 0.7, relic.position.z + 0.8);
-  window.__shot = true;
-  return { medianMs: mid, frames: samples.length };
-});
-console.log('splatFrame', JSON.stringify(perf));
-await zone.waitForTimeout(250);
-await zone.screenshot({ path: `${OUT}/live-forest-clearing.png` });
-await zone.evaluate(() => { window.__shot = false; });
-for (let n = 0; n < 3; n++) {
-  const before = await zone.evaluate(() => {
-    const dbg = window.__realmDebug;
-    const relic = dbg.explorer.getWorld().relics.find((item) => !item.userData.taken);
-    if (!relic) return null;
-    const y = dbg.explorer.getWorld().groundY(relic.position.x, relic.position.z);
-    dbg.playerRoot.position.set(relic.position.x, y, relic.position.z + 0.45);
-    return dbg.explorer.getWorld().relics.filter((item) => item.userData.taken).length;
-  });
-  if (before == null) break;
-  await zone.waitForFunction((need) => {
-    const taken = window.__realmDebug.explorer.getWorld().relics.filter((item) => item.userData.taken).length;
-    return taken > need;
-  }, before, { timeout: 12000 });
+  await zone.waitForFunction(count => JSON.parse(localStorage.realmQuestProgress).relics === count, n);
 }
-const picked = await zone.evaluate(() => {
-  const dbg = window.__realmDebug;
-  const group = dbg.scene.getObjectByName('forest-clearing');
-  const taken = dbg.explorer.getWorld().relics.filter((item) => item.userData.taken).length;
-  const pill = document.querySelector('#waypoint-dist')?.textContent || '';
-  return { taken, stillInside: !!group?.visible, pill };
-});
-console.log('picked', JSON.stringify(picked));
-if (picked.taken < 3 || !picked.stillInside) {
-  throw new Error(`relic touch should collect all three without leaving (${JSON.stringify(picked)})`);
-}
-if (!/\d+\s*u\s*·/.test(picked.pill)) {
-  throw new Error(`exit pill has no distance or direction (${picked.pill})`);
-}
-await zone.evaluate(() => {
-  const dbg = window.__realmDebug;
-  const exit = dbg.explorer.getWorld().markers.exit;
-  const dx = exit.position.x - dbg.playerRoot.position.x;
-  const dz = exit.position.z - dbg.playerRoot.position.z;
-  const len = Math.hypot(dx, dz) || 1;
-  const x = exit.position.x - (dx / len) * 4.5;
-  const z = exit.position.z - (dz / len) * 4.5;
-  dbg.playerRoot.position.set(x, dbg.explorer.getWorld().groundY(x, z), z);
-  dbg.camera.position.set(exit.position.x + 3.2, exit.position.y + 2.4, exit.position.z + 3.2);
-  dbg.camera.lookAt(exit.position.x, exit.position.y + 2.2, exit.position.z);
-  dbg.renderer.render(dbg.scene, dbg.camera);
-});
-await zone.screenshot({ path: `${OUT}/live-exit-beacon.png` });
-await zone.evaluate(() => {
-  const dbg = window.__realmDebug;
-  const exit = dbg.explorer.getWorld().markers.exit;
-  dbg.playerRoot.position.set(exit.position.x, dbg.explorer.getWorld().groundY(exit.position.x, exit.position.z), exit.position.z);
-});
-await zone.waitForFunction(() => window.__realmDebug?.inClearing === false, null, { timeout: 12000 });
-const back = await zone.evaluate(() => {
-  const group = window.__realmDebug.scene.getObjectByName('forest-clearing');
-  return {
-    clearing: !!group?.visible,
-    terra: window.__realmDebug.world.root.visible,
-    toast: document.getElementById('toast')?.textContent || ''
-  };
-});
-console.log('exit', JSON.stringify(back));
-if (back.clearing || !back.terra) throw new Error(`exit portal did not return (${back.toast})`);
-if (zoneErrors.length) console.log('zoneErrors', zoneErrors.slice(0, 6));
+await zone.waitForFunction(() => document.querySelector('#waypoint-name').textContent === 'Lake Dock');
+await zone.screenshot({ path: `${OUT}/live-forest.png` });
+if (zoneErrors.length) throw new Error(zoneErrors.join(' '));
 
 await zone.evaluate(() => {
   const dbg = window.__realmDebug;

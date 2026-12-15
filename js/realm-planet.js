@@ -572,7 +572,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     plant(side*5.25,7.25,1.15,true);
     for (let j=0;j<5;j++) plant(side*3.75,15+j*4.7,0.82+rng()*0.35,true);
   }
-  const reserved = [...(worldConfig?.markers || []), ...(worldConfig?.relics || []), {x:48,z:26}];
+  const reserved = [...(worldConfig?.markers || []), ...(worldConfig?.relics || [])];
   for (let i=0;i<580;i++) {
     const x = (rng()-0.5)*310, z = (rng()-0.5)*310;
     if (Math.hypot(x,z)<20 || (Math.abs(x)<6 && z>0 && z<44)) continue;
@@ -766,35 +766,6 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   );
   ringPost.position.set(lessonRingPos.x, groundY(lessonRingPos.x, lessonRingPos.z) + 1.9, lessonRingPos.z);
   root.add(tutorialRing, ringPost);
-
-  const gate = new THREE.Group();
-  gate.name = 'splat-gate';
-  gate.userData = { id: 'splat-gate', label: 'Enter the Forest Gate', kind: 'splat' };
-  const gateX = 48;
-  const gateZ = 26;
-  const gateY = groundY(gateX, gateZ);
-  gate.position.set(gateX, gateY, gateZ);
-  const gateBeamH = 22;
-  const gateBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 0.9, gateBeamH, 12),
-    new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.55, depthWrite: false })
-  );
-  gateBeam.position.y = gateBeamH / 2;
-  const gateOrb = new THREE.Mesh(
-    new THREE.SphereGeometry(1.15, 18, 14),
-    new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x4ade80, emissiveIntensity: 1.4, roughness: 0.35 })
-  );
-  gateOrb.position.y = gateBeamH + 0.2;
-  const gateRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.6, 0.1, 10, 28),
-    new THREE.MeshBasicMaterial({ color: 0xbbf7d0 })
-  );
-  gateRing.rotation.x = Math.PI / 2;
-  gateRing.position.y = 0.15;
-  gate.userData.beam = gateBeam;
-  gate.add(gateBeam, gateOrb, gateRing);
-  root.add(gate);
-  markers['splat-gate'] = gate;
 
   const trainingDummy = buildTrainingDummy();
   trainingDummy.position.set(4.6, groundY(4.6, 8.5), 8.5);

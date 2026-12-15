@@ -5,7 +5,7 @@ Run from the repository root. Node 24 runs the campaign, controller, duel and GL
     npm run test:realm
     npm run test:realm-cast
 
-For the browser checks install Python Playwright and Chromium. Set CHROMIUM to the browser executable if it is outside /usr/bin/chromium. Each run uses a fresh browser context. The forest check seeds a post-duel save and moves the player to each relic and the exit using the debug view.
+For the browser checks install Python Playwright and Chromium. Set CHROMIUM to the browser executable if it is outside /usr/bin/chromium. Each run uses a fresh browser context. The forest check seeds a post-duel save and moves the player to three main-world relics using the debug view, then verifies the reward and Lake Dock waypoint.
 
     python scripts/check-realm-phase1.py
     python scripts/check-realm-phase1.py --forest

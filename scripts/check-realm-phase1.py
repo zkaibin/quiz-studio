@@ -18,22 +18,25 @@ with sync_playwright() as w:
     if '--forest' in sys.argv:
         p.on('console',lambda msg:print(msg.text[:160]) if msg.type=='error' else None)
         p.add_init_script("""if (!localStorage.realmQuestProgress) localStorage.realmQuestProgress=JSON.stringify({schemaVersion:1,xp:105,completedMissions:['plaza_briefing','battle_city'],activeMissionId:'forest_relics',flags:{tutorialDone:true},wins:1})""")
-        p.goto(base+'realm-adventure.html?debug=1&splat=on&zone=forest',wait_until='domcontentloaded')
-        p.wait_for_function('window.__realmDebug?.inClearing')
-        print('in clearing')
+        p.on('request', lambda req: errors.append(req.url) if any(
+            part in req.url for part in ('/spark/', '.sog', 'realm-splat-zone', 'forest-relics-ground')) else None)
+        p.goto(base+'realm-adventure.html?debug=1&rev=forest3',wait_until='domcontentloaded')
+        p.click('#play-now')
+        p.wait_for_function("window.__realmDebug?.hero && document.querySelector('#waypoint-name').textContent==='Forest relic'")
+        assert not p.evaluate("Boolean(__realmDebug.world.markers['splat-gate'])")
         for i in range(3):
-            p.evaluate("""i=>{const d=__realmDebug,w=d.explorer.getWorld(),{x,z}=w.relics[i].position;
-              d.playerRoot.position.set(x,w.groundY(x,z),z)}""",i)
-            p.wait_for_function('n=>JSON.parse(localStorage.realmQuestProgress).relics===n',arg=i+1)
-            print(i+1)
-        p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Exit ring'")
-        p.evaluate("""()=>{const d=__realmDebug,w=d.explorer.getWorld(),{x,z}=w.markers.exit.position;
+            p.evaluate("""()=>{const d=__realmDebug,w=d.world;
+              const {x,z}=d.explorer.nearestRelic(w.relics,Infinity).position;
               d.playerRoot.position.set(x,w.groundY(x,z),z)}""")
-        p.wait_for_function('!__realmDebug.inClearing')
+            p.wait_for_function('n=>JSON.parse(localStorage.realmQuestProgress).relics===n',arg=i+1)
+            print('Relics collected',i+1)
+            if i == 0:
+                p.screenshot(path='/tmp/realm-forest.png')
         p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Lake Dock'")
         assert p.evaluate('JSON.parse(localStorage.realmQuestProgress).xp') == 150
+        assert p.evaluate('__realmDebug.world.relics.every(r=>!r.visible)')
         assert not errors,errors
-        print('Forest relics, XP and exit passed')
+        print('Main-world forest relics, XP and Lake Dock waypoint passed')
         sys.exit(0)
     p.goto(base+'realm-adventure.html?debug=1',wait_until='networkidle')
     p.click('#play-now')

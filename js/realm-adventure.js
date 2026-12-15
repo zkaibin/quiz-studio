@@ -3,11 +3,11 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
 import {loadModel} from './realm-cast.js?phase2';
-import { prefersSplatZone, createSplatZone } from './realm-splat-zone.js';
-import { createRealmWorld, dominantBiome } from './realm-world.js?phase2';
-import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?phase2';
+
+import { createRealmWorld, dominantBiome } from './realm-world.js?forest3';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?forest3';
 import { runRealmBattle } from './realm-battle.js?cast2';
-import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?phase1';
+import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
   saveLastPosition
@@ -167,7 +167,7 @@ function burst(x, y, z, color = 0xfde68a) {
 function paintTutorial() {
   const banner = $('tutorial');
   if (!banner) return;
-  const show = mode === 'explore' && !explorePaused && !tutorialSkipped(progress) && !inClearing;
+  const show = mode === 'explore' && !explorePaused && !tutorialSkipped(progress);
   banner.hidden = !show;
   if (world?.tutorialRing) {
     const walking = show && tutorialStep(progress) === 'walk';
@@ -240,8 +240,8 @@ function currentAvatar() {
 
 function missionSummary(mission) {
   if (!mission) return 'All missions complete. Explore freely or replay a duel.';
-  if (mission.kind === 'collect') return inClearing || splatDisabled
-    ? 'Walk up to the glowing relics.' : 'Enter the Forest Gate or find relics in the painted forest.';
+  if (mission.kind === 'collect') return 'Follow the arrow to each glowing relic.';
+
   if (mission.id === 'lake_crossing') return 'Reach the western lake dock.';
   return lessonUsesTouch() ? mission.summary.replace('Press J', 'Tap PUNCH') : mission.summary;
 }
@@ -255,10 +255,6 @@ function paintProgressHud() {
   const mission = getMission(progress.activeMissionId);
   els.missionTitle.textContent = mission?.title || 'Realm Cleared';
   let summary = missionSummary(mission);
-  if (inClearing && mission?.kind !== 'collect') {
-    els.missionTitle.textContent = 'Exit the clearing';
-    summary = 'Walk into the gold ring to return.';
-  }
   if (mission?.kind === 'collect') {
     summary += ` (${progress.relics}/${mission.collectNeed})`;
   }
@@ -351,12 +347,8 @@ function readDraftFromForm() {
 let heroGeneration = 0;
 let dawnOn = false;
 let exploreSnapshot = null;
-let clearing = null;
-let inClearing = false;
-let outsideClearing = null;
-let clearingFrames = [];
-let splatDisabled = false;
-let openingClearing = false;
+
+
 const energyBolts = [];
 
 function captureExploreSnapshot() {
@@ -469,7 +461,6 @@ function publishHeroDebug() {
     get playerRoot() { return playerRoot; },
     get world() { return world; },
     get explorer() { return explorer; },
-    get inClearing() { return inClearing; },
     get hitStopLeft() { return hitStopLeft; }
   };
 }
@@ -651,17 +642,12 @@ async function startExplore() {
         : null,
       getYaw: () => explorer?.getYaw?.() ?? Math.PI,
       getFacing: () => explorer?.getFacing?.() ?? playerRoot?.rotation.y ?? 0,
-      getViewRadius: () => (inClearing ? 16 : 120),
+      getViewRadius: () => 120,
       getDestination: () => currentDestination(),
-      getPins: () => {
-        if (inClearing && clearing?.world?.markers?.exit) {
-          const exit = clearing.world.markers.exit;
-          return [{ x: exit.position.x, z: exit.position.z, color: '#fde68a' }];
-        }
-        const gate = world?.markers?.['splat-gate'];
-        if (!gate) return [];
-        return [{ x: gate.position.x, z: gate.position.z, color: '#4ade80' }];
-      },
+      getPins: () => getMission(progress.activeMissionId)?.kind === 'collect'
+        ? world.relics.filter(r => !r.userData.taken).map(({position}) => ({
+          x: position.x, z: position.z, color: '#c4b5fd'
+        })) : [],
       onHoldWorld: (x, z, meta = {}) => {
         if (!explorer) return;
         if (meta.phase === 'end') {
@@ -727,12 +713,8 @@ async function startExplore() {
   }
   attachRealmGuide();
   faceActiveGoal();
-  const zone = new URLSearchParams(location.search).get('zone');
-  if (!returning && zone === 'forest') {
-    await enterClearing(true);
-  }
   const netMode = runtime?.config?.netMode || 'solo';
-  if (!inClearing && tutorialSkipped(progress)) {
+  if (tutorialSkipped(progress)) {
     toast(!progress.activeMissionId ? 'Realm cleared. Explore freely!' : netMode === 'solo' ? 'Follow the gold arrow.' : `Online mode: ${netMode}`);
   }
 }
@@ -763,7 +745,7 @@ function advanceMission(mission) {
 
 function currentDestination() {
   const mission = getMission(progress.activeMissionId);
-  if (!inClearing && !tutorialSkipped(progress)) {
+  if (!tutorialSkipped(progress)) {
     const step = tutorialStep(progress);
     if (step === 'walk') return { ...world.lessonRing, label: 'Golden ring' };
     if (step === 'dummy' && world.trainingDummy) {
@@ -772,34 +754,11 @@ function currentDestination() {
     }
     return null;
   }
-  let dest = resolveMissionDestination(mission, world);
-  const gate = world?.markers?.['splat-gate'];
-  if (inClearing && clearing?.world) {
-    const open = mission?.kind === 'collect'
-      ? clearing.world.relics.filter(item => !item.userData.taken) : [];
-    let spot = null;
-    let best = Infinity;
-    const px = playerRoot?.position.x || 0;
-    const pz = playerRoot?.position.z || 0;
-    for (const relic of open) {
-      const d = Math.hypot(relic.position.x - px, relic.position.z - pz);
-      if (d < best) { best = d; spot = relic; }
-    }
-    if (!spot) spot = clearing.world.markers?.exit;
-    if (spot) {
-      dest = {
-        x: spot.position.x,
-        z: spot.position.z,
-        label: open.length ? 'Clearing relic' : 'Exit ring'
-      };
-    }
-  }
-  if (!inClearing && mission?.kind === 'collect') {
-    if (gate && !splatDisabled) return {x: gate.position.x, z: gate.position.z, label:'Forest gate'};
+  if (mission?.kind === 'collect') {
     const nearest = explorer.nearestRelic(world.relics, Infinity);
     if (nearest) return {x:nearest.position.x, z:nearest.position.z, label:'Forest relic'};
   }
-  return dest;
+  return resolveMissionDestination(mission, world);
 }
 
 function faceActiveGoal(forced) {
@@ -826,92 +785,6 @@ function hideLoading() {
   loading.hidden = true;
 }
 
-async function enterClearing(force = false) {
-  if (openingClearing || inClearing) return;
-  if (!force && splatDisabled) {
-    toast('Follow the arrow to relics in the painted forest.');
-    return;
-  }
-  openingClearing = true;
-  showLoading('Opening the forest clearing', 0.08);
-  try {
-    if (!clearing) {
-      clearing = await createSplatZone({
-        scene,
-        renderer,
-        onProgress: (amount, text) => showLoading(text, amount)
-      });
-      playerRoot.add(clearing.shadow);
-    }
-  } catch (err) {
-    console.warn(err);
-    hideLoading();
-    splatDisabled = true;
-    paintProgressHud();
-    toast('Follow the arrow to relics in the painted forest.');
-    return;
-  } finally {
-    openingClearing = false;
-  }
-  syncRelics(clearing.world);
-  outsideClearing = {
-    x: playerRoot.position.x,
-    y: playerRoot.position.y,
-    z: playerRoot.position.z,
-    rotY: playerRoot.rotation.y,
-    yaw: explorer.getYaw?.() ?? Math.PI,
-    visibleMeshes: [],
-    fog: scene.fog?.density
-  };
-  world.root.traverse((obj) => {
-    if ((obj.isMesh || obj.isSprite) && obj.visible) {
-      outsideClearing.visibleMeshes.push(obj);
-      obj.visible = false;
-    }
-  });
-  clearing.group.visible = true;
-  clearing.shadow.visible = true;
-  explorer.setWorld(clearing.world);
-  const spawn = clearing.ground.spawn || { x: 0, z: -2 };
-  const y = clearing.world.groundY(spawn.x, spawn.z);
-  playerRoot.rotation.set(0, 0, 0);
-  playerRoot.position.set(spawn.x, y, spawn.z);
-  explorer.setYaw(-2.356);
-  explorer.setViewMul?.(3.05, 1.7);
-  if (scene.fog?.isFogExp2) scene.fog.density = 0.0035;
-  explorer.setFogHold?.(0.0035);
-  inClearing = true;
-  paintProgressHud();
-  clearingFrames = [];
-  hideLoading();
-  toast(progress.activeMissionId === 'forest_relics'
-    ? 'Walk up to the relics, then return through the gold ring.'
-    : 'Explore the clearing. The gold ring leads home.');
-}
-
-function leaveClearing() {
-  if (!inClearing || !outsideClearing) return;
-  inClearing = false;
-  clearing.group.visible = false;
-  clearing.shadow.visible = false;
-  for (const mesh of outsideClearing.visibleMeshes) mesh.visible = true;
-  if (world.trainingDummy) world.trainingDummy.visible = false;
-  explorer.setWorld(world);
-  const back = outsideClearing;
-  playerRoot.rotation.set(0, back.rotY || 0, 0);
-  playerRoot.position.set(back.x, back.y, back.z);
-  if (camera) camera.up.set(0, 1, 0);
-  explorer.setYaw?.(back.yaw);
-  explorer.setViewMul?.(1, 0);
-  explorer.setFogHold?.(null);
-  if (scene.fog?.isFogExp2 && back.fog != null) scene.fog.density = back.fog;
-  outsideClearing = null;
-  syncRelics(world);
-  paintProgressHud();
-  faceActiveGoal();
-  toast('Back in the painted realm.');
-}
-
 function relicId(item) {
   return item.userData.relicId || item.userData.id;
 }
@@ -936,7 +809,7 @@ function collectRelic(item) {
   if (progress.relics >= mission.collectNeed) {
     advanceMission(mission);
     syncRelics(explorer.getWorld());
-    if (inClearing) toast('All relics found! Return through the gold ring.');
+
   } else {
     progress = saveProgress(progress);
     paintProgressHud();
@@ -945,29 +818,20 @@ function collectRelic(item) {
 }
 
 function tryInteract() {
-  if (mode !== 'explore' || explorePaused || openingClearing) return;
+  if (mode !== 'explore' || explorePaused) return;
   const mission = getMission(progress.activeMissionId);
   const place = explorer.getWorld();
-  if (!inClearing && !tutorialSkipped(progress)) return;
+  if (!tutorialSkipped(progress)) return;
   if (mission?.kind === 'collect') {
-    const relic = inClearing ? null : explorer.nearestRelic(place.relics, 7);
+    const relic = explorer.nearestRelic(place.relics, 7);
     if (relic) return collectRelic(relic);
   }
-  const hit = explorer.nearestMarker(place.markers, inClearing ? 3.8 : 12);
+  const hit = explorer.nearestMarker(place.markers, 12);
   if (!hit) {
     toast('Nothing to interact with nearby');
     return;
   }
   const id = hit.marker.userData.id;
-  if (id === 'splat-gate') {
-    enterClearing();
-    return;
-  }
-  if (id === 'splat-exit') {
-    leaveClearing();
-    return;
-  }
-
   if (mission?.kind === 'talk' && mission.targetId === id) {
     advanceMission(mission);
     return;
@@ -1043,29 +907,8 @@ function exploreFrame(now) {
     : null;
   if (!input) input = explorer.update(0) || {};
   const dt = realDt;
-  if (!inClearing) {
-    world.update(now * 0.001, playerRoot.position);
-    world.relaxTrees?.(camera.position, playerRoot.position);
-  } else if (clearing) {
-    clearing.shadow.position.set(0, 0.04, 0);
-    for (const relic of clearing.world.relics) {
-      if (relic.userData?.taken) continue;
-      relic.rotation.y += dt * 1.4;
-      const gem = relic.userData?.gem;
-      if (gem) gem.position.y = 1.05 + Math.sin(now * 0.004 + (relic.userData.bob || 0)) * 0.14;
-    }
-    clearingFrames.push(realDt);
-    if (clearingFrames.length > 120) clearingFrames.shift();
-    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
-    if (coarse && clearingFrames.length >= 90) {
-      const avg = clearingFrames.reduce((sum, n) => sum + n, 0) / clearingFrames.length;
-      if (avg > 0.08) {
-        splatDisabled = true;
-        leaveClearing();
-        toast('The clearing was too heavy for this device. The painted forest stays.');
-      }
-    }
-  }
+  world.update(now * 0.001, playerRoot.position);
+  world.relaxTrees(camera.position, playerRoot.position);
   for (let i = energyBolts.length - 1; i >= 0; i--) {
     const bolt = energyBolts[i];
     bolt.life -= dt;
@@ -1135,7 +978,7 @@ function exploreFrame(now) {
     advanceMission(mission);
   }
 
-  if (!inClearing && !tutorialSkipped(progress) && playerRoot) {
+  if (!tutorialSkipped(progress) && playerRoot) {
     const step = tutorialStep(progress);
     const px = playerRoot.position.x;
     const pz = playerRoot.position.z;
@@ -1158,20 +1001,8 @@ function exploreFrame(now) {
   }
   paintTutorial();
 
-  if (inClearing && clearing?.world?.relics && playerRoot) {
-    const touch = explorer.nearestRelic(clearing.world.relics, 1.5);
-    if (touch) collectRelic(touch);
-    const exit = clearing.world.markers?.exit;
-    const stillOpen = getMission(progress.activeMissionId)?.kind === 'collect';
-    if (!stillOpen && exit) {
-      const dx = exit.position.x - playerRoot.position.x;
-      const dz = exit.position.z - playerRoot.position.z;
-      if (Math.hypot(dx, dz) < 2.15) leaveClearing();
-    }
-  }
-
   // Auto-pickup relics when close (collect missions feel less fiddly)
-  if (!inClearing && mission?.kind === 'collect' && world?.relics) {
+  if (mission?.kind === 'collect' && world?.relics) {
     const autoRelic = explorer.nearestRelic(world.relics, 6);
     if (autoRelic) collectRelic(autoRelic);
   }
@@ -1211,13 +1042,9 @@ function exploreFrame(now) {
             : rel > 0 ? 'right' : 'left';
       const bearing = `${Math.max(0, destDist).toFixed(0)} u · ${dir}`;
       const interact = lessonUsesTouch() ? 'tap E' : 'press E';
-      if (!inClearing && (!tutorialSkipped(progress) || dest.label === 'Forest relic')) {
+      if (!tutorialSkipped(progress) || dest.label === 'Forest relic') {
         els.waypointDist.textContent = bearing;
-      } else if (inClearing && dest.label === 'Exit ring' && destDist <= 3.8) {
-        els.waypointDist.textContent = `${bearing} · ${interact}`;
-      } else if (inClearing && dest.label === 'Clearing relic' && destDist < 2.4) {
-        els.waypointDist.textContent = `${bearing} · walk in`;
-      } else if (!inClearing && destDist < 12) {
+      } else if (destDist < 12) {
         els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : `Nearby · ${interact}`;
       } else {
         els.waypointDist.textContent = bearing;
@@ -1225,7 +1052,7 @@ function exploreFrame(now) {
     }
     // Auto-complete reach missions when close enough
     if (
-      !inClearing && tutorialSkipped(progress) && mission?.kind === 'reach'
+      tutorialSkipped(progress) && mission?.kind === 'reach'
       && destDist < 12
       && progress.activeMissionId === mission.id
       && !progress.completedMissions.includes(mission.id)
@@ -1254,7 +1081,7 @@ function exploreFrame(now) {
   syncRemotePresence();
 
   positionSaveAcc += dt;
-  if (positionSaveAcc > 5 && tutorialSkipped(progress) && !inClearing) {
+  if (positionSaveAcc > 5 && tutorialSkipped(progress)) {
     positionSaveAcc = 0;
     progress = saveLastPosition(progress, {
       x: playerRoot.position.x,
@@ -1273,8 +1100,8 @@ function exploreFrame(now) {
     els.biomeTag.title = '';
   }
 
-  const near = (inClearing || tutorialSkipped(progress)) &&
-    explorer.nearestMarker(explorer.getWorld().markers, inClearing ? 3.8 : 12);
+  const near = tutorialSkipped(progress) &&
+    explorer.nearestMarker(explorer.getWorld().markers, 12);
   if (near) {
     els.prompt.hidden = false;
     els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
@@ -1623,7 +1450,6 @@ async function boot() {
     runtime = await createRealmRuntime();
     hydrateMissions(runtime.content.missions);
     progress = resumeCampaign(progress);
-    splatDisabled = !prefersSplatZone();
     hydrateRoster({
       avatars: runtime.content.avatars,
       bosses: runtime.content.bosses
@@ -1649,8 +1475,7 @@ async function boot() {
 wireUi();
 const bootParams = new URLSearchParams(location.search);
 const shotMode = bootParams.get('shot');
-const autoForest = bootParams.get('zone') === 'forest';
-if (shotMode || autoForest) playWanted = true;
+if (shotMode) playWanted = true;
 $('boot-retry')?.addEventListener('click', async () => {
   hideBootError();
   playWanted = true;
@@ -1667,7 +1492,7 @@ $('boot-retry')?.addEventListener('click', async () => {
     showBootError(err?.message || 'The realm could not start.');
   }
 });
-if (shotMode || autoForest) {
+if (shotMode) {
   playWanted = true;
   showOverlay(null);
   const loading = $('loading-overlay');
@@ -1676,10 +1501,10 @@ if (shotMode || autoForest) {
     loading.hidden = false;
   }
   const label = $('loading-label');
-  if (label) label.textContent = autoForest ? 'Opening the forest clearing' : 'Opening the realm';
+  if (label) label.textContent = 'Opening the realm';
 }
 bootPromise = boot().then(async (ok) => {
-  if (ok && (shotMode || autoForest)) {
+  if (ok && shotMode) {
     try { await startExploreOnce(); } catch (err) { console.error(err); }
   }
   return ok;

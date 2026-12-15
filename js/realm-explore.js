@@ -74,9 +74,7 @@ export const HIT_STOP_SEC = 0.065;
 export const HIT_TEXT_MS = 700;
 export const HIT_SHAKE_PX = 4;
 
-/** Painted-world fog, unless a zone is holding its own density. */
-export function exploreFogDensity(hold, flying) {
-  if (hold != null && Number.isFinite(hold)) return hold;
+export function exploreFogDensity(flying) {
   return flying ? 0.009 : 0.012;
 }
 
@@ -101,11 +99,9 @@ const FLY_CAM_HEIGHT = 8;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 export function createExplorer({ camera, playerRoot, world, character = null, hooks = {} }) {
-  let activeWorld = world;
+  const activeWorld = world;
   let yawGoal = null;
   let faceGoalQueued = false;
-  let viewMul = 1;
-  let viewLift = 0;
   let activeCharacter = character;
   const keys = Object.create(null);
   const input = {
@@ -167,7 +163,6 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   let shakePx = 0;
   let shakePhase = 0;
   let frameMs = 16;
-  let fogHold = null;
   let lastSafe = { x: playerRoot.position.x, z: playerRoot.position.z, y: playerRoot.position.y };
   let attack = null;
   const attackQueued = { id: null };
@@ -1223,17 +1218,16 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     }
 
     const zoom = currentZoom();
-    const camDist = (flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : zoom.dist) * viewMul;
-    const camH = (flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height) * viewMul + viewLift;
+    const camDist = (flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : zoom.dist);
+    const camH = (flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height);
     const headX = playerRoot.position.x;
     const headY = playerRoot.position.y + 1.35;
     const headZ = playerRoot.position.z;
     const target = new THREE.Vector3(headX + Math.sin(yaw) * camDist,
       playerRoot.position.y + camH, headZ + Math.cos(yaw) * camDist);
     // Ease back out, but constrain the actual interpolated position immediately.
-    // The splat clearing uses its own wide camera and tree visibility rules.
     camera.position.lerp(target, 1 - Math.exp(-(flying ? 4.5 : 10) * dt));
-    if (viewMul < 1.4 && activeWorld.collision?.segmentHit) {
+    if (activeWorld.collision?.segmentHit) {
       const eye = camera.position;
       const hit = activeWorld.collision.segmentHit(headX, headY, headZ, eye.x, eye.y, eye.z);
       if (hit) {
@@ -1252,7 +1246,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       camera.fov += (FLY_FOV - camera.fov) * Math.min(1, 4 * dt);
       camera.updateProjectionMatrix();
       const fog = sceneFog(world);
-      if (fog && fog.isFogExp2) fog.density = exploreFogDensity(fogHold, true);
+      if (fog && fog.isFogExp2) fog.density = exploreFogDensity(true);
     } else {
       camera.lookAt(
         playerRoot.position.x,
@@ -1262,7 +1256,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       camera.fov += ((zoom.fov + sprintKick) - camera.fov) * Math.min(1, 6 * dt);
       camera.updateProjectionMatrix();
       const fog = sceneFog(world);
-      if (fog && fog.isFogExp2) fog.density = exploreFogDensity(fogHold, false);
+      if (fog && fog.isFogExp2) fog.density = exploreFogDensity(false);
     }
     if (shakePx > 0.15 && frameMs <= 100) {
       shakePhase += dt * 8 * Math.PI * 2;
@@ -1289,15 +1283,6 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     }
   }
 
-  function setWorld(next) {
-    if (!next) return;
-    activeWorld = next;
-    lastSafe = {
-      x: playerRoot.position.x,
-      z: playerRoot.position.z,
-      y: playerRoot.position.y
-    };
-  }
   function setYaw(v) { yaw = v; yawGoal = null; }
   function requestFaceGoal(dest, force = false) {
     if (!dest || !Number.isFinite(dest.x) || !Number.isFinite(dest.z)) return;
@@ -1310,10 +1295,6 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     const pending = faceGoalQueued;
     faceGoalQueued = false;
     return pending;
-  }
-  function setViewMul(v, lift = 0) {
-    viewMul = v > 0 ? v : 1;
-    viewLift = Number.isFinite(lift) ? lift : 0;
   }
   function getYaw() { return yaw; }
   function getFacing() { return playerRoot.rotation.y; }
@@ -1343,9 +1324,6 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   }
   function queueAttack(id = 'punch') { attackQueued.id = id; }
   function noteFrame(ms) { frameMs = ms; }
-  function setFogHold(density) {
-    fogHold = density == null || !Number.isFinite(density) ? null : density;
-  }
   function bumpShake(pixels = HIT_SHAKE_PX) {
     const allowed = hitShakePixels(frameMs, pixels);
     if (allowed <= 0) return;
@@ -1419,8 +1397,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   applyZoomScale(zoomScale, { toastChange: false });
 
   return {
-    update, setWorld, getWorld: () => activeWorld, setYaw, getYaw, requestFaceGoal, consumeFaceGoal, setViewMul, getFacing, syncCameraToFacing, resetView, setCharacter,
-    queueAttack, bindAttack, bumpShake, noteFrame, setFogHold,
+    update, getWorld: () => activeWorld, setYaw, getYaw, requestFaceGoal, consumeFaceGoal, getFacing, syncCameraToFacing, resetView, setCharacter,
+    queueAttack, bindAttack, bumpShake, noteFrame,
     get hitStopFrameMs() { return frameMs; },
     getFlyStamina: () => flyStamina / FLY_STAMINA_MAX,
     bindStick, bindInteract, bindJump, bindFly, bindDescend, bindNavSurface,

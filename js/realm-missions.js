@@ -24,7 +24,7 @@ const FALLBACK_MISSIONS = [
   {
     id: 'forest_relics',
     title: 'Forest Relics',
-    summary: 'Enter the Forest Gate, then find 3 glowing relics.',
+    summary: 'Follow the arrow and collect 3 glowing relics in the forest.',
     kind: 'collect',
     collectKey: 'relics',
     collectNeed: 3,
