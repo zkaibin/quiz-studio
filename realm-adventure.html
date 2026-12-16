@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css?v=sun43">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=pier45">
   <script type="importmap">
   {
     "imports": {
@@ -248,6 +248,7 @@
           <p class="intro">Say hello to the guide, duel Street Phantom, then keep exploring.</p>
           <details class="growth"><summary>Skill paths</summary><div id="skills"></div></details>
           <details class="growth"><summary>Jun’s shop &amp; inventory</summary><div id="shop"></div></details>
+          <button type="button" class="secondary-button" hidden id="pier-route">Lantern Pier</button>
           <ul id="mission-list"></ul>
         </div>
         <div class="panel-actions">
@@ -272,6 +273,14 @@
     </section>
   </main>
 
+  <dialog id="lian-talk" aria-labelledby="lian-name" aria-describedby="lian-line">
+    <form method="dialog">
+      <div><span>Lantern Pier · Keeper</span><h2 id="lian-name">Lian</h2></div>
+      <p id="lian-line"></p>
+      <button value="later">Talk later</button>
+      <button value="next" autofocus>Next</button>
+    </form>
+  </dialog>
   <dialog id="jun-talk" aria-labelledby="jun-name" aria-describedby="jun-line">
     <form method="dialog">
       <div><span>Target maker · Side quest</span><h2 id="jun-name">Jun’s workshop</h2></div>
@@ -292,6 +301,6 @@
       <button value="next" autofocus>Next →</button>
     </form>
   </dialog>
-  <script type="module" src="js/realm-adventure.js?v=gear44"></script>
+  <script type="module" src="js/realm-adventure.js?v=pier45"></script>
 </body>
 </html>

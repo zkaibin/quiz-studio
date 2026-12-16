@@ -10,6 +10,7 @@ import {
   buildIndustrialYard,
   buildDockKit
 } from './realm-three-live.js';
+import {buildPier,onPier} from './realm-pier.js';
 import { buildWorkshop } from './realm-workshop.js';
 import { buildDojo, court } from './realm-dojo.js';
 import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?dojo1';
@@ -394,13 +395,17 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const uvs = geo.attributes.uv;
   const gridN = SEG + 1;
   const heightGrid = new Float32Array(gridN * gridN);
+  const lakeBed = sampleHeight(-32,42);
   const batch = 4500;
   for (let start = 0; start < pos.count; start += batch) {
     const end = Math.min(pos.count, start + batch);
     for (let i = start; i < end; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const h = sampleHeight(x, z);
+      // Keep the sloping shore below the deck, including adjacent grid corners.
+      const shore = smoothstep(11,17,Math.hypot(x+32,z-58));
+      const natural = sampleHeight(x,z);
+      const h = lerp(Math.min(lakeBed,natural),natural,shore);
       pos.setY(i, h);
       const gx = Math.max(0, Math.min(SEG, Math.round(((x + HALF) / WORLD_SIZE) * SEG)));
       const gz = Math.max(0, Math.min(SEG, Math.round(((z + HALF) / WORLD_SIZE) * SEG)));
@@ -530,6 +535,8 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   plaza.position.y = sampleHeight(0, 0) + 0.15;
   plaza.receiveShadow = true;
   cityGroup.add(plaza);
+  const pier = buildPier(maps,lakeSurfaces[0].surface+.37,collision);
+  root.add(pier.root);
   const dock = buildDockKit();
   const workshop = dojoDummy ? buildWorkshop(collision, groundY(-11,16)) : null;
   if (workshop) cityGroup.add(workshop);
@@ -574,6 +581,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const treeSpots = [];
   const plant = (x,z,s,slim) => {
+    if (onPier(x,z)) return;
     if (dojoDummy && court.contains(x,z)) return;
     const y = groundY(x,z);
     if (collision.overlaps(x,z,y,0.95) || lakeSurfaces.some(lake => Math.hypot(x-lake.x,z-lake.z)<lake.r && y<=lake.surface+0.15)) return;
@@ -743,6 +751,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   }
 
   function groundY(x, z) {
+    if (onPier(x,z)) return lakeSurfaces[0].surface+.37;
     if (dojoDummy && court.contains(x,z)) return dojoFloor + .014;
     const fx = THREE.MathUtils.clamp(((x + HALF) / WORLD_SIZE) * SEG, 0, SEG);
     const fz = THREE.MathUtils.clamp(((z + HALF) / WORLD_SIZE) * SEG, 0, SEG);
@@ -838,7 +847,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     relics,
     collision,
     tutorialRing, ringPost,
-    trainingDummy, dojoDummy, workshop,
+    trainingDummy, dojoDummy, workshop, pier,
     dojo: dojoDummy ? court : null,
     updateVisibility(camera) {
       if (!dojoDummy) return;
@@ -904,6 +913,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       return { x: x * s, z: z * s };
     },
     update(t, focus) {
+      pier.update(t,focus);
       if (focus) {
         const floor = groundY(focus.x, focus.z);
         updateShadow(focus.x, floor, focus.z);

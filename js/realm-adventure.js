@@ -6,7 +6,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
 import {loadModel} from './realm-cast.js?motion1';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?jun1';
+import { createRealmWorld, dominantBiome } from './realm-world.js?pier45';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?dojo1';
 import { runRealmBattle } from './realm-battle.js?gear44';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
@@ -81,6 +81,7 @@ let unlockBrowserZoom = null;
 let explorePaused = false;
 let findDojo = false;
 let findJun = false;
+let findPier = false;
 let practiceHits = null;
 let flyLessonDist = 0;
 let hitStopLeft = 0;
@@ -601,6 +602,7 @@ async function startExplore() {
               if (!dummy.userData.hp && progress.flags.targetTest === 'testing') {
                 progress.flags.targetTest = 'ready';
                 progress = saveProgress(progress);
+                findPier=false;
                 findJun = true;
                 toast('Target tested! Return to Jun');
               }
@@ -776,6 +778,10 @@ function currentDestination() {
   if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
     return {x:world.dojo.entry-1,z:world.dojo.z,label:'Dojo exit',practice:true};
   }
+  if (findPier && world.pier) {
+    if (playerRoot.position.z<48) return {x:-32,z:49,label:'Western dock'};
+    return {x:-32+world.pier.keeper.position.x,z:60,label:'Lian · Lantern Pier'};
+  }
   if (findJun && world.workshop) {
     const p = playerRoot.position;
     if (Math.abs(p.x)<3 && p.z<11) return {x:0,z:12,label:'Plaza arch'};
@@ -876,7 +882,36 @@ function nearJun() {
     Math.hypot(p.x+9.5,p.z-16,p.y-world.workshop.position.y) < 4;
 }
 
+function nearLian() {
+  if (!world.pier || !tutorialSkipped(progress)) return false;
+  const p=playerRoot.position;
+  const {keeper,root}=world.pier;
+  return Math.hypot(p.x-root.position.x-keeper.position.x,p.y-root.position.y,p.z-root.position.z)<4;
+}
+
+function talkToLian() {
+  const available=progress.flags.targetTest==='done';
+  const done=progress.flags.pierDelivered;
+  const deliver=available && !done;
+  $('lian-line').textContent=done ? 'The lake students are practising on Jun’s targets. Thank you!'
+    : deliver ? 'You brought the target Jun promised! Now the students can practise here while they wait for the ferry.'
+    : 'Our practice target split in the rain. Can you help Jun test a replacement in the capital?';
+  $('lian-talk').querySelector('[value=next]').textContent=done?'Goodbye':deliver?'Deliver · 30 XP':'Find Jun';
+  speak($('lian-talk'),()=>{
+    findPier=false;
+    findJun=!available;
+    findDojo=false;
+    if (deliver && !progress.flags.pierDelivered) {
+      progress.flags.pierDelivered=true;
+      grantXp(30);
+      toast('Delivery complete · +30 XP');
+    }
+    faceActiveGoal();
+  });
+}
+
 function talkToJun() {
+  findPier=false;
   const state = progress.flags.targetTest;
   const ready = state === 'ready';
   const done = state === 'done';
@@ -892,7 +927,7 @@ function talkToJun() {
       progress.flags.targetTest = 'done';
       progress = awardXp(progress,20);
       paintProgressHud();
-      toast('Target tested · +20 XP');
+      toast('Target tested · +20 XP · Deliver to Lian via Missions');
     } else if (!state) {
       progress.flags.targetTest = 'testing';
       progress = saveProgress(progress);
@@ -904,6 +939,7 @@ function talkToJun() {
 function tryInteract() {
   if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
+  if (nearLian()) return talkToLian();
   if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
     if (tutorialSkipped(progress)) beginBattle('city_echo', true);
     return;
@@ -1134,7 +1170,7 @@ function exploreFrame(now) {
             : rel > 0 ? 'right' : 'left';
       const bearing = `${Math.max(0, destDist).toFixed(0)} u · ${dir}`;
       const interact = lessonUsesTouch() ? 'tap E' : 'press E';
-      if (findJun || findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
+      if (findPier || findJun || findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
         els.waypointDist.textContent = bearing;
       } else if (destDist < 12) {
         els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : `Nearby · ${interact}`;
@@ -1144,7 +1180,7 @@ function exploreFrame(now) {
     }
     // Auto-complete reach missions when close enough
     if (
-      !findJun && !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
+      !findPier && !findJun && !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
       && destDist < 12
       && progress.activeMissionId === mission.id
       && !progress.completedMissions.includes(mission.id)
@@ -1185,12 +1221,15 @@ function exploreFrame(now) {
 
   const biome = dominantBiome(playerRoot.position.x, playerRoot.position.z);
   const inDojo = dest?.practice;
-  const hits = inDojo ? world.dojoDummy.userData.hits : findJun ? 'jun' : findDojo ? 'dojo' : null;
+  const hits = inDojo ? world.dojoDummy.userData.hits : findPier ? 'pier' : findJun ? 'jun' : findDojo ? 'dojo' : null;
   if (hits !== practiceHits) {
     practiceHits = hits;
     if (inDojo) {
       els.missionTitle.textContent = 'Sun Court Dojo';
       els.missionSummary.textContent = hits === 3 ? 'Round complete!' : `Land 3 hits · ${hits}/3`;
+    } else if (findPier) {
+      els.missionTitle.textContent='Lantern Pier';
+      els.missionSummary.textContent=progress.flags.targetTest==='done' && !progress.flags.pierDelivered ? 'Deliver Jun’s target to Lian' : 'Meet the pier keeper';
     } else if (findJun || findDojo) {
       els.missionTitle.textContent = findJun ? 'Jun’s workshop' : 'Sun Court Dojo';
       els.missionSummary.textContent = findJun
@@ -1214,6 +1253,9 @@ function exploreFrame(now) {
     els.prompt.textContent = hits === 3 ? 'Nice work! Resetting…' : distance > 3.4
       ? 'Move closer to the dummy' : lessonUsesTouch() ? 'PUNCH or KICK' : 'J punch · K kick';
     els.prompt.textContent += ' · E spar';
+  } else if (nearLian()) {
+    els.prompt.hidden=false;
+    els.prompt.textContent='E · Talk to Lian';
   } else if (nearJun()) {
     els.prompt.hidden = false;
     els.prompt.textContent = 'E · Talk to Jun';
@@ -1421,7 +1463,7 @@ function hideBootError() {
 function wireUi() {
   // Keep Space, E and movement keys inside the native dialog while it has focus.
   for (const event of ['keydown','keyup']) {
-    for (const dialog of [$('guide-talk'), $('jun-talk')]) dialog.addEventListener(event, e => { if (e.currentTarget.open) e.stopPropagation(); });
+    for (const dialog of [$('guide-talk'), $('jun-talk'), $('lian-talk')]) dialog.addEventListener(event, e => { if (e.currentTarget.open) e.stopPropagation(); });
   }
   $('play-now')?.addEventListener('click', async () => {
     unlockAudio();
@@ -1534,6 +1576,9 @@ function wireUi() {
     paintMissionList();
     const route = $('find-dojo');
     route.hidden = !(mode === 'explore' && world?.dojo && tutorialSkipped(progress) && world.practiceTarget(playerRoot.position) !== world.dojoDummy);
+    const pier = $('pier-route');
+    pier.hidden=route.hidden || !world?.pier;
+    pier.textContent=findPier ? 'Track mission' : progress.flags.targetTest==='done' && !progress.flags.pierDelivered ? 'Lantern Pier · Deliver Jun’s target' : 'Visit Lantern Pier';
     const jun = $('find-jun');
     jun.hidden = route.hidden || !world?.workshop;
     jun.textContent = findJun ? 'Track mission' : progress.flags.targetTest === 'ready' ? 'Return to Jun · 20 XP' : 'Jun’s workshop';
@@ -1569,7 +1614,14 @@ function wireUi() {
     btn.addEventListener('click', openMissions);
     btn.addEventListener('pointerup', openMissions);
   }
+  $('pier-route').addEventListener('click', () => {
+    findJun=findDojo=false;
+    findPier=!findPier;
+    closeMissions();
+    faceActiveGoal();
+  });
   $('find-jun').addEventListener('click', () => {
+    findPier=false;
     findDojo = false;
     findJun = !findJun;
     closeMissions();
@@ -1577,6 +1629,7 @@ function wireUi() {
   });
   $('find-dojo').addEventListener('click', () => {
     findJun = false;
+    findPier=false;
     findDojo = !findDojo;
     closeMissions();
     faceActiveGoal();
