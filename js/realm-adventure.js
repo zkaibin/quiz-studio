@@ -4,7 +4,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
 import {loadModel} from './realm-cast.js?motion1';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?dojo1';
+import { createRealmWorld, dominantBiome } from './realm-world.js?jun1';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?dojo1';
 import { runRealmBattle } from './realm-battle.js?cast2';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
@@ -78,6 +78,7 @@ let minimap = null;
 let unlockBrowserZoom = null;
 let explorePaused = false;
 let findDojo = false;
+let findJun = false;
 let practiceHits = null;
 let flyLessonDist = 0;
 let hitStopLeft = 0;
@@ -595,6 +596,12 @@ async function startExplore() {
             dummy.userData.hits = (dummy.userData.hits || 0) + 1;
             dummy.userData.hp = Math.max(0, (dummy.userData.maxHp || 3) - (dummy.userData.hits));
             if (dummy === world.dojoDummy) {
+              if (!dummy.userData.hp && progress.flags.targetTest === 'testing') {
+                progress.flags.targetTest = 'ready';
+                progress = saveProgress(progress);
+                findJun = true;
+                toast('Target tested! Return to Jun');
+              }
               dummy.userData.hitAt = performance.now() / 1000;
             } else dummy.rotation.z = (Math.random() - 0.5) * 0.6;
             const fill = dummy.getObjectByName('dummyHpFill');
@@ -767,10 +774,17 @@ function currentDestination() {
   if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
     return {x:world.dojo.entry-1,z:world.dojo.z,label:'Dojo exit',practice:true};
   }
+  if (findJun && world.workshop) {
+    const p = playerRoot.position;
+    if (Math.abs(p.x)<3 && p.z<11) return {x:0,z:12,label:'Plaza arch'};
+    if (p.x > -5.5 && p.z < 14) return {x:-6,z:12,label:'Workshop path'};
+    return {x:-8,z:16,label:'Jun’s workshop'};
+  }
   if (findDojo && world.dojo) {
     const {entry,z} = world.dojo;
     // Approach along the centre of the plaza to clear the arch and trees.
     const p = playerRoot.position;
+    if (p.x < -5 && p.z > 13) return {x:-6,z:12,label:'Dojo approach'};
     if (p.z < z - 1 && Math.abs(p.x) < 3) return {x:0,z,label:'Dojo approach'};
     return {x:entry+.7,z,label:'Sun Court Dojo'};
   }
@@ -837,7 +851,56 @@ function collectRelic(item) {
   }
 }
 
+function speak(dialog, onNext) {
+  explorer.releaseHeldInputs();
+  explorer.velocity.set(0, 0, 0);
+  explorer.endPointSteer();
+  explorePaused = true;
+  els.prompt.hidden = true;
+  cancelAnimationFrame(raf);
+  dialog.returnValue = '';
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'next') onNext();
+    explorePaused = false;
+    last = performance.now();
+    raf = requestAnimationFrame(exploreFrame);
+  }, {once:true});
+  dialog.showModal();
+}
+
+function nearJun() {
+  const p = playerRoot.position;
+  return world.workshop && tutorialSkipped(progress) && p.x > -10 &&
+    Math.hypot(p.x+9.5,p.z-16,p.y-world.workshop.position.y) < 4;
+}
+
+function talkToJun() {
+  const state = progress.flags.targetTest;
+  const ready = state === 'ready';
+  const done = state === 'done';
+  $('jun-line').textContent = ready ? 'Three hits and the seams held! Here’s your reward for testing my target.'
+    : done ? 'The new targets are ready for the students. Thanks for helping!'
+    : state === 'testing' ? 'Try three punches or kicks on the dojo dummy, then come back and tell me how it held up.'
+    : 'I stitched a new target for Sun Court Dojo. Can you land three hits on it and report back? I’ll pay 20 XP.';
+  $('jun-talk').querySelector('[value=next]').textContent = ready ? 'Claim 20 XP' : done ? 'Got it' : state ? 'Find dojo' : 'Accept';
+  speak($('jun-talk'), () => {
+    findJun = false;
+    findDojo = !ready && !done;
+    if (ready && progress.flags.targetTest === 'ready') {
+      progress.flags.targetTest = 'done';
+      progress = awardXp(progress,20);
+      paintProgressHud();
+      toast('Target tested · +20 XP');
+    } else if (!state) {
+      progress.flags.targetTest = 'testing';
+      progress = saveProgress(progress);
+    }
+    faceActiveGoal();
+  });
+}
+
 function tryInteract() {
+  if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
   if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) return;
   const mission = getMission(progress.activeMissionId);
@@ -854,21 +917,7 @@ function tryInteract() {
   }
   const id = hit.marker.userData.id;
   if (mission?.kind === 'talk' && mission.targetId === id) {
-    const dialog = $('guide-talk');
-    explorer.releaseHeldInputs();
-    explorer.velocity.set(0, 0, 0);
-    explorer.endPointSteer();
-    explorePaused = true;
-    els.prompt.hidden = true;
-    cancelAnimationFrame(raf);
-    dialog.returnValue = '';
-    dialog.addEventListener('close', () => {
-      if (dialog.returnValue === 'next') advanceMission(mission);
-      explorePaused = false;
-      last = performance.now();
-      raf = requestAnimationFrame(exploreFrame);
-    }, {once:true});
-    dialog.showModal();
+    speak($('guide-talk'), () => advanceMission(mission));
     return;
   }
   if (mission?.kind === 'reach' && mission.targetId === id) {
@@ -955,6 +1004,7 @@ function exploreFrame(now) {
       energyBolts.splice(i, 1);
     }
   }
+  world.workshop?.userData.vendor?.animate(dt, { moving: false });
   world.markers?.guide?.userData?.guideAvatar?.animate?.(dt, { moving: false });
   googleTiles?.update?.();
   for (let i = sparkles.length - 1; i >= 0; i--) {
@@ -1079,7 +1129,7 @@ function exploreFrame(now) {
             : rel > 0 ? 'right' : 'left';
       const bearing = `${Math.max(0, destDist).toFixed(0)} u · ${dir}`;
       const interact = lessonUsesTouch() ? 'tap E' : 'press E';
-      if (findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
+      if (findJun || findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
         els.waypointDist.textContent = bearing;
       } else if (destDist < 12) {
         els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : `Nearby · ${interact}`;
@@ -1089,7 +1139,7 @@ function exploreFrame(now) {
     }
     // Auto-complete reach missions when close enough
     if (
-      !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
+      !findJun && !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
       && destDist < 12
       && progress.activeMissionId === mission.id
       && !progress.completedMissions.includes(mission.id)
@@ -1130,12 +1180,17 @@ function exploreFrame(now) {
 
   const biome = dominantBiome(playerRoot.position.x, playerRoot.position.z);
   const inDojo = dest?.practice;
-  const hits = inDojo ? world.dojoDummy.userData.hits : null;
+  const hits = inDojo ? world.dojoDummy.userData.hits : findJun ? 'jun' : findDojo ? 'dojo' : null;
   if (hits !== practiceHits) {
     practiceHits = hits;
     if (inDojo) {
       els.missionTitle.textContent = 'Sun Court Dojo';
       els.missionSummary.textContent = hits === 3 ? 'Round complete!' : `Land 3 hits · ${hits}/3`;
+    } else if (findJun || findDojo) {
+      els.missionTitle.textContent = findJun ? 'Jun’s workshop' : 'Sun Court Dojo';
+      els.missionSummary.textContent = findJun
+        ? progress.flags.targetTest === 'ready' ? 'Report back for 20 XP' : 'Talk to the target maker'
+        : progress.flags.targetTest === 'testing' ? 'Test Jun’s target · 3 hits' : 'Practice at the dummy';
     } else paintProgressHud();
   }
   els.biomeTag.textContent = inDojo ? 'DOJO' : biome.toUpperCase();
@@ -1153,6 +1208,9 @@ function exploreFrame(now) {
     const distance = playerRoot.position.distanceTo(world.dojoDummy.position);
     els.prompt.textContent = hits === 3 ? 'Nice work! Resetting…' : distance > 3.4
       ? 'Move closer to the dummy' : lessonUsesTouch() ? 'PUNCH or KICK' : 'J punch · K kick';
+  } else if (nearJun()) {
+    els.prompt.hidden = false;
+    els.prompt.textContent = 'E · Talk to Jun';
   } else if (near) {
     els.prompt.hidden = false;
     els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
@@ -1336,7 +1394,7 @@ function hideBootError() {
 function wireUi() {
   // Keep Space, E and movement keys inside the native dialog while it has focus.
   for (const event of ['keydown','keyup']) {
-    $('guide-talk').addEventListener(event, e => { if (e.currentTarget.open) e.stopPropagation(); });
+    for (const dialog of [$('guide-talk'), $('jun-talk')]) dialog.addEventListener(event, e => { if (e.currentTarget.open) e.stopPropagation(); });
   }
   $('play-now')?.addEventListener('click', async () => {
     unlockAudio();
@@ -1449,6 +1507,9 @@ function wireUi() {
     paintMissionList();
     const route = $('find-dojo');
     route.hidden = !(mode === 'explore' && world?.dojo && tutorialSkipped(progress) && world.practiceTarget(playerRoot.position) !== world.dojoDummy);
+    const jun = $('find-jun');
+    jun.hidden = route.hidden || !world?.workshop;
+    jun.textContent = findJun ? 'Track mission' : progress.flags.targetTest === 'ready' ? 'Return to Jun · 20 XP' : 'Jun’s workshop';
     route.textContent = findDojo ? 'Track mission' : 'Find dojo';
     showOverlay('missionPanel');
     if (els.missionPanel) {
@@ -1481,7 +1542,14 @@ function wireUi() {
     btn.addEventListener('click', openMissions);
     btn.addEventListener('pointerup', openMissions);
   }
+  $('find-jun').addEventListener('click', () => {
+    findDojo = false;
+    findJun = !findJun;
+    closeMissions();
+    faceActiveGoal();
+  });
   $('find-dojo').addEventListener('click', () => {
+    findJun = false;
     findDojo = !findDojo;
     closeMissions();
     faceActiveGoal();

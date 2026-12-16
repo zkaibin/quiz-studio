@@ -6,4 +6,4 @@ export {
   sampleHeight,
   dominantBiome,
   createRealmWorld
-} from './realm-planet.js?dojo1';
+} from './realm-planet.js?jun1';

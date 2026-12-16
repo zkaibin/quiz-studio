@@ -56,11 +56,30 @@ with sync_playwright() as w:
     }"""))
     p.click('#tutorial-skip')
     p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Realm Guide'")
-    if '--dojo' in sys.argv:
+    workshop = '--workshop' in sys.argv
+    if workshop or '--dojo' in sys.argv:
         p.set_default_timeout(30000)
         p.locator('#open-missions-hud').tap()
-        p.locator('#find-dojo').tap()
-        p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Dojo approach'")
+        def visit_jun():
+            p.evaluate("""() => {
+              const {world,playerRoot,explorer} = __realmDebug;
+              playerRoot.position.set(-7,world.groundY(-7,16),16);
+              explorer.setYaw(Math.PI/2);
+            }""")
+            p.wait_for_function("document.querySelector('#interact-prompt').textContent.includes('Jun')")
+            p.wait_for_timeout(900)
+            p.screenshot(path='/tmp/jun.png')
+            p.locator('#touch-interact').tap()
+            p.locator('#jun-talk').wait_for()
+        if workshop:
+            p.locator('#find-jun').tap()
+            visit_jun()
+            p.screenshot(path='/tmp/jun-talk.png')
+            p.locator('#jun-talk [value=next]').tap()
+            p.wait_for_function("JSON.parse(localStorage.realmQuestProgress).flags.targetTest==='testing'")
+        else:
+            p.locator('#find-dojo').tap()
+            p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Dojo approach'")
         # Start outside the doorway, then use the real controls to enter and leave.
         p.evaluate("""() => {
           const {world,playerRoot,explorer} = __realmDebug;
@@ -83,8 +102,16 @@ with sync_playwright() as w:
         p.keyboard.down('KeyS')
         p.wait_for_function('__realmDebug.playerRoot.position.x<7')
         p.keyboard.up('KeyS')
+        if workshop:
+            p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Workshop path'")
+            visit_jun()
+            p.locator('#jun-talk [value=next]').tap()
+            p.wait_for_function("JSON.parse(localStorage.realmQuestProgress).flags.targetTest==='done'")
+            visit_jun()
+            p.locator('#jun-talk [value=next]').tap()
+            print('Workshop quest and repeat visit passed')
         p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Realm Guide'")
-        assert p.evaluate('JSON.parse(localStorage.realmQuestProgress).xp===0')
+        assert p.evaluate('JSON.parse(localStorage.realmQuestProgress).xp') == (20 if workshop else 0)
         assert p.evaluate('__realmDebug.world.root.getObjectByName("Outdoors").visible')
         print('Dummy reset, exit and mission restoration passed')
     if '--motion' in sys.argv:
@@ -127,7 +154,7 @@ with sync_playwright() as w:
         p.screenshot(path='/tmp/realm-talk.png')
         p.keyboard.press('Escape')
         dialog.wait_for(state='hidden')
-        assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).xp===0")
+        assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).xp") == (20 if workshop else 0)
         p.locator('#interact-prompt').wait_for(state='visible',timeout=15000)
         p.keyboard.press('KeyE')
         dialog.wait_for(state='visible', timeout=15000)
@@ -143,7 +170,7 @@ with sync_playwright() as w:
         dialog.wait_for(state='visible', timeout=15000)
         p.locator('#guide-talk [value=next]').tap()
         p.wait_for_function("JSON.parse(localStorage.realmQuestProgress).activeMissionId==='battle_city'")
-        assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).xp===25")
+        assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).xp") == (45 if workshop else 25)
         print('Guide interaction, focus, layout, cancellation and 25 XP passed')
     assert not errors,errors
     print('Tutorial and GLB checks passed')

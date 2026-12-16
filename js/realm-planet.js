@@ -10,6 +10,7 @@ import {
   buildIndustrialYard,
   buildDockKit
 } from './realm-three-live.js';
+import { buildWorkshop } from './realm-workshop.js';
 import { buildDojo, court } from './realm-dojo.js';
 import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?dojo1';
 import { terrainWindow, lakeMaterial } from './realm-graphics.js';
@@ -530,6 +531,8 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   plaza.receiveShadow = true;
   cityGroup.add(plaza);
   const dock = buildDockKit();
+  const workshop = dojoDummy ? buildWorkshop(collision, groundY(-11,16)) : null;
+  if (workshop) cityGroup.add(workshop);
   if (dock) dock.position.set(-32, lakeSurfaces[0].surface, 48);
   const plazaY = plaza.position.y + 0.175;
   const seal = compassRose();
@@ -577,6 +580,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     const tree = {x,z,y,s,slim,rot:rng()*Math.PI,leaf:rng()};
     // Reserve the deck and approaches without changing the rest of the seeded grove.
     if (dock && Math.abs(x-dock.position.x)<11 && Math.abs(z-dock.position.z)<6) return;
+    if (workshop && Math.abs(x+8)<4 && Math.abs(z-16)<3) return;
     treeSpots.push(tree);
   };
   for (const side of [-1,1]) {
@@ -834,7 +838,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     relics,
     collision,
     tutorialRing, ringPost,
-    trainingDummy, dojoDummy,
+    trainingDummy, dojoDummy, workshop,
     dojo: dojoDummy ? court : null,
     updateVisibility(camera) {
       if (!dojoDummy) return;
