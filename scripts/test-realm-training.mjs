@@ -39,3 +39,15 @@ for (const [boss,expected] of Object.entries({
     assert.equal(moves.join(' '),expected);
   }
 }
+
+import {unlock,learned,points,powerTick,damageFactor} from '../js/realm-growth.js';
+const save={xp:50,flags:{}};
+assert.ok(!unlock(save,'sun'));
+assert.ok(unlock(save,'strike') && unlock(save,'sun'));
+assert.equal(points(save),0);
+assert.ok(!unlock(save,'shield'));
+const fighter={skills:learned(save),input:{dawn:true}};
+powerTick(fighter,.01);
+assert.ok(damageFactor(fighter,'kick')>1.49);
+powerTick(fighter,7);
+assert.equal(damageFactor(fighter,'kick'),1.15);

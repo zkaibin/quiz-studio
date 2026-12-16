@@ -1,4 +1,5 @@
 // Native Realm Quest combat — simple, readable, independent from Arena Clash.
+import {powerTick,damageFactor} from './realm-growth.js';
 import * as THREE from './vendor/three/three.module.min.js';
 import {loadModel} from './realm-cast.js';
 
@@ -165,9 +166,11 @@ function startAttack(c, id) {
 
 function applyHit(attacker, defender, dmg, knock, lift = 0) {
   if (!defender.alive || defender.invuln > 0) return 0;
-  let damage = dmg;
+  let damage = dmg * damageFactor(attacker,attacker.attackId);
+  attacker.counterTime=0;
   if (defender.guarding) {
-    damage *= 0.28;
+    damage *= defender.skills?.includes('shield') ? .14 : .28;
+    if (defender.skills?.includes('counter')) defender.counterTime=2;
     knock *= 0.35;
   }
   defender.hp = Math.max(0, defender.hp - damage);
@@ -187,6 +190,7 @@ export function updateCombatant(c, dt, bounds) {
   // Timers
   c.attackTimer = Math.max(0, c.attackTimer - dt);
   c.stun = Math.max(0, c.stun - dt);
+  powerTick(c,dt);
   c.invuln = Math.max(0, c.invuln - dt);
   for (const k of Object.keys(c.cooldown)) {
     c.cooldown[k] = Math.max(0, c.cooldown[k] - dt);
@@ -243,7 +247,7 @@ export function updateCombatant(c, dt, bounds) {
     airborne: c.airborne,
     guarding: c.guarding
   });
-  c.model.setPower?.(!!(c.input.dawn || c.attackId === 'special'));
+  c.model.setPower?.(!!(c.sunTime || c.input.dawn || (c.attackTimer>0 && c.attackId === 'special')));
   if (c.guarding) c.model.setAnim('guard');
   sync(c);
 }

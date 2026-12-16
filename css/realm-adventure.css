@@ -1074,3 +1074,11 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   #fight-coach { top:74px; font-size:12px; padding:4px 8px; }
   #end-drill:not([hidden]) { display:inline; }
 }
+.growth { margin:12px 0; background:#103941; color:#f4fbf9; padding:12px; border-radius:16px; font-size:13px; }
+.growth summary { cursor:pointer; font-weight:800; color:#ffdb89; padding:4px; }
+.growth button { background:#e7faf6; color:#103941; border:0; padding:10px; margin:4px 0; width:100%; text-align:left; border-radius:10px; line-height:1.45; }
+.growth strong { display:block; }
+.growth button:disabled { opacity:.65; }
+.growth button.owned { background:#ffda78; opacity:1; }
+#form-status { color:#10262e; background:#ffda78; border-radius:8px; font-weight:bold; }
+#mission-overlay button[hidden] { display:none; }

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css?v=spar41">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=sun43">
   <script type="importmap">
   {
     "imports": {
@@ -116,7 +116,7 @@
         </div>
       </div>
       <div class="center">
-        <div class="timer" id="btimer">90</div>
+        <div class="timer" id="btimer">90</div><small id="form-status"></small>
       </div>
       <div class="fighter right">
         <div class="name" id="bp2-name">Echo</div>
@@ -246,6 +246,7 @@
           <p class="eyebrow">Campaign</p>
           <h2>Mission path</h2>
           <p class="intro">Say hello to the guide, duel Street Phantom, then keep exploring.</p>
+          <details class="growth"><summary>Skill paths</summary><div id="skills"></div></details>
           <ul id="mission-list"></ul>
         </div>
         <div class="panel-actions">
@@ -290,6 +291,6 @@
       <button value="next" autofocus>Next →</button>
     </form>
   </dialog>
-  <script type="module" src="js/realm-adventure.js?v=echo42"></script>
+  <script type="module" src="js/realm-adventure.js?v=sun43"></script>
 </body>
 </html>

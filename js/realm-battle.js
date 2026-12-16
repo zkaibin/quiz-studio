@@ -5,7 +5,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?echo42';
+} from './realm-combat.js?sun43';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?cast2';
 import { sfx, unlockAudio } from './realm-audio.js';
 
@@ -17,6 +17,7 @@ export async function runRealmBattle({
   hostEl,
   hud,
   bossId,
+  skills = [],
   drillRank = null,
   avatar,
   onStatus
@@ -46,6 +47,7 @@ export async function runRealmBattle({
     createCombatant({scene, def:foeDef, side:'p2', control:'cpu'})
   ]);
   resetCombatant(p1, 'p1');
+  p1.skills=skills;
   resetCombatant(p2, 'p2');
 
   if (drill) { p1.x=-.85; p2.x=.85; }
@@ -174,6 +176,9 @@ export async function runRealmBattle({
     hud.p2En.style.transform = `scaleX(${Math.max(0, p2.stamina / p2.maxStamina)})`;
     hud.p1HpVal.textContent = Math.ceil(p1.hp);
     hud.p2HpVal.textContent = Math.ceil(p2.hp);
+    document.getElementById('form-status').textContent = p1.counterTime ? 'Reversal!' :
+      p1.sunTime ? 'Solar '+Math.ceil(p1.sunTime)+'s' :
+      p1.sunCooldown ? 'Wait '+Math.ceil(p1.sunCooldown)+'s' : skills.includes('sun') ? 'Dawn ready' : '';
     hud.timer.textContent = String(Math.ceil(timeLeft));
   }
 
