@@ -1,11 +1,12 @@
 // Embedded boss battles for Realm Quest — native characters + combat.
+import { applyGear } from './realm-shop.js';
 import { practice } from './realm-drills.js';
 import * as THREE from './vendor/three/three.module.min.js';
 import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?sun43';
+} from './realm-combat.js?gear44';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?cast2';
 import { sfx, unlockAudio } from './realm-audio.js';
 
@@ -17,6 +18,7 @@ export async function runRealmBattle({
   hostEl,
   hud,
   bossId,
+  gear = [],
   skills = [],
   drillRank = null,
   avatar,
@@ -48,6 +50,7 @@ export async function runRealmBattle({
   ]);
   resetCombatant(p1, 'p1');
   p1.skills=skills;
+  applyGear(p1,gear);
   resetCombatant(p2, 'p2');
 
   if (drill) { p1.x=-.85; p2.x=.85; }

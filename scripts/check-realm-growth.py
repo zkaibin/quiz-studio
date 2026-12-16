@@ -25,3 +25,15 @@ with sync_playwright() as w:
     assert p.evaluate('JSON.parse(localStorage.realmQuestProgress).flags.skills')==['strike','sun']
     assert not errors,errors
     print('Skills saved')
+    p.get_by_text('Skill paths',exact=True).tap()
+    p.get_by_text('Jun’s shop & inventory',exact=True).tap()
+    p.locator('#shop button').first.tap()
+    p.screenshot(path='/tmp/shop.png')
+    p.reload()
+    p.get_by_text('View missions',exact=True).first.tap()
+    p.get_by_text('Jun’s shop & inventory',exact=True).tap()
+    assert 'Equipped' in p.locator('#shop button').first.inner_text()
+    assert p.locator('#shop button').nth(1).is_disabled()
+    assert '5 coins' in p.locator('#shop p').inner_text()
+    assert not errors,errors
+    print('Purchase, balance, save and reload passed')

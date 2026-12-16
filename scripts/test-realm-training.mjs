@@ -51,3 +51,16 @@ powerTick(fighter,.01);
 assert.ok(damageFactor(fighter,'kick')>1.49);
 powerTick(fighter,7);
 assert.equal(damageFactor(fighter,'kick'),1.15);
+
+import {trade,equipped,applyGear,coins} from '../js/realm-shop.js';
+const shopper={xp:75,flags:{},inventory:[]};
+assert.ok(trade(shopper,'sash'));
+assert.ok(!trade(shopper,'seal'));
+assert.ok(trade(shopper,'cord'));
+assert.deepEqual(equipped(shopper),['cord']);
+assert.ok(trade(shopper,'sash'));
+assert.equal(coins(shopper),1);
+const hero={maxHp:100};
+applyGear(hero,equipped(shopper));
+assert.equal(hero.hp,112);
+assert.equal(shopper.inventory.length,2);

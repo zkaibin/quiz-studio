@@ -195,7 +195,7 @@ export function updateCombatant(c, dt, bounds) {
   for (const k of Object.keys(c.cooldown)) {
     c.cooldown[k] = Math.max(0, c.cooldown[k] - dt);
   }
-  c.stamina = Math.min(c.maxStamina, c.stamina + dt * 12);
+  c.stamina = Math.min(c.maxStamina, c.stamina + dt * (c.recovery ?? 12));
 
   if (!c.alive) {
     sync(c);
@@ -267,6 +267,7 @@ export function resolveRealmCombat(a, b, fx, dt) {
     if (Math.abs(dx) > reach || Math.abs(dy) > 1.6) continue;
     atk.attackHit = true;
     let dmg = id === 'kick' ? 14 : id === 'dash' ? 16 : id === 'special' ? 22 : 9;
+    if (id==='special') dmg *= atk.blastBonus ?? 1;
     if (atk.control === 'cpu') dmg *= 0.6;
     const knock = id === 'special' ? 8 : id === 'dash' ? 7 : 4.5;
     const lift = id === 'kick' ? 5 : id === 'special' ? 3 : 1.5;
