@@ -4,6 +4,9 @@ import { hardenPlaySurface } from './realm-browser-zoom.js';
 import { aimAssist } from './realm-aim.js';
 
 export const LOCOMOTION = Object.freeze({
+  COYOTE_SEC: 0.10,
+  BUFFER_SEC: 0.12,
+  MAX_GROUND_TRAVEL: 1.2,
   WALK_SPEED: 4.2,
   RUN_SPEED: 8,
   FLY_CRUISE: 13,
@@ -24,6 +27,7 @@ const TURN_SMOOTH = 16;
 const FLY_YAW_RATE = 3.4;
 const JUMP_V = 8.5;
 const GRAVITY = 22;
+const FALL_GRAVITY = GRAVITY * 1.5;
 const HOLD_FLY_MS = 420;
 const DOUBLE_TAP_MS = 320;
 
@@ -42,6 +46,7 @@ export function frameDelta(previous, now) {
 export function substepSimulation(update, realDt) {
   const budget = Math.min(LOCOMOTION.MAX_FRAME_DT, Math.max(0, realDt));
   const STEP = 1 / 60;
+  const groundSpeedLimit = LOCOMOTION.MAX_GROUND_TRAVEL / budget;
   let left = budget;
   let last = null;
   const edges = {
@@ -57,7 +62,7 @@ export function substepSimulation(update, realDt) {
     const step = Math.min(STEP, left);
     left -= step;
     if (!(step > 0)) break;
-    last = update(step);
+    last = update(step, groundSpeedLimit);
     if (!last) continue;
     if (last.interactPressed) edges.interactPressed = true;
     if (last.jumpPressed) edges.jumpPressed = true;
@@ -84,7 +89,6 @@ export function hitShakePixels(frameMs, pixels = HIT_SHAKE_PX) {
   return pixels;
 }
 
-const FLY_ENTRY_ALT = 12;
 const FLY_FOV = 68;
 const BASE_FOV = 54;
 // Continuous Apple-style zoom: lower scale = closer camera (pinch-out zooms in)
@@ -114,13 +118,15 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   let interactLatch = false;
   let interactQueued = false;
   let flying = false;
-  let wasFlying = false;
+  let flightBlend = 0;
+  let grace = 0;
+  let bufferedJump = 0;
 
   let jumpHeld = false;
   let jumpHoldStart = 0;
   let jumpPressConsumed = false;
   let jumpTapQueued = false;
-  let lastSpaceTap = 0;
+  let lastSpaceTap = -Infinity;
   let descendHeld = false;
   let jumpBtnEl = null;
   let descendBtnEl = null;
@@ -230,7 +236,6 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       input.flyToggled = true;
       return;
     }
-    jumpTapQueued = true;
   }
   function zoomLabelFor(scale) {
     if (scale < 0.85) return 'close';
@@ -270,13 +275,14 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   function onKey(e, down) {
     keys[e.code] = down;
-    if (down && e.code === 'KeyE') interactQueued = true;
+    if (down && !e.repeat && e.code === 'KeyE') interactQueued = true;
 
     if (e.code === 'Space') {
       if (down) {
         if (!jumpHeld) {
           jumpHeld = true;
           jumpHoldStart = performance.now();
+          if (!flying) jumpTapQueued = true;
           jumpPressConsumed = false;
         }
       } else if (jumpHeld) {
@@ -288,7 +294,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       }
       e.preventDefault();
     }
-    if (e.code === 'KeyC' && down && !flying) jumpTapQueued = true;
+    if (e.code === 'KeyC' && down && !e.repeat && !flying) jumpTapQueued = true;
 
     const modified = e.ctrlKey || e.metaKey;
     if (!modified && down && (e.code === 'Equal' || e.key === '=' || e.code === 'NumpadAdd' || e.code === 'BracketRight')) {
@@ -329,6 +335,9 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     for (const code of Object.keys(keys)) keys[code] = false;
     jumpHeld = false;
     jumpHoldStart = 0;
+    jumpTapQueued = false;
+    bufferedJump = 0;
+    lastSpaceTap = -Infinity;
     input.interact = false;
     interactLatch = false;
     interactQueued = false;
@@ -764,7 +773,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   function bindInteract(btn) {
     if (!btn) return;
-    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); input.interact = true; });
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); interactQueued = true; input.interact = true; });
     btn.addEventListener('pointerup', () => { input.interact = false; });
     btn.addEventListener('pointercancel', () => { input.interact = false; });
   }
@@ -779,6 +788,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       if (!jumpHeld) {
         jumpHeld = true;
         jumpHoldStart = performance.now();
+        if (!flying) jumpTapQueued = true;
         jumpPressConsumed = false;
       }
       btn.classList.add('held');
@@ -835,6 +845,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       return;
     }
     flying = true;
+    grace = bufferedJump = 0;
+    jumpTapQueued = false;
     airborne = true;
     jumpPressConsumed = true;
     if (playerRoot.position.y < groundY + 1.3) playerRoot.position.y = groundY + 1.5;
@@ -882,13 +894,13 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     if (keys.KeyF && !input._fLatch) {
       input._fLatch = true;
       input.flyToggled = true;
-      const gY = activeWorld.sampleHeight(playerRoot.position.x, playerRoot.position.z);
+      const gY = feetY(playerRoot.position.x, playerRoot.position.z);
       if (flying) exitFly(gY);
       else enterFly(gY);
     }
     if (!keys.KeyF) input._fLatch = false;
 
-    if (jumpHeld && !flying) {
+    if (jumpHeld && !flying && !jumpPressConsumed) {
       const heldFor = performance.now() - jumpHoldStart;
       if (heldFor >= HOLD_FLY_MS) {
         enterFly(feetY(playerRoot.position.x, playerRoot.position.z));
@@ -900,7 +912,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     input.jumpPressed = false;
     if (jumpTapQueued) {
       jumpTapQueued = false;
-      if (!flying && !airborne) input.jumpPressed = true;
+      if (!flying) bufferedJump = LOCOMOTION.BUFFER_SEC;
     }
 
     input.jumpHeld = jumpHeld;
@@ -914,7 +926,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     syncTouchLabels();
   }
 
-  function update(dt) {
+  function update(dt, groundSpeedLimit = Infinity) {
     input.flyToggled = false;
     input.flyEmpty = false;
     input.flyRelease = false;
@@ -1012,7 +1024,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       let cap = boosting ? FLY_BOOST : FLY_CRUISE;
       if (!boosting && input.z > 0.12) cap = FLY_CRUISE * 0.45;
       flyStamina = Math.max(0, flyStamina - (cap > FLY_CRUISE ? 14 : 8) * dt);
-      const blend = Math.min(1, (FLY_ACCEL * dt) / FLY_CRUISE);
+      const blend = 1 - Math.exp(-FLY_ACCEL * dt / FLY_CRUISE);
       vel.x += (forward.x * cap - vel.x) * blend;
       vel.z += (forward.z * cap - vel.z) * blend;
       const flySpeed = Math.hypot(vel.x, vel.z);
@@ -1028,7 +1040,6 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       playerRoot.rotation.y += diff * Math.min(1, TURN_SMOOTH * dt);
       playerRoot.userData.moving = true;
       playerRoot.userData.sprint = cap > FLY_CRUISE;
-      playerRoot.userData.flying = true;
 
       let vyWish = jumpHeld ? 2.2 : -6;
       if (keys.ControlLeft || keys.ControlRight || keys.KeyC || descendHeld) vyWish = -10;
@@ -1036,7 +1047,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       const vyCap = boosting ? 4 : 2.4;
       airVy = Math.max(-10, Math.min(vyCap, airVy));
       playerRoot.position.y += airVy * dt;
-      const minY = groundY + 1.35;
+      const minY = groundY + (jumpHeld ? 1.35 : 0);
       if (playerRoot.position.y < minY) {
         playerRoot.position.y = minY;
         airVy = 0;
@@ -1046,71 +1057,61 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
         airVy = Math.min(0, airVy);
       }
       const gap = playerRoot.position.y - groundY;
-      if (!jumpHeld && gap < 2.2) {
+      if (!jumpHeld && gap <= 0.05) {
         exitFly(groundY);
         playerRoot.position.y = groundY;
         input.flyToggled = true;
-        input.landed = true;
       }
       if (flyStamina <= 0) {
         exitFly(groundY);
         input.flyToggled = true;
         input.flyEmpty = true;
       }
-      if (!attack) activeCharacter?.setAnim?.('fly');
     } else {
-      playerRoot.userData.flying = false;
       const maxSpeed = input.sprint ? RUN_SPEED : WALK_SPEED;
+      const speedStep = (airborne ? 0.65 : 1) * dt;
       if (wish.lengthSq() > 1e-6) {
         const pressure = stickState.active ? Math.min(1, wish.length() * 1.3) : 1;
         const target = wish.normalize().multiplyScalar(maxSpeed * pressure);
-        vel.x += (target.x - vel.x) * Math.min(1, ACCEL * dt / maxSpeed);
-        vel.z += (target.z - vel.z) * Math.min(1, ACCEL * dt / maxSpeed);
+        const dx = target.x - vel.x, dz = target.z - vel.z;
+        const gain = Math.min(1, ACCEL * speedStep / (Math.hypot(dx,dz) || 1));
+        vel.x += dx * gain;
+        vel.z += dz * gain;
         const face = Math.atan2(vel.x, vel.z);
         let diff = face - playerRoot.rotation.y;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         playerRoot.rotation.y += diff * Math.min(1, TURN_SMOOTH * dt);
-        playerRoot.userData.moving = true;
-        playerRoot.userData.sprint = !!input.sprint;
       } else {
-        const damp = Math.min(1, DECEL * dt / Math.max(1, maxSpeed));
+        const damp = Math.min(1, DECEL * speedStep / (vel.length() || 1));
         vel.x *= (1 - damp);
         vel.z *= (1 - damp);
         if (vel.lengthSq() < 0.05) { vel.x = 0; vel.z = 0; }
-        playerRoot.userData.moving = vel.lengthSq() > 0.2;
-        playerRoot.userData.sprint = false;
       }
 
-      if (!airborne && input.jumpPressed) {
+      if (bufferedJump > 0 && (!airborne || grace > 0)) {
+        input.jumpPressed = true;
+        grace = bufferedJump = 0;
         airborne = true;
         airVy = JUMP_V;
-        activeCharacter?.setAnim?.('jump');
         hooks.onJump?.();
       }
+      bufferedJump = Math.max(0, bufferedJump - dt);
+      grace = Math.max(0, grace - dt);
       if (airborne) {
-        airVy -= GRAVITY * dt;
+        airVy -= (airVy > 0 ? GRAVITY : FALL_GRAVITY) * dt;
         playerRoot.position.y += airVy * dt;
-        const floorY = feetY(playerRoot.position.x, playerRoot.position.z);
-        if (playerRoot.position.y <= floorY + 0.2) {
-          playerRoot.position.y = floorY;
-          airborne = false;
-          airVy = 0;
-          if (activeCharacter?.anim === 'jump' || activeCharacter?.anim === 'fly') {
-            activeCharacter.setAnim?.('idle');
-          }
-          hooks.onLand?.();
-        }
       } else {
-        playerRoot.position.y = groundY;
         flyStamina = Math.min(FLY_STAMINA_MAX, flyStamina + 24 * dt);
       }
     }
 
-    playerRoot.userData.airborne = airborne || flying;
-
-    let nextX = playerRoot.position.x + vel.x * dt;
-    let nextZ = playerRoot.position.z + vel.z * dt;
+    // Limit horizontal travel only. Inputs, gravity and animation keep their clocks.
+    if (!flying) vel.clampLength(0, RUN_SPEED);
+    const speed = Math.hypot(vel.x, vel.z);
+    const moveDt = !flying && speed > groundSpeedLimit ? dt * groundSpeedLimit / speed : dt;
+    let nextX = playerRoot.position.x + vel.x * moveDt;
+    let nextZ = playerRoot.position.z + vel.z * moveDt;
     const clamped = activeWorld.clampToWorld(nextX, nextZ);
     nextX = clamped.x;
     nextZ = clamped.z;
@@ -1138,35 +1139,43 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
         vel.z = 0;
       }
     }
+    // Animate the distance actually covered, including wall slides and hitch limits.
+    const distance = Math.hypot(nextX-playerRoot.position.x, nextZ-playerRoot.position.z);
+    const horiz = dt > 0 ? Math.min(speed, distance / dt) : speed;
     playerRoot.position.x = nextX;
     playerRoot.position.z = nextZ;
     playerRoot.rotation.x = 0;
     playerRoot.rotation.z = 0;
     if (!flying) {
       const stand = feetY(nextX, nextZ);
-      if (playerRoot.position.y <= stand + 0.25) {
-        playerRoot.position.y = stand;
-        airborne = false;
-        airVy = 0;
+      if (!airborne && playerRoot.position.y - stand > 0.25) {
+        airborne = true;
+        grace = LOCOMOTION.COYOTE_SEC;
       }
+      if (airborne && airVy <= 0 && playerRoot.position.y <= stand) {
+        airborne = false;
+        grace = airVy = 0;
+        input.landed = true;
+        hooks.onLand?.();
+      }
+      if (!airborne) playerRoot.position.y = stand;
     }
-    if (!airborne && !flying) {
-      playerRoot.position.y = feetY(nextX, nextZ);
+    playerRoot.userData.airborne = airborne;
+    playerRoot.userData.flying = flying;
+    if (!airborne) {
       if (!activeWorld.collision?.overlaps(nextX, nextZ, playerRoot.position.y, 0.35)) {
         lastSafe = { x: nextX, z: nextZ, y: playerRoot.position.y };
       }
     }
 
-    const horiz = Math.hypot(vel.x, vel.z);
-    const ref = flying ? FLY_BOOST : RUN_SPEED;
-    playerRoot.userData.moveSpeed = flying
-      ? Math.min(1, horiz / ref)
-      : (input.sprint
-        ? Math.min(1, Math.max(0.2, horiz / RUN_SPEED))
-        : Math.min(1, Math.max(0.2, horiz / WALK_SPEED)));
-
-    if (!flying && !airborne && horiz > 0.35) {
-      stridePhase += horiz * dt * (input.sprint ? 1.55 : 1.15);
+    if (!flying) {
+      playerRoot.userData.moving = horiz > 0.35;
+      playerRoot.userData.sprint = input.sprint && horiz > WALK_SPEED;
+    }
+    const ref = flying ? FLY_BOOST : playerRoot.userData.sprint ? RUN_SPEED : WALK_SPEED;
+    playerRoot.userData.moveSpeed = Math.min(1, horiz / ref);
+    if (!airborne && horiz > 0.35) {
+      stridePhase += distance * (playerRoot.userData.sprint ? 1.55 : 1.15);
     }
     playerRoot.userData.stridePhase = stridePhase;
 
@@ -1186,7 +1195,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       if (attack.t >= attack.dur) attack = null;
     }
     input.flyStamina = flyStamina / FLY_STAMINA_MAX;
-    input.sprinting = !!(!flying && playerRoot.userData.sprint && playerRoot.userData.moving);
+    input.sprinting = !airborne && input.sprint && playerRoot.userData.moving;
     input.attacking = !!attack;
 
     if (activeCharacter?.animate) {
@@ -1213,7 +1222,6 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
         camera.fov = shot.fov;
         camera.updateProjectionMatrix();
       }
-      wasFlying = flying;
       return input;
     }
 
@@ -1235,29 +1243,20 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
         eye.set(headX + (eye.x-headX)*pull, headY + (eye.y-headY)*pull, headZ + (eye.z-headZ)*pull);
       }
     }
-    const sprintKick = input.sprinting ? 7 : 0;
-    if (flying) {
-      const look = new THREE.Vector3(
-        playerRoot.position.x - Math.sin(yaw) * 10,
-        Math.max(groundY + 1, playerRoot.position.y - 4),
-        playerRoot.position.z - Math.cos(yaw) * 10
-      );
-      camera.lookAt(look);
-      camera.fov += (FLY_FOV - camera.fov) * Math.min(1, 4 * dt);
-      camera.updateProjectionMatrix();
-      const fog = sceneFog(world);
-      if (fog && fog.isFogExp2) fog.density = exploreFogDensity(true);
-    } else {
-      camera.lookAt(
-        playerRoot.position.x,
-        playerRoot.position.y + zoom.lookY,
-        playerRoot.position.z
-      );
-      camera.fov += ((zoom.fov + sprintKick) - camera.fov) * Math.min(1, 6 * dt);
-      camera.updateProjectionMatrix();
-      const fog = sceneFog(world);
-      if (fog && fog.isFogExp2) fog.density = exploreFogDensity(false);
-    }
+    // Ease the aim point through takeoff and touchdown along with the camera.
+    flightBlend += ((flying ? 1 : 0) - flightBlend) * (1 - Math.exp(-7 * dt));
+    const lookY = playerRoot.position.y + zoom.lookY;
+    const ahead = 10 * flightBlend;
+    camera.lookAt(
+      headX - Math.sin(yaw) * ahead,
+      THREE.MathUtils.lerp(lookY, Math.max(groundY + 1, playerRoot.position.y - 4), flightBlend),
+      headZ - Math.cos(yaw) * ahead
+    );
+    const targetFov = flying ? FLY_FOV : zoom.fov + (input.sprinting ? 7 : 0);
+    camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
+    camera.updateProjectionMatrix();
+    const fog = sceneFog(world);
+    if (fog?.isFogExp2) fog.density = exploreFogDensity(flying);
     if (shakePx > 0.15 && frameMs <= 100) {
       shakePhase += dt * 8 * Math.PI * 2;
       const dist = Math.max(1.5, camera.position.distanceTo(playerRoot.position));
@@ -1271,7 +1270,6 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       shakePx = 0;
     }
 
-    wasFlying = flying;
     return input;
   }
 
@@ -1320,6 +1318,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       exitFly(y);
       input.flyToggled = true;
     }
+    airborne = false;
+    grace = bufferedJump = airVy = 0;
     lastSafe = { x, z, y };
   }
   function queueAttack(id = 'punch') { attackQueued.id = id; }

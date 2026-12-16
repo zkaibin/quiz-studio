@@ -21,3 +21,5 @@ These [Poly Haven CC0 assets](https://polyhaven.com/license) are served locally 
 - [Roof Tiles 14](https://polyhaven.com/a/roof_tiles_14) for roofing and dock surface detail
 - [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) for the landscape
 - [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) for the sky and lake reflections
+
+The conversation portrait in `pia-portrait.png` was rendered locally from `cast/pia_brook.glb` with Three.js.

@@ -545,9 +545,76 @@ async function main() {
     markers: {},
     relics: []
   };
+  {
+    let floor = 0, jumps = 0, lands = 0;
+    const avatar = new THREE.Group();
+    const player = createExplorer({
+      camera: new THREE.PerspectiveCamera(), playerRoot: avatar,
+      world: {...flightWorld, groundY: () => floor},
+      hooks: {onJump: () => jumps++, onLand: () => lands++}
+    });
+    const step = (seconds = 1/60) => substepSimulation(player.update, seconds);
+    const tap = () => { player.pressKey('KeyC',true); player.pressKey('KeyC',false); };
+    player.pressKey('KeyW',true);
+    step(0.1);
+    step(0.1);
+    step(0.05);
+    assert(player.velocity.length() >= 3.8, 'walk reaches 3.8 within 250ms');
+    player.pressKey('ShiftLeft',true);
+    step(0.15);
+    const before = avatar.position.clone();
+    step(0.7);
+    const travel = before.distanceTo(avatar.position);
+    assert(travel <= 1.200001 && travel > 1.19, '700ms hitch is bounded at sprint speed');
+    player.releaseHeldInputs();
+    for (let i=0;i<20;i++) step();
+    player.pressKey('Space',true);
+    assert(step().jumpPressed && avatar.position.y > 0 && avatar.userData.airborne, 'Space takes off on press');
+    player.pressKey('Space',false);
+    let peak = 0;
+    for (let i=0;i<60;i++) { step(); peak = Math.max(peak,avatar.position.y); }
+    assert(peak > 1.4 && jumps === 1 && lands === 1, 'jump clears ground and lands once');
+    floor = -2;
+    step(0.08);
+    tap();
+    assert(step().jumpPressed && jumps === 2, '80ms grace after leaving a ledge');
+    step(0.2);
+    tap();
+    assert(!step().jumpPressed, 'no extra jump at the apex');
+    for (let i=0;i<60;i++) step();
+    floor = -4;
+    step(0.15);
+    tap();
+    assert(!step().jumpPressed, 'ledge grace expires');
+    for (let i=0;i<24;i++) step();
+    assert(jumps === 2 && lands === 3, 'early airborne input expires before landing');
+    floor = -6;
+    step(0.28);
+    tap();
+    step(0.12);
+    assert(jumps === 3 && lands === 4 && avatar.userData.airborne, 'buffered jump fires after landing');
+    player.dispose();
+    console.log('Movement checks', {travel, peak, jumps, lands});
+  }
+  // The stick can stay pressed while the body is stationary against a wall.
+  {
+    const root = new THREE.Group();
+    let speed;
+    const walker = createExplorer({
+      camera: new THREE.PerspectiveCamera(), playerRoot: root,
+      character: { animate: (_, state) => { speed = state.horizSpeed; } },
+      world: {...flightWorld, collision: {
+        resolve: () => ({x:0,z:0,stuck:false}), overlaps: () => false
+      }}
+    });
+    walker.pressKey('KeyW',true);
+    substepSimulation(walker.update, 0.1);
+    assert(!root.userData.moving && speed === 0, 'blocked character stops striding');
+    walker.dispose();
+  }
   for (const fps of [2, 5]) {
     const root = new THREE.Group();
-    root.position.set(0, 8, 0);
+    root.position.set(0, flightWorld.groundY(0,0), 0);
     const pilot = createExplorer({
       camera: new THREE.PerspectiveCamera(),
       playerRoot: root,

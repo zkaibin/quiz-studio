@@ -56,5 +56,63 @@ with sync_playwright() as w:
     }"""))
     p.click('#tutorial-skip')
     p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Realm Guide'")
+    if '--motion' in sys.argv:
+        p.wait_for_function('!__realmDebug.playerRoot.userData.airborne')
+        # Record short hops even when the remote browser finishes a tap after landing.
+        p.evaluate("""() => {
+          window.sawJump = false;
+          function observe() {
+            if (__realmDebug.playerRoot.userData.airborne) window.sawJump = true;
+            else requestAnimationFrame(observe);
+          }
+          observe();
+        }""")
+        p.locator('#touch-jump').tap()
+        p.wait_for_function('window.sawJump',timeout=15000)
+        p.wait_for_function('!__realmDebug.playerRoot.userData.airborne')
+        print('Touch jump and landing passed')
+        p.keyboard.down('Space')
+        p.wait_for_function('__realmDebug.explorer.isFlying()')
+        p.keyboard.up('Space')
+        p.wait_for_function('!__realmDebug.explorer.isFlying() && !__realmDebug.playerRoot.userData.airborne')
+        print('Keyboard flight and landing passed')
+        p.evaluate("""() => {
+          const {playerRoot,world,explorer}=__realmDebug;
+          explorer.velocity.set(0,0,0);
+          playerRoot.position.set(0,world.groundY(0,32),32);
+          explorer.setYaw(Math.PI);
+        }""")
+        p.wait_for_function("document.querySelector('#interact-prompt').textContent.includes('Realm Guide')")
+        p.locator('#touch-interact').tap()
+        dialog = p.locator('#guide-talk')
+        dialog.wait_for(state='visible', timeout=15000)
+        assert p.evaluate("document.activeElement.value==='next'")
+        for selector in ['#waypoint-hud', '#touch-attack']:
+            assert p.evaluate("""selector=>{
+              const a=document.querySelector(selector).getBoundingClientRect(),
+                    b=document.querySelector('#guide-talk').getBoundingClientRect();
+              return a.bottom<=b.top || b.bottom<=a.top || b.right<=a.left || a.right<=b.left
+            }""",selector)
+        p.screenshot(path='/tmp/realm-talk.png')
+        p.keyboard.press('Escape')
+        dialog.wait_for(state='hidden')
+        assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).xp===0")
+        p.locator('#interact-prompt').wait_for(state='visible',timeout=15000)
+        p.keyboard.press('KeyE')
+        dialog.wait_for(state='visible', timeout=15000)
+        p.set_viewport_size({'width':640,'height':360})
+        assert dialog.evaluate('e=>e.scrollHeight<=e.clientHeight+1')
+        p.screenshot(path='/tmp/realm-talk-wide.png')
+        p.locator('#guide-talk [value=later]').tap()
+        p.set_viewport_size({'width':390,'height':844})
+        dialog.wait_for(state='hidden')
+        assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).activeMissionId==='plaza_briefing'")
+        p.locator('#interact-prompt').wait_for(state='visible',timeout=15000)
+        p.keyboard.press('KeyE')
+        dialog.wait_for(state='visible', timeout=15000)
+        p.locator('#guide-talk [value=next]').tap()
+        p.wait_for_function("JSON.parse(localStorage.realmQuestProgress).activeMissionId==='battle_city'")
+        assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).xp===25")
+        print('Guide interaction, focus, layout, cancellation and 25 XP passed')
     assert not errors,errors
     print('Tutorial and GLB checks passed')

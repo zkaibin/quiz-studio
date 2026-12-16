@@ -52,19 +52,24 @@ export async function loadModel(def) {
     }
     next.clampWhenFinished = once;
     next.setEffectiveWeight(1).play();
-    if (current && current!==next) next.crossFadeFrom(current,once ? .045 : .105,false);
+    if (current && current!==next) {
+      const flight = name==='fly' || previous.name==='fly';
+      next.crossFadeFrom(current,once ? .045 : flight ? .18 : .105,false);
+    }
     current=next;
   }
   setAnim('idle');
   function animate(dt,state={}) {
     const name=current.getClip().name;
     if (!state.forcePose && name!=='victory' && !(impacts.has(name) && current.isRunning())) {
-      const moving = state.horizSpeed == null ? state.moving : state.horizSpeed>.45;
+      const inStride = name==='walk' || name==='run';
+      const moving = state.horizSpeed == null ? state.moving : state.horizSpeed > (inStride ? .22 : .4);
       setAnim(state.flying ? 'fly' : state.airborne ? 'jump' : state.guarding ? 'guard'
         : moving ? (state.sprint ? 'run' : 'walk') : 'idle');
     }
     if (state.moveSpeed != null && ['walk','run'].includes(current.getClip().name)) {
-      current.timeScale = Math.max(0.48, Math.min(1, state.moveSpeed));
+      const cadence = Math.max(0.35, Math.min(1, state.moveSpeed));
+      current.timeScale += (cadence-current.timeScale) * (1-Math.exp(-16*dt));
     }
     mixer.update(dt);
   }

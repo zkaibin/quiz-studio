@@ -2,10 +2,10 @@
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
-import {loadModel} from './realm-cast.js?phase2';
+import {loadModel} from './realm-cast.js?motion1';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?forest3';
-import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?forest3';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?motion1';
 import { runRealmBattle } from './realm-battle.js?cast2';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
 import {
@@ -726,6 +726,8 @@ function resizeExplore() {
   camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
+  // Resizing clears WebGL even when the conversation has paused the frame loop.
+  if ($('guide-talk').open) renderer.render(scene, camera);
 }
 
 function advanceMission(mission) {
@@ -833,7 +835,21 @@ function tryInteract() {
   }
   const id = hit.marker.userData.id;
   if (mission?.kind === 'talk' && mission.targetId === id) {
-    advanceMission(mission);
+    const dialog = $('guide-talk');
+    explorer.releaseHeldInputs();
+    explorer.velocity.set(0, 0, 0);
+    explorer.endPointSteer();
+    explorePaused = true;
+    els.prompt.hidden = true;
+    cancelAnimationFrame(raf);
+    dialog.returnValue = '';
+    dialog.addEventListener('close', () => {
+      if (dialog.returnValue === 'next') advanceMission(mission);
+      explorePaused = false;
+      last = performance.now();
+      raf = requestAnimationFrame(exploreFrame);
+    }, {once:true});
+    dialog.showModal();
     return;
   }
   if (mission?.kind === 'reach' && mission.targetId === id) {
@@ -901,9 +917,8 @@ function exploreFrame(now) {
   const freeze = Math.min(realDt, hitStopLeft);
   hitStopLeft = Math.max(0, hitStopLeft - freeze);
   const simBudget = realDt - freeze;
-  if (freeze > 0) explorer.update(0);
   let input = simBudget > 0
-    ? substepSimulation((step) => explorer.update(step), simBudget)
+    ? substepSimulation(explorer.update, simBudget)
     : null;
   if (!input) input = explorer.update(0) || {};
   const dt = realDt;
@@ -989,7 +1004,7 @@ function exploreFrame(now) {
     } else if (step === 'jump' && (input.jumpPressed || playerRoot.userData.airborne)) {
       advanceTutorial();
     } else if (step === 'fly' && explorer.isFlying?.()) {
-      flyLessonDist += Math.hypot(explorer.velocity?.x || 0, explorer.velocity?.z || 0) * dt;
+      flyLessonDist += Math.hypot(explorer.velocity?.x || 0, explorer.velocity?.z || 0) * simBudget;
       if (flyLessonDist > 10) advanceTutorial();
     } else if (!window.__realmHoldShot && step === 'dummy' && world.trainingDummy && !(world.trainingDummy.userData.hits > 0)) {
       // Keep it in front of the camera until the first hit. A one-shot place
@@ -1282,6 +1297,10 @@ function hideBootError() {
 }
 
 function wireUi() {
+  // Keep Space, E and movement keys inside the native dialog while it has focus.
+  for (const event of ['keydown','keyup']) {
+    $('guide-talk').addEventListener(event, e => { if (e.currentTarget.open) e.stopPropagation(); });
+  }
   $('play-now')?.addEventListener('click', async () => {
     unlockAudio();
     const btn = $('play-now');

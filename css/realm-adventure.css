@@ -1007,3 +1007,51 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   #tutorial:not([hidden]) { bottom: calc(116px + env(safe-area-inset-bottom)); }
   #interact-prompt { bottom: calc(120px + env(safe-area-inset-bottom)); }
 }
+
+#guide-talk {
+  color: #fff;
+  background: linear-gradient(140deg, #153e48, #0c202f 70%);
+  border: 1px solid #edc574;
+  border-radius: 22px;
+  box-shadow: 0 14px 54px #07122080;
+  width: min(430px, calc(100vw - 28px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#guide-talk::backdrop { background: #08192770; }
+#guide-talk form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+  align-items: center;
+}
+#guide-talk img {
+  border-radius: 50%;
+  background: radial-gradient(#ffedb0, #e3a246);
+  border: 2px solid #ffe2a4;
+}
+#guide-talk form > div { grid-column: 1 / -1; grid-row: 1; padding-left: 100px; }
+#guide-talk img { grid-area: 1 / 1; }
+#guide-talk span { color: #82e2d2; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .13em; }
+#guide-talk h2 { margin: 3px 0 0; font-size: 24px; }
+#guide-talk p { grid-column: 1 / -1; margin: 0; font-size: 16px; line-height: 1.45; }
+#guide-talk button {
+  min-height: 46px;
+  border: 1px solid #77979e;
+  background: transparent;
+  color: #fff;
+  border-radius: 14px;
+  font-weight: bold;
+}
+#guide-talk button[value="next"] { background: #ffda78; color: #172938; border-color: #ffda78; }
+#guide-talk button:focus-visible { outline: 3px solid #88ede6; outline-offset: 3px; }
+@media (max-height: 500px) {
+  #guide-talk { padding: 12px 16px; }
+  #guide-talk form { gap: 8px; }
+  #guide-talk img { width: 54px; height: 54px; }
+  #guide-talk form > div { padding-left: 66px; }
+  #guide-talk h2 { font-size: 20px; }
+  #guide-talk p { font-size: 14px; }
+}

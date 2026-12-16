@@ -51,6 +51,14 @@ try {
     player.setPower(true);
     player.animate(.1,{flying:true});
     assert.equal(player.anim,'fly');
+    player.animate(.2,{airborne:true});
+    assert.equal(player.anim,'jump');
+    player.animate(.12,{horizSpeed:3,moveSpeed:.8});
+    assert.equal(player.anim,'walk');
+    player.animate(.05,{horizSpeed:.3,moveSpeed:.1});
+    assert.equal(player.anim,'walk');
+    player.animate(.15,{horizSpeed:0});
+    assert.equal(player.anim,'idle');
     player.dispose();
   }
   for (const id of ['city_echo','forest_echo','peak_echo']){

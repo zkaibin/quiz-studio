@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css?v=phase2">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=motion1">
   <script type="importmap">
   {
     "imports": {
@@ -265,6 +265,18 @@
     </section>
   </main>
 
-  <script type="module" src="js/realm-adventure.js?v=forest3"></script>
+  <dialog id="guide-talk" aria-labelledby="guide-name" aria-describedby="guide-line">
+    <form method="dialog">
+      <img src="assets/realm/pia-portrait.png" width="84" height="84" alt="">
+      <div>
+        <span>Realm Guide</span>
+        <h2 id="guide-name">Pia Brook</h2>
+      </div>
+      <p id="guide-line">The Street Phantom is waiting by the pink beam. Follow your arrow and challenge them to a duel!</p>
+      <button value="later">Talk later</button>
+      <button value="next" autofocus>Next →</button>
+    </form>
+  </dialog>
+  <script type="module" src="js/realm-adventure.js?v=motion1"></script>
 </body>
 </html>
