@@ -1680,7 +1680,7 @@ async function boot() {
 
   paintProgressHud();
   paintWelcomeCard();
-  if (!playWanted && mode === 'boot' && els.avatar.classList.contains('hidden')) showOverlay('welcome');
+  if (!playWanted && mode === 'boot' && els.avatar.classList.contains('hidden') && els.missionPanel.classList.contains('hidden')) showOverlay('welcome');
   return true;
 }
 

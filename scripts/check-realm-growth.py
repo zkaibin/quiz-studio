@@ -16,6 +16,7 @@ with sync_playwright() as w:
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.set_default_timeout(150000)
     p.add_init_script("""if(!localStorage.realmQuestProgress) localStorage.realmQuestProgress=JSON.stringify({schemaVersion:1,xp:50,flags:{tutorialDone:true}})""")
+    p.route('**/realm/missions.json*',lambda route: (p.wait_for_timeout(1200),route.continue_()),times=1)
     p.goto(base+'realm-adventure.html')
     p.get_by_text('View missions',exact=True).first.tap()
     p.get_by_text('Skill paths',exact=True).tap()
@@ -25,6 +26,7 @@ with sync_playwright() as w:
     assert p.evaluate('JSON.parse(localStorage.realmQuestProgress).flags.skills')==['strike','sun']
     assert not errors,errors
     print('Skills saved')
+    p.wait_for_timeout(1600)
     p.get_by_text('Skill paths',exact=True).tap()
     p.get_by_text('Jun’s shop & inventory',exact=True).tap()
     p.locator('#shop button').first.tap()
