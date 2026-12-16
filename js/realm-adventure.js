@@ -6,7 +6,7 @@ import {loadModel} from './realm-cast.js?motion1';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?jun1';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?dojo1';
-import { runRealmBattle } from './realm-battle.js?cast2';
+import { runRealmBattle } from './realm-battle.js?spar41';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
@@ -902,7 +902,10 @@ function talkToJun() {
 function tryInteract() {
   if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
-  if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) return;
+  if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
+    if (tutorialSkipped(progress)) beginBattle('city_echo', true);
+    return;
+  }
   const mission = getMission(progress.activeMissionId);
   const place = explorer.getWorld();
   if (!tutorialSkipped(progress)) return;
@@ -1208,6 +1211,7 @@ function exploreFrame(now) {
     const distance = playerRoot.position.distanceTo(world.dojoDummy.position);
     els.prompt.textContent = hits === 3 ? 'Nice work! Resetting…' : distance > 3.4
       ? 'Move closer to the dummy' : lessonUsesTouch() ? 'PUNCH or KICK' : 'J punch · K kick';
+    els.prompt.textContent += ' · E spar';
   } else if (nearJun()) {
     els.prompt.hidden = false;
     els.prompt.textContent = 'E · Talk to Jun';
@@ -1231,7 +1235,10 @@ function exploreFrame(now) {
   }
 }
 
-async function beginBattle(bossId) {
+async function beginBattle(bossId, spar = false) {
+  if (mode !== 'explore') return;
+  explorer.releaseHeldInputs();
+  const rank = progress.flags.drillRank || 0;
   clearLingeringFx();
   captureExploreSnapshot();
   mode = 'battle';
@@ -1240,7 +1247,7 @@ async function beginBattle(bossId) {
   if (tutorialEl) tutorialEl.hidden = true;
   runtime?.bus.emit(RealmEvents.MODE, { mode });
   runtime?.bus.emit(RealmEvents.BATTLE_START, { bossId });
-  runtime?.net.sendIntent({ type: 'battle', bossId, op: 'challenge' });
+  if (!spar) runtime?.net.sendIntent({ type: 'battle', bossId, op: 'challenge' });
   cancelAnimationFrame(raf);
   els.scene.hidden = true;
   els.battleScene.hidden = false;
@@ -1274,6 +1281,7 @@ async function beginBattle(bossId) {
     outcome = await runRealmBattle({
       hostEl: els.battleScene,
       hud,
+      drillRank: spar ? rank : null,
       bossId,
       avatar: currentAvatar(),
       onStatus: toast
@@ -1291,7 +1299,16 @@ async function beginBattle(bossId) {
   els.battleScene.hidden = true;
   const title = $('result-title');
   const body = $('result-body');
-  if (outcome.result === 'win') {
+  if (spar) {
+    const won = outcome.result === 'win';
+    title.textContent = won ? 'Drill complete' : 'Practice ended';
+    body.textContent = won ? 'Great timing! Keep practising anytime.' : 'Return to the dojo and press E to practise again.';
+    if (won && rank < 3) {
+      progress.flags.drillRank = rank+1;
+      grantXp(15);
+      body.textContent = rank===2 ? 'All three drills mastered · +15 XP' : 'Next drill unlocked · +15 XP';
+    }
+  } else if (outcome.result === 'win') {
     title.textContent = 'Victory';
     body.textContent = `You defeated ${outcome.foeName}. The realm grows stronger with you.`;
     const boss = REALM_BOSSES.find((b) => b.id === bossId);

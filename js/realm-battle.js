@@ -1,4 +1,5 @@
 // Embedded boss battles for Realm Quest — native characters + combat.
+import { practice } from './realm-drills.js';
 import * as THREE from './vendor/three/three.module.min.js';
 import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
@@ -16,6 +17,7 @@ export async function runRealmBattle({
   hostEl,
   hud,
   bossId,
+  drillRank = null,
   avatar,
   onStatus
 }) {
@@ -36,7 +38,8 @@ export async function runRealmBattle({
   const fx = createBattleFx(scene);
 
   const playerDef = buildPlayerDef(avatar);
-  const foeDef = getBossDef(boss);
+  const drill = drillRank == null ? null : practice(drillRank);
+  const foeDef = drill ? {...getBossDef(boss), name:'Coach', blurb:'Sun Court', castId:'lotus'} : getBossDef(boss);
 
   const [p1,p2] = await Promise.all([
     createCombatant({scene, def:playerDef, side:'p1', control:'human'}),
@@ -45,12 +48,14 @@ export async function runRealmBattle({
   resetCombatant(p1, 'p1');
   resetCombatant(p2, 'p2');
 
+  if (drill) { p1.x=-.85; p2.x=.85; }
   const hpMul = Number(boss.hpMul) > 0 ? Number(boss.hpMul) : 1;
   p2.maxHp = Math.round(p2.maxHp * hpMul);
   p2.hp = p2.maxHp;
   const cpuDifficulty = boss.difficulty || 'normal';
 
   const keys = Object.create(null);
+  const taps = new Set();
   const onKeyDown = (e) => {
     keys[e.code] = true;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -76,7 +81,9 @@ export async function runRealmBattle({
     const down = (e) => {
       e.preventDefault();
       e.stopPropagation();
+      btn.setPointerCapture(e.pointerId);
       keys[code] = true;
+      taps.add(code);
       unlockAudio();
     };
     const up = (e) => {
@@ -98,11 +105,11 @@ export async function runRealmBattle({
     f.input.right = !!(keys.KeyD || keys.ArrowRight);
     f.input.up = !!(keys.KeyW || keys.ArrowUp || keys.Space);
     f.input.down = !!(keys.KeyS || keys.ArrowDown);
-    f.input.punch = !!keys.KeyJ;
-    f.input.kick = !!keys.KeyK;
+    f.input.punch = taps.has("KeyJ") || !!keys.KeyJ;
+    f.input.kick = taps.has("KeyK") || !!keys.KeyK;
     f.input.dash = !!keys.KeyI || !!keys.KeyL;
-    f.input.special = !!keys.KeyO || !!keys.KeyP;
-    f.input.dawn = !!keys.KeyG;
+    f.input.special = taps.has("KeyO") || !!keys.KeyO || !!keys.KeyP;
+    f.input.dawn = taps.has("KeyG") || !!keys.KeyG;
     f.input.guard = !!keys.KeyU || !!keys.ShiftLeft || !!keys.ShiftRight;
   }
 
@@ -124,7 +131,7 @@ export async function runRealmBattle({
     hud.root.hidden = false;
   }
 
-  onStatus?.(`Fight! ${playerDef.name} vs ${foeDef.name}`);
+  if (!drill) onStatus?.(`Fight! ${playerDef.name} vs ${foeDef.name}`);
 
   const debug = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
   if (debug) {
@@ -144,6 +151,12 @@ export async function runRealmBattle({
     };
   }
 
+  const coach = document.getElementById('fight-coach');
+  const cue = document.getElementById('fight-cue');
+  const leave = document.getElementById('end-drill');
+  coach.hidden = !drill;
+  leave.hidden = !drill;
+  leave.onclick = () => finish('abort');
   let timeLeft = REALM_MATCH.ROUND_TIME;
   let ended = null;
   let raf = 0;
@@ -190,14 +203,21 @@ export async function runRealmBattle({
     const dt = realDt - freeze;
 
     syncHuman(p1);
+    taps.clear();
     p1.assistTarget = p2;
     p2.assistTarget = p1;
-    if (dt > 0) updateCombatCpu(p2, p1, cpuDifficulty);
+    if (drill) drill.drive(p2,p1,dt);
+    else if (dt > 0) updateCombatCpu(p2, p1, cpuDifficulty);
     updateCombatant(p1, dt, stage.bounds);
     updateCombatant(p2, dt, stage.bounds);
     if (p1.attackId && p1.attackTimer > 0 && p1.attackId !== prevAttack) sfx.swing();
     prevAttack = p1.attackTimer > 0 ? p1.attackId : null;
     const hits = resolveRealmCombat(p1, p2, fx, dt) || [];
+    if (drill) {
+      for (const hit of hits) drill.contact(hit,p1.guarding);
+      cue.textContent = drill.cue;
+      if (drill.complete) finish('win');
+    }
     if (hits.length) {
       hitStop = 0.065;
       if (wallMs <= 100) shakePx = Math.max(shakePx, 4);
@@ -223,7 +243,8 @@ export async function runRealmBattle({
     } else if (wallMs > 100) {
       shakePx = 0;
     }
-    camera.position.set(midX + jx, midY + 4.8 + jy, 13.5);
+    const distance = Math.max(8, (Math.abs(p1.x-p2.x)+2.4)/(camera.aspect*.72));
+    camera.position.set(midX + jx, midY + 2.2 + jy, distance);
     camera.lookAt(midX, midY, 0);
 
     paintHud();
@@ -232,7 +253,8 @@ export async function runRealmBattle({
     else if (!p2.alive) finish('win');
     else if (!p1.alive) finish('loss');
     else if (timeLeft <= 0) {
-      if (p1.hp === p2.hp) finish('draw');
+      if (drill) finish('abort');
+      else if (p1.hp === p2.hp) finish('draw');
       else finish(p1.hp > p2.hp ? 'win' : 'loss');
     }
 
@@ -250,6 +272,8 @@ export async function runRealmBattle({
     check();
   });
 
+  coach.hidden = true;
+  leave.onclick = null;
   cancelAnimationFrame(raf);
   if (debug && window.__battleDebug?.scene === scene) window.__battleDebug = null;
   window.removeEventListener('keydown', onKeyDown);

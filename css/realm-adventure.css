@@ -1057,3 +1057,20 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 }
 
 #jun-talk form > div { padding-left: 0; }
+
+#fight-coach {
+  position:absolute; top:clamp(85px,20vh,180px); left:50%; transform:translateX(-50%);
+  z-index:9; text-align:center; width:max-content; max-width:95%; font-size:14px;
+  color:#ffda78; background:#09212ff2; border:1px solid #cca558; border-radius:16px; padding:10px;
+}
+#end-drill { margin:auto; background:transparent; color:white; border:0; padding:8px; }
+#end-drill:not([hidden]) { display:block; }
+.battle-touch button { min-width:0; flex:1; max-width:95px; padding:2px; touch-action:none; }
+@media (pointer:coarse) { .battle-hint { display:none; } }
+.battle-hud .sub { display:none; }
+@media(max-height:510px) {
+  .battle-hud .bar-row { display:none; }
+  .battle-hud .fighter { padding:5px; }
+  #fight-coach { top:74px; font-size:12px; padding:4px 8px; }
+  #end-drill:not([hidden]) { display:inline; }
+}
