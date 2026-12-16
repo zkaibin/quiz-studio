@@ -56,6 +56,37 @@ with sync_playwright() as w:
     }"""))
     p.click('#tutorial-skip')
     p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Realm Guide'")
+    if '--dojo' in sys.argv:
+        p.set_default_timeout(30000)
+        p.locator('#open-missions-hud').tap()
+        p.locator('#find-dojo').tap()
+        p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Dojo approach'")
+        # Start outside the doorway, then use the real controls to enter and leave.
+        p.evaluate("""() => {
+          const {world,playerRoot,explorer} = __realmDebug;
+          playerRoot.position.set(4,world.groundY(4,12),12);
+          explorer.setYaw(-Math.PI/2);
+        }""")
+        p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Sun Court Dojo'")
+        p.keyboard.down('KeyW')
+        p.wait_for_function('__realmDebug.playerRoot.position.x>=13')
+        p.keyboard.up('KeyW')
+        p.wait_for_function('document.querySelector("#biome-tag").textContent==="DOJO"')
+        print('Walked into dojo',p.evaluate('__realmDebug.playerRoot.position.toArray()'))
+        p.screenshot(path='/tmp/dojo-play.png')
+        for n,button in enumerate(['touch-attack','touch-kick','touch-attack'],1):
+            p.locator('#'+button).tap()
+            p.wait_for_function('n=>__realmDebug.world.dojoDummy.userData.hits===n',arg=n)
+            print('Practice hit',n)
+            p.wait_for_timeout(480)
+        p.wait_for_function('__realmDebug.world.dojoDummy.userData.hp===3')
+        p.keyboard.down('KeyS')
+        p.wait_for_function('__realmDebug.playerRoot.position.x<7')
+        p.keyboard.up('KeyS')
+        p.wait_for_function("document.querySelector('#waypoint-name').textContent==='Realm Guide'")
+        assert p.evaluate('JSON.parse(localStorage.realmQuestProgress).xp===0')
+        assert p.evaluate('__realmDebug.world.root.getObjectByName("Outdoors").visible')
+        print('Dummy reset, exit and mission restoration passed')
     if '--motion' in sys.argv:
         p.wait_for_function('!__realmDebug.playerRoot.userData.airborne')
         # Record short hops even when the remote browser finishes a tap after landing.

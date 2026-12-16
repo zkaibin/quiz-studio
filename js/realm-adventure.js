@@ -4,8 +4,8 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
 import {loadModel} from './realm-cast.js?motion1';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?forest3';
-import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?motion1';
+import { createRealmWorld, dominantBiome } from './realm-world.js?dojo1';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?dojo1';
 import { runRealmBattle } from './realm-battle.js?cast2';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
 import {
@@ -77,6 +77,8 @@ let googleTiles = null;
 let minimap = null;
 let unlockBrowserZoom = null;
 let explorePaused = false;
+let findDojo = false;
+let practiceHits = null;
 let flyLessonDist = 0;
 let hitStopLeft = 0;
 let playWanted = false;
@@ -175,7 +177,10 @@ function paintTutorial() {
     world.ringPost.visible = walking;
   }
   els.missionTitle.hidden = els.missionSummary.hidden = show;
-  if (!show) return;
+  if (!show) {
+    if (tutorialSkipped(progress) && world?.trainingDummy) world.trainingDummy.visible = false;
+    return;
+  }
   const stepId = tutorialStep(progress);
   const info = tutorialInfo(stepId);
   const kicker = $('tutorial-kicker');
@@ -580,7 +585,8 @@ async function startExplore() {
         onLand: () => sfx.land(),
         onFlyStart: () => sfx.fly(),
         onMelee: (hit) => {
-          const dummy = world.trainingDummy;
+          const dummy = world.practiceTarget(playerRoot.position);
+          if (!dummy || !dummy.userData.hp) return;
           const dx = (dummy?.position.x || 0) - hit.x;
           const dz = (dummy?.position.z || 0) - hit.z;
           const dist = Math.hypot(dx, dz);
@@ -588,7 +594,9 @@ async function startExplore() {
             const dealt = 1;
             dummy.userData.hits = (dummy.userData.hits || 0) + 1;
             dummy.userData.hp = Math.max(0, (dummy.userData.maxHp || 3) - (dummy.userData.hits));
-            dummy.rotation.z = (Math.random() - 0.5) * 0.6;
+            if (dummy === world.dojoDummy) {
+              dummy.userData.hitAt = performance.now() / 1000;
+            } else dummy.rotation.z = (Math.random() - 0.5) * 0.6;
             const fill = dummy.getObjectByName('dummyHpFill');
             const ratio = Math.max(0, dummy.userData.hp / (dummy.userData.maxHp || 3));
             if (fill) {
@@ -756,6 +764,16 @@ function currentDestination() {
     }
     return null;
   }
+  if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
+    return {x:world.dojo.entry-1,z:world.dojo.z,label:'Dojo exit',practice:true};
+  }
+  if (findDojo && world.dojo) {
+    const {entry,z} = world.dojo;
+    // Approach along the centre of the plaza to clear the arch and trees.
+    const p = playerRoot.position;
+    if (p.z < z - 1 && Math.abs(p.x) < 3) return {x:0,z,label:'Dojo approach'};
+    return {x:entry+.7,z,label:'Sun Court Dojo'};
+  }
   if (mission?.kind === 'collect') {
     const nearest = explorer.nearestRelic(world.relics, Infinity);
     if (nearest) return {x:nearest.position.x, z:nearest.position.z, label:'Forest relic'};
@@ -821,6 +839,7 @@ function collectRelic(item) {
 
 function tryInteract() {
   if (mode !== 'explore' || explorePaused) return;
+  if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) return;
   const mission = getMission(progress.activeMissionId);
   const place = explorer.getWorld();
   if (!tutorialSkipped(progress)) return;
@@ -1022,6 +1041,9 @@ function exploreFrame(now) {
     if (autoRelic) collectRelic(autoRelic);
   }
 
+  if (findDojo && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
+    findDojo = false;
+  }
   const dest = currentDestination();
   if (explorer.consumeFaceGoal?.()) explorer.requestFaceGoal(dest);
   if (els.minimapDestLabel) {
@@ -1057,7 +1079,7 @@ function exploreFrame(now) {
             : rel > 0 ? 'right' : 'left';
       const bearing = `${Math.max(0, destDist).toFixed(0)} u · ${dir}`;
       const interact = lessonUsesTouch() ? 'tap E' : 'press E';
-      if (!tutorialSkipped(progress) || dest.label === 'Forest relic') {
+      if (findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
         els.waypointDist.textContent = bearing;
       } else if (destDist < 12) {
         els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : `Nearby · ${interact}`;
@@ -1067,7 +1089,7 @@ function exploreFrame(now) {
     }
     // Auto-complete reach missions when close enough
     if (
-      tutorialSkipped(progress) && mission?.kind === 'reach'
+      !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
       && destDist < 12
       && progress.activeMissionId === mission.id
       && !progress.completedMissions.includes(mission.id)
@@ -1107,7 +1129,16 @@ function exploreFrame(now) {
   }
 
   const biome = dominantBiome(playerRoot.position.x, playerRoot.position.z);
-  els.biomeTag.textContent = biome.toUpperCase();
+  const inDojo = dest?.practice;
+  const hits = inDojo ? world.dojoDummy.userData.hits : null;
+  if (hits !== practiceHits) {
+    practiceHits = hits;
+    if (inDojo) {
+      els.missionTitle.textContent = 'Sun Court Dojo';
+      els.missionSummary.textContent = hits === 3 ? 'Round complete!' : `Land 3 hits · ${hits}/3`;
+    } else paintProgressHud();
+  }
+  els.biomeTag.textContent = inDojo ? 'DOJO' : biome.toUpperCase();
   const alt = Math.max(0, playerRoot.position.y - world.sampleHeight(playerRoot.position.x, playerRoot.position.z));
   if (explorer.isFlying?.() && alt > 2) {
     els.biomeTag.title = `Altitude ${alt.toFixed(0)} u`;
@@ -1117,7 +1148,12 @@ function exploreFrame(now) {
 
   const near = tutorialSkipped(progress) &&
     explorer.nearestMarker(explorer.getWorld().markers, 12);
-  if (near) {
+  if (inDojo && tutorialSkipped(progress)) {
+    els.prompt.hidden = false;
+    const distance = playerRoot.position.distanceTo(world.dojoDummy.position);
+    els.prompt.textContent = hits === 3 ? 'Nice work! Resetting…' : distance > 3.4
+      ? 'Move closer to the dummy' : lessonUsesTouch() ? 'PUNCH or KICK' : 'J punch · K kick';
+  } else if (near) {
     els.prompt.hidden = false;
     els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
   } else {
@@ -1126,6 +1162,7 @@ function exploreFrame(now) {
 
   if (input.interactPressed) tryInteract();
 
+  world.updateVisibility(camera);
   renderer.render(scene, camera);
   } catch (err) {
     console.error('Realm frame error', err);
@@ -1410,6 +1447,9 @@ function wireUi() {
     e?.preventDefault?.();
     e?.stopPropagation?.();
     paintMissionList();
+    const route = $('find-dojo');
+    route.hidden = !(mode === 'explore' && world?.dojo && tutorialSkipped(progress) && world.practiceTarget(playerRoot.position) !== world.dojoDummy);
+    route.textContent = findDojo ? 'Track mission' : 'Find dojo';
     showOverlay('missionPanel');
     if (els.missionPanel) {
       els.missionPanel.classList.remove('hidden');
@@ -1441,6 +1481,11 @@ function wireUi() {
     btn.addEventListener('click', openMissions);
     btn.addEventListener('pointerup', openMissions);
   }
+  $('find-dojo').addEventListener('click', () => {
+    findDojo = !findDojo;
+    closeMissions();
+    faceActiveGoal();
+  });
   $('close-missions')?.addEventListener('click', closeMissions);
 
   $('resume-explore')?.addEventListener('click', async () => {

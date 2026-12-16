@@ -40,6 +40,10 @@ with sync_playwright() as pw:
       }
     }""")
     for name, width, height, eye, aim in [
+        ('door', 960, 540, [2, 2.35, 12], [15, 2.25, 12]),
+        ('inside', 960, 540, [9, 2.35, 12], [17, 2.3, 12]),
+        ('side', 960, 540, [9, 2.35, 13.4], [17, 2.3, 13.4]),
+        ('exit', 960, 540, [16, 2.35, 11], [7, 2.1, 12]),
         ('plaza', 1024, 576, [0, 2.62, -6.68], [0, 1.7, -2]),
         ('portrait', 390, 844, [0, 2.62, -6.68], [0, 1.7, -2]),
         ('city', 1024, 576, [-9, 15, -13], [2, 3, 8]),
@@ -55,10 +59,35 @@ with sync_playwright() as pw:
           camera.lookAt(...aim);
           camera.updateProjectionMatrix();
           world.update(0, __realmDebug.playerRoot.position);
+          world.updateVisibility(camera);
           renderer.render(scene,camera);
           return [renderer.domElement.toDataURL().split(',')[1], renderer.info.render];
         }''', [width, height, eye, aim])
         (out / (name+'.png')).write_bytes(base64.b64decode(shot))
         print(name, stats)
+    if '--benchmark' in sys.argv:
+        for place,x,z in [('forest',58,22),('dojo',10,12)]:
+            print(place,page.evaluate("""([x,z])=>{
+              const {renderer,camera,scene,world,playerRoot}=__realmDebug;
+              const gl=renderer.getContext(), pixel=new Uint8Array(4);
+              renderer.setSize(390,844,false);
+              renderer.setPixelRatio(.7);
+              camera.aspect=390/844;
+              camera.updateProjectionMatrix();
+              const y=world.groundY(x,z);
+              playerRoot.position.set(x+4,y,z);
+              playerRoot.rotation.y=Math.PI/2;
+              world.update(0,playerRoot.position);
+              camera.position.set(x,y+2.1,z);
+              camera.lookAt(x+5,y+1.15,z);
+              const times=[];
+              for(let i=0;i<14;i++){
+                const t=performance.now();
+                world.updateVisibility(camera); renderer.render(scene,camera);
+                gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+                if(i>1) times.push(Math.round(performance.now()-t));
+              }
+              return times.sort((a,b)=>a-b);
+            }""",[x,z]))
     assert not errors, errors
     browser.close()

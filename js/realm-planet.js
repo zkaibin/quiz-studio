@@ -10,7 +10,8 @@ import {
   buildIndustrialYard,
   buildDockKit
 } from './realm-three-live.js';
-import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js';
+import { buildDojo, court } from './realm-dojo.js';
+import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?dojo1';
 import { terrainWindow, lakeMaterial } from './realm-graphics.js';
 import { createCollisionWorld } from './realm-collision.js?phase2';
 
@@ -290,6 +291,7 @@ function buildTrainingDummy() {
     new THREE.BoxGeometry(1.5, 0.18, 0.08),
     new THREE.MeshBasicMaterial({ color: 0x5c3a2e })
   );
+  hpBack.name = 'dummyHpBack';
   hpBack.position.y = 2.35;
   const hpFill = new THREE.Mesh(
     new THREE.BoxGeometry(1.4, 0.12, 0.1),
@@ -502,9 +504,17 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     [-35, 25, 10, 10, 15], [140, -25, 12, 10, 20], [155, -35, 9, 9, 26],
     [-155, 35, 11, 10, 17], [-170, 45, 8, 9, 21]
   ];
+  const dojoFloor = sampleHeight(0,0) + 0.355;
+  let dojoDummy = null, dojoRoom = null;
   for (let i = 0; i < footprints.length; i++) {
     const fp = footprints[i];
     const [bx, bz, w, d, h] = fp;
+    if (bx === court.x && bz === court.z && w === court.width && d === court.depth) {
+      dojoDummy = buildTrainingDummy();
+      dojoRoom = buildDojo(maps, collision, dojoFloor, dojoDummy);
+      root.add(dojoRoom, dojoDummy);
+      continue;
+    }
     const baseY = sampleHeight(bx, bz);
     const built = residence(w, d, h, maps, i);
     built.position.set(bx, baseY, bz);
@@ -561,6 +571,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const treeSpots = [];
   const plant = (x,z,s,slim) => {
+    if (dojoDummy && court.contains(x,z)) return;
     const y = groundY(x,z);
     if (collision.overlaps(x,z,y,0.95) || lakeSurfaces.some(lake => Math.hypot(x-lake.x,z-lake.z)<lake.r && y<=lake.surface+0.15)) return;
     const tree = {x,z,y,s,slim,rot:rng()*Math.PI,leaf:rng()};
@@ -728,6 +739,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   }
 
   function groundY(x, z) {
+    if (dojoDummy && court.contains(x,z)) return dojoFloor + .014;
     const fx = THREE.MathUtils.clamp(((x + HALF) / WORLD_SIZE) * SEG, 0, SEG);
     const fz = THREE.MathUtils.clamp(((z + HALF) / WORLD_SIZE) * SEG, 0, SEG);
     const x0 = Math.floor(fx);
@@ -767,6 +779,21 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   ringPost.position.set(lessonRingPos.x, groundY(lessonRingPos.x, lessonRingPos.z) + 1.9, lessonRingPos.z);
   root.add(tutorialRing, ringPost);
 
+  // Keep lights and the dojo active. Occlude the outdoor meshes only when
+  // the eye is inside and the entire doorway is outside the viewing frustum.
+  const outdoors = new THREE.Group();
+  outdoors.name = 'Outdoors';
+  const doorway = new THREE.Box3(new THREE.Vector3(7.4,dojoFloor,9.5),
+                                 new THREE.Vector3(8.4,dojoFloor+3.8,14.5));
+  const view = new THREE.Frustum();
+  const projection = new THREE.Matrix4();
+  if (dojoDummy) {
+    for (const obj of [...root.children]) {
+      if (obj.isLight || obj === sun.target || obj === dojoDummy || obj === dojoRoom) continue;
+      outdoors.add(obj);
+    }
+    root.add(outdoors);
+  }
   const trainingDummy = buildTrainingDummy();
   trainingDummy.position.set(4.6, groundY(4.6, 8.5), 8.5);
   trainingDummy.visible = false;
@@ -788,6 +815,14 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     new THREE.MeshBasicMaterial({map:contactMap, transparent:true, depthWrite:false}));
   contact.rotation.x = -Math.PI / 2;
   root.add(contact);
+  if (dojoDummy) {
+    const shadow = contact.clone();
+    shadow.material = contact.material.clone();
+    shadow.scale.set(1.6,2,1);
+    shadow.position.copy(dojoDummy.position);
+    shadow.position.y += .008;
+    root.add(shadow);
+  }
   const api = {
     size: WORLD_SIZE,
     half: HALF,
@@ -799,7 +834,24 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     relics,
     collision,
     tutorialRing, ringPost,
-    trainingDummy,
+    trainingDummy, dojoDummy,
+    dojo: dojoDummy ? court : null,
+    updateVisibility(camera) {
+      if (!dojoDummy) return;
+      const {x,y,z} = camera.position;
+      const visible = outdoors.visible;
+      outdoors.visible = true;
+      if (court.contains(x,z) && y>dojoFloor && y<dojoFloor+4.5) {
+        camera.updateMatrixWorld();
+        view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+        outdoors.visible = view.intersectsBox(doorway);
+      }
+      if (!visible && outdoors.visible) sun.shadow.needsUpdate = true;
+    },
+    practiceTarget(position) {
+      if (trainingDummy.visible) return trainingDummy;
+      return dojoDummy && court.contains(position.x,position.z) && position.y < dojoFloor+3 ? dojoDummy : null;
+    },
     lessonRing: lessonRingPos,
     sampleHeight,
     sampleBiomes,
@@ -854,6 +906,18 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
         focusTerrain(focus.x, focus.z, scene.fog.density);
         contact.position.set(focus.x, floor + 0.018, focus.z);
         contact.material.opacity = clamp(1 - (focus.y - floor) / 4, 0, 1);
+      }
+      if (dojoDummy) {
+        const data = dojoDummy.userData;
+        const elapsed = Math.max(0,t - (data.hitAt ?? -10));
+        dojoDummy.rotation.z = -Math.sin(elapsed*18)*Math.exp(-elapsed*5)*.35;
+        if (!data.hp && elapsed > 1.5) {
+          data.hp = data.maxHp;
+          data.hits = 0;
+          const fill = dojoDummy.getObjectByName('dummyHpFill');
+          fill.scale.x = 1;
+          fill.material.color.setHex(0x4ade80);
+        }
       }
       ringPost.rotation.y = t * 1.2;
       ringPost.position.y = tutorialRing.position.y + 1.8 + Math.sin(t * 2) * 0.12;

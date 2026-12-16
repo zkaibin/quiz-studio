@@ -596,6 +596,40 @@ async function main() {
     player.dispose();
     console.log('Movement checks', {travel, peak, jumps, lands});
   }
+  {
+    const {court, encloseCourt} = await import('../js/realm-dojo.js');
+    const {createCollisionWorld} = await import('../js/realm-collision.js');
+    const collision = createCollisionWorld();
+    encloseCourt(collision,0);
+    assert(worldPack.buildings.some(([x,z,w,d]) =>
+      x===court.x && z===court.z && w===court.width && d===court.depth), 'dojo replaces an authored shell');
+    for (let x=4;x<=14;x+=0.2) {
+      assert(!collision.overlaps(x,12,0,.48),'practice route stays open');
+    }
+    assert(collision.overlaps(8,8,0,.48) && collision.overlaps(20,12,0,.48),'solid wings and back wall');
+    assert(collision.overlaps(14,12,4,.48),'solid roof');
+    assert(collision.overlaps(16.4,12,0,.48),'dummy has a base');
+    assert(!collision.segmentHit(13,1.5,12,4,2,12),'camera can look through the door');
+    assert(collision.segmentHit(13,1.5,12,13,2,20),'camera stops at screens');
+    const hero = new THREE.Group();
+    hero.position.set(4,0,12);
+    const explorer = createExplorer({
+      camera:new THREE.PerspectiveCamera(),playerRoot:hero,world:{...flightWorld,dojo:court,collision}
+    });
+    explorer.setYaw(-Math.PI/2);
+    explorer.pressKey('KeyW',true);
+    for(let i=0;i<210;i++) explorer.update(1/60);
+    assert(hero.position.x>15 && hero.position.x<16,'walk to practice target');
+    explorer.setFlying(true);
+    assert(!explorer.isFlying(),'takeoff blocked inside');
+    explorer.pressKey('KeyW',false);
+    explorer.pressKey('KeyS',true);
+    for(let i=0;i<180;i++) explorer.update(1/60);
+    assert(hero.position.x<7 && !court.contains(hero.position.x,hero.position.z),'walk back into plaza');
+    explorer.setFlying(true);
+    assert(explorer.isFlying(),'takeoff restored outside');
+    explorer.dispose();
+  }
   // The stick can stay pressed while the body is stationary against a wall.
   {
     const root = new THREE.Group();

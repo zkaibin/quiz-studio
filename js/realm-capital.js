@@ -9,7 +9,7 @@ const TAU = Math.PI * 2;
 export async function loadSurfaces() {
   const loader = new T.TextureLoader();
   const entries = Object.entries({
-    wall: 'sandstone_blocks_05', stone: 'medieval_blocks_03',
+    wood: 'brown_planks_03', wall: 'sandstone_blocks_05', stone: 'medieval_blocks_03',
     roof: 'roof_tiles_14', meadow: 'aerial_grass_rock',
     sky: 'kloofendal_48d_partly_cloudy_puresky'
   });

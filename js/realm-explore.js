@@ -119,6 +119,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   let interactQueued = false;
   let flying = false;
   let flightBlend = 0;
+  let shoulder = 0;
   let grace = 0;
   let bufferedJump = 0;
 
@@ -181,7 +182,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   function attackTargets() {
     const list = [];
-    const dummy = activeWorld.trainingDummy;
+    const dummy = activeWorld.practiceTarget ? activeWorld.practiceTarget(playerRoot.position) : activeWorld.trainingDummy;
     if (dummy) list.push({ x: dummy.position.x, z: dummy.position.z });
     const markers = activeWorld.markers || {};
     for (const m of Object.values(markers)) {
@@ -840,6 +841,10 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   function enterFly(groundY) {
     if (flying) return;
+    if (activeWorld.dojo?.contains(playerRoot.position.x, playerRoot.position.z)) {
+      jumpPressConsumed = true;
+      return;
+    }
     if (flyStamina < 12) {
       input.flyEmpty = true;
       return;
@@ -1226,13 +1231,20 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     }
 
     const zoom = currentZoom();
-    const camDist = (flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : zoom.dist);
+    const indoors = !flying && activeWorld.dojo?.contains(playerRoot.position.x, playerRoot.position.z);
+    const camDist = (flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : indoors ? Math.min(zoom.dist,3.8) : zoom.dist);
     const camH = (flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height);
     const headX = playerRoot.position.x;
     const headY = playerRoot.position.y + 1.35;
     const headZ = playerRoot.position.z;
     const target = new THREE.Vector3(headX + Math.sin(yaw) * camDist,
       playerRoot.position.y + camH, headZ + Math.cos(yaw) * camDist);
+    // Offset the view so the target stays visible behind the hero's shoulder.
+    shoulder += ((indoors ? 1 : 0)-shoulder) * (1-Math.exp(-6*dt));
+    const sideX = Math.cos(yaw)*shoulder;
+    const sideZ = -Math.sin(yaw)*shoulder;
+    target.x += sideX;
+    target.z += sideZ;
     // Ease back out, but constrain the actual interpolated position immediately.
     camera.position.lerp(target, 1 - Math.exp(-(flying ? 4.5 : 10) * dt));
     if (activeWorld.collision?.segmentHit) {
@@ -1243,14 +1255,15 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
         eye.set(headX + (eye.x-headX)*pull, headY + (eye.y-headY)*pull, headZ + (eye.z-headZ)*pull);
       }
     }
+    if (indoors) camera.position.y = Math.min(camera.position.y,groundY+4.35);
     // Ease the aim point through takeoff and touchdown along with the camera.
     flightBlend += ((flying ? 1 : 0) - flightBlend) * (1 - Math.exp(-7 * dt));
     const lookY = playerRoot.position.y + zoom.lookY;
     const ahead = 10 * flightBlend;
     camera.lookAt(
-      headX - Math.sin(yaw) * ahead,
+      headX - Math.sin(yaw) * ahead + sideX*.32,
       THREE.MathUtils.lerp(lookY, Math.max(groundY + 1, playerRoot.position.y - 4), flightBlend),
-      headZ - Math.cos(yaw) * ahead
+      headZ - Math.cos(yaw) * ahead + sideZ*.32
     );
     const targetFov = flying ? FLY_FOV : zoom.fov + (input.sprinting ? 7 : 0);
     camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
