@@ -5,7 +5,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?cast2';
+} from './realm-combat.js?echo42';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?cast2';
 import { sfx, unlockAudio } from './realm-audio.js';
 
@@ -52,7 +52,7 @@ export async function runRealmBattle({
   const hpMul = Number(boss.hpMul) > 0 ? Number(boss.hpMul) : 1;
   p2.maxHp = Math.round(p2.maxHp * hpMul);
   p2.hp = p2.maxHp;
-  const cpuDifficulty = boss.difficulty || 'normal';
+
 
   const keys = Object.create(null);
   const taps = new Set();
@@ -207,7 +207,11 @@ export async function runRealmBattle({
     p1.assistTarget = p2;
     p2.assistTarget = p1;
     if (drill) drill.drive(p2,p1,dt);
-    else if (dt > 0) updateCombatCpu(p2, p1, cpuDifficulty);
+    else if (dt > 0) {
+      const message = updateCombatCpu(p2, p1, bossId, dt);
+      coach.hidden = !message;
+      cue.textContent = message;
+    }
     updateCombatant(p1, dt, stage.bounds);
     updateCombatant(p2, dt, stage.bounds);
     if (p1.attackId && p1.attackTimer > 0 && p1.attackId !== prevAttack) sfx.swing();

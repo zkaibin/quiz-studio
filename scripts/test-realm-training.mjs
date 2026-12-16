@@ -16,3 +16,26 @@ late.contact({id:'punch',victim:'p2'});
 late.drive({input:{},x:0},{x:1},3);
 late.contact({id:'kick',victim:'p2'});
 assert.ok(!late.complete);
+
+import {updateCombatCpu} from '../js/realm-combat.js';
+for (const [boss,expected] of Object.entries({
+  city_echo:'punch kick dash', forest_echo:'kick punch special', peak_echo:'dash kick special punch'
+})) {
+  for (const fps of [20,60]) {
+    const cpu={input:{},x:1,alive:true,stamina:100,cooldown:{}};
+    const moves=[];
+    let warned=false;
+    for (let i=0;i<fps*12;i++) {
+      const cue=updateCombatCpu(cpu,{x:0},boss,1/fps);
+      if (cue.includes('Guard!')) warned=true;
+      const attack=['punch','kick','dash','special'].find(k=>cpu.input[k]);
+      if (attack) {
+        assert.ok(warned);
+        warned=false;
+        moves.push(attack);
+        if(moves.length===expected.split(' ').length) break;
+      }
+    }
+    assert.equal(moves.join(' '),expected);
+  }
+}

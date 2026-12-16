@@ -6,7 +6,7 @@ import {loadModel} from './realm-cast.js?motion1';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?jun1';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?dojo1';
-import { runRealmBattle } from './realm-battle.js?spar41';
+import { runRealmBattle } from './realm-battle.js?echo42';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,

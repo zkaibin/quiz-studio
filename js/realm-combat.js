@@ -210,10 +210,11 @@ export function updateCombatant(c, dt, bounds) {
 
   const move = (c.input.right ? 1 : 0) - (c.input.left ? 1 : 0);
   if (c.stun <= 0 && c.attackTimer <= 0 && !c.guarding) {
+    if (!move) c.vx *= Math.exp(-16 * dt);
     c.vx += move * 55 * dt;
     c.vx = THREE.MathUtils.clamp(c.vx, -9, 9);
     if (move) c.facing = move;
-  } else if (c.attackId !== 'dash') {
+  } else if (c.attackId !== 'dash' || c.attackTimer <= 0) {
     c.vx *= Math.max(0, 1 - 8 * dt);
   }
 
@@ -282,40 +283,53 @@ export function resolveRealmCombat(a, b, fx, dt) {
   return hits;
 }
 
-export function updateCombatCpu(cpu, foe, difficulty = 'normal') {
-  if (!cpu.alive || cpu.stun > 0) return;
-  const dx = foe.x - cpu.x;
-  const dist = Math.abs(dx);
-  cpu.facing = dx >= 0 ? 1 : -1;
-  cpu.input.left = false;
-  cpu.input.right = false;
-  cpu.input.up = false;
-  cpu.input.punch = false;
-  cpu.input.kick = false;
-  cpu.input.special = false;
-  cpu.input.dash = false;
-  cpu.input.guard = false;
+const patterns = {
+  city_echo: {moves:['punch','kick','dash'], warning:.88, rest:1.1, title:'Phantom rush'},
+  forest_echo: {moves:['kick','punch','special'], warning:.76, rest:.85, title:'Grove pulse'},
+  peak_echo: {moves:['dash','kick','special','punch'], warning:.62, rest:.65, title:'Summit storm'}
+};
 
-  const aggro = difficulty === 'hard' ? 1.25 : difficulty === 'easy' ? 0.65 : 1;
-  if (dist > 3.2) {
-    if (dx > 0) cpu.input.right = true;
-    else cpu.input.left = true;
-    if (dist > 5 && Math.random() < 0.02 * aggro) cpu.input.dash = true;
-  } else if (dist < 1.4) {
-    if (dx > 0) cpu.input.left = Math.random() < 0.4;
-    else cpu.input.right = Math.random() < 0.4;
+// The wind-up commits to one move. A hit interrupts it and opens a recovery window.
+export function updateCombatCpu(cpu, foe, bossId, dt) {
+  const style = patterns[bossId] || patterns.city_echo;
+  const state = cpu.tactics ??= {step:0, wait:0, wind:0, move:''};
+  const input = cpu.input;
+  for (const key in input) input[key]=false;
+  if (!cpu.alive || cpu.stun>0) {
+    state.wind=0;
+    state.wait=.3;
+    return '';
   }
-
-  if (foe.attackTimer > 0 && dist < 2.8 && Math.random() < 0.04 * aggro) {
-    cpu.input.guard = true;
-  } else if (dist < 2.3 && Math.random() < 0.035 * aggro) {
-    const r = Math.random();
-    if (r < 0.45) cpu.input.punch = true;
-    else if (r < 0.75) cpu.input.kick = true;
-    else if (cpu.stamina > 30) cpu.input.special = true;
+  const dx = foe.x-cpu.x;
+  const distance = Math.abs(dx);
+  cpu.facing = dx>=0 ? 1 : -1;
+  if (cpu.attackTimer>0) return '';
+  if (state.wind>0) {
+    state.wind-=dt;
+    if (state.wind>0) {
+      const name = state.move==='dash' || state.move==='special' ? style.title : state.move;
+      return name.toUpperCase()+' · Guard! '+state.wind.toFixed(1);
+    }
+    input[state.move]=true;
+    state.step++;
+    state.wait = bossId==='peak_echo' && state.move==='dash' ? .12 : style.rest;
+    return '';
   }
-
-  if (foe.y > 0.8 && dist < 3 && Math.random() < 0.02) cpu.input.up = true;
+  state.wait=Math.max(0,state.wait-dt);
+  if (state.wait>0 && distance<3) {
+    input.guard=foe.attackTimer>0 && state.wait<style.rest*.55;
+    if (bossId==='forest_echo' && distance<1.4) input[dx>0?'left':'right']=true;
+    return input.guard ? 'Guarding' : '';
+  }
+  const move = style.moves[state.step % style.moves.length];
+  if (distance > (move==='dash' ? 3.4 : move==='special' ? 2.75 : 1.75)) {
+    input[dx>0?'right':'left']=true;
+  } else if (!state.wait) {
+    cpu.vx=0;
+    state.move = cpu.stamina<30 || cpu.cooldown[move]>0 ? 'punch' : move;
+    state.wind = style.warning;
+  }
+  return '';
 }
 
 export function createBattleFx(scene) {
