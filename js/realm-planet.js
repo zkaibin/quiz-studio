@@ -10,6 +10,7 @@ import {
   buildIndustrialYard,
   buildDockKit
 } from './realm-three-live.js';
+import {buildCave,cave} from './realm-cave.js';
 import {createTravellers} from './realm-travellers.js';
 import {createWeather} from './realm-weather.js';
 import {createSkyCycle} from './realm-sky.js';
@@ -398,6 +399,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const uvs = geo.attributes.uv;
   const gridN = SEG + 1;
   const heightGrid = new Float32Array(gridN * gridN);
+  const caveFloor=sampleHeight(cave.x,cave.z);
   const lakeBed = sampleHeight(-32,42);
   const batch = 4500;
   for (let start = 0; start < pos.count; start += batch) {
@@ -408,7 +410,8 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       // Keep the sloping shore below the deck, including adjacent grid corners.
       const shore = smoothstep(11,17,Math.hypot(x+32,z-58));
       const natural = sampleHeight(x,z);
-      const h = lerp(Math.min(lakeBed,natural),natural,shore);
+      const grade=smoothstep(12,17,Math.hypot(x-cave.x,z-cave.z));
+      const h = lerp(caveFloor,lerp(Math.min(lakeBed,natural),natural,shore),grade);
       pos.setY(i, h);
       const gx = Math.max(0, Math.min(SEG, Math.round(((x + HALF) / WORLD_SIZE) * SEG)));
       const gz = Math.max(0, Math.min(SEG, Math.round(((z + HALF) / WORLD_SIZE) * SEG)));
@@ -538,6 +541,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   plaza.position.y = sampleHeight(0, 0) + 0.15;
   plaza.receiveShadow = true;
   cityGroup.add(plaza);
+  const hollow=buildCave(root,caveFloor,collision);
   const pier = buildPier(maps,lakeSurfaces[0].surface+.37,collision);
   root.add(pier.root);
   const dock = buildDockKit();
@@ -592,6 +596,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     // Reserve the deck and approaches without changing the rest of the seeded grove.
     if (dock && Math.abs(x-dock.position.x)<11 && Math.abs(z-dock.position.z)<6) return;
     if (workshop && Math.abs(x+8)<4 && Math.abs(z-16)<3) return;
+    if (Math.abs(x-cave.x)<9 && Math.abs(z-cave.z)<11) return;
     treeSpots.push(tree);
   };
   for (const side of [-1,1]) {
@@ -841,11 +846,12 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   }
   const cycle=createSkyCycle({root,scene,sky,sun,hemi,rim,lakeMat});
   const weather=createWeather(root,scene,sky,sun,({x,y,z})=>
+    (cave.inside(x,z) && y<caveFloor+5) ||
     (court.contains(x,z) && y<dojoFloor+4.5) ||
     (Math.abs(x+32)<5 && Math.abs(z-60)<3 && y<pier.root.position.y+3.5),dominantBiome);
   const crowd=createTravellers(dojoDummy?outdoors:root,groundY);
   const api = {
-    crowd,
+    crowd, hollow, cave,
     weather,
     cycle,
     size: WORLD_SIZE,
@@ -924,6 +930,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       return { x: x * s, z: z * s };
     },
     update(t, focus) {
+      if(focus) hollow.update(t,focus,hollow.opened);
       crowd.update(t,focus);
       pier.update(t,focus);
       if (focus) {

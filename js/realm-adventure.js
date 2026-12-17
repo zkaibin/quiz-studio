@@ -6,8 +6,8 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
 import {loadModel} from './realm-cast.js?motion1';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?town53';
-import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?dojo1';
+import { createRealmWorld, dominantBiome } from './realm-world.js?cave54';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?cave54';
 import { runRealmBattle } from './realm-battle.js?gear44';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
 import {
@@ -946,9 +946,22 @@ function roadTalk(name,role,line,action='Thanks',accept=()=>{}) {
   speak($('road-talk'),accept);
 }
 
+function nearChest() {
+  return tutorialSkipped(progress) && world.cave.near(playerRoot.position,world.hollow.y);
+}
 function tryInteract() {
   if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
+  if (nearChest()) {
+    if (progress.flags.echoJewel) return toast('You already found the Echo Jewel');
+    return roadTalk('Echo Jewel','Echo Hollow','A blue jewel hums under the lid. A mountain shrine is etched into its face.','Take · 25 XP',()=>{
+      if (progress.flags.echoJewel) return;
+      progress.flags.echoJewel=true;
+      if (!progress.inventory.includes('echo-jewel')) progress.inventory.push('echo-jewel');
+      grantXp(25);
+      toast('Echo Jewel collected · +25 XP');
+    });
+  }
   if (nearLian()) return talkToLian();
   const traveller=world.crowd.near;
   if (tutorialSkipped(progress) && traveller) return roadTalk(traveller.name,'Traveller',traveller.line);
@@ -1043,6 +1056,7 @@ function exploreFrame(now) {
     : null;
   if (!input) input = explorer.update(0) || {};
   const dt = realDt;
+  world.hollow.opened=!!progress.flags.echoJewel;
   world.update(now * 0.001, playerRoot.position);
   world.relaxTrees(camera.position, playerRoot.position);
   for (let i = energyBolts.length - 1; i >= 0; i--) {
@@ -1265,6 +1279,9 @@ function exploreFrame(now) {
     els.prompt.textContent = hits === 3 ? 'Nice work! Resetting…' : distance > 3.4
       ? 'Move closer to the dummy' : lessonUsesTouch() ? 'PUNCH or KICK' : 'J punch · K kick';
     els.prompt.textContent += ' · E spar';
+  } else if (nearChest()) {
+    els.prompt.hidden=false;
+    els.prompt.textContent=progress.flags.echoJewel?'Echo Hollow · Chest opened':'E · Open crystal chest';
   } else if (nearLian()) {
     els.prompt.hidden=false;
     els.prompt.textContent='E · Talk to Lian';
@@ -1416,6 +1433,7 @@ function paintMissionList() {
   };
   renderSkills($('skills'),progress,commit);
   renderShop($('shop'),progress,commit);
+  if (progress.flags.echoJewel) $('shop').append('Treasure · Echo Jewel');
   const list = $('mission-list');
   if (!list) return;
   list.replaceChildren();
