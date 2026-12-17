@@ -1,16 +1,17 @@
+import {salvage,renderCraft} from './realm-craft.js';
 import {stops,discover,travelList} from './realm-travel.js';
 import {solveSeal} from './realm-vault.js?vault93';
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
-import {equipped,renderShop} from './realm-shop.js';
+import {equipped,renderShop} from './realm-shop.js?craft103';
 import {learned,renderSkills} from './realm-growth.js?dawn82';
 import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
-import {loadModel} from './realm-cast.js?wear102';
+import {loadModel} from './realm-cast.js?craft103';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?quay95';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
-import { runRealmBattle } from './realm-battle.js?wear102';
+import { runRealmBattle } from './realm-battle.js?craft103';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?quay95';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
@@ -497,6 +498,9 @@ function attachRealmGuide() {
 function smashCargo(hit) {
   const pos=world.cargo.hit(hit);
   if(!pos) return false;
+  const reward=salvage(progress,pos.x < -20);
+  progress=saveProgress(progress);
+  toast(reward+' · Missions → Crafting');
   burst(pos.x,pos.y+.6,pos.z,0xffbf65);
   contactFlash(pos.x,pos.y+.6,pos.z);
   hitStopLeft=HIT_STOP_SEC;
@@ -1686,6 +1690,7 @@ function paintMissionList() {
     if(world) world.cycle.mode=time.value;
     progress=saveProgress(progress);
   };
+  renderCraft($('craft'),progress,commit);
   renderSkills($('skills'),progress,commit);
   renderShop($('shop'),progress,commit);
   if (progress.flags.echoJewel) $('shop').append('Treasure · Echo Jewel');
@@ -1828,7 +1833,7 @@ function wireUi() {
     const button = $('preview-avatar');
     button.disabled = true;
     try {
-      const { previewAvatar } = await import('./realm-preview.js?wear102');
+      const { previewAvatar } = await import('./realm-preview.js?craft103');
       button.disabled = false;
       if (!$('avatar-overlay').hidden && !$('avatar-overlay').classList.contains('hidden')) {
         button.focus();

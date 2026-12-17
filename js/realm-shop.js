@@ -1,3 +1,4 @@
+import {recipes} from './realm-craft.js';
 export const goods = [
   {id:'sash', name:'Cedar sash',slot:'belt',price:5, effect:'+12 starting and maximum HP'},
   {id:'cord', name:'River cord',slot:'belt',price:9, effect:'+25 starting and maximum stamina'},
@@ -5,7 +6,7 @@ export const goods = [
   {id:'seal', name:'Sun seal',slot:'charm',price:15, effect:'+10% damage on blasts'}
 ];
 export const coins = p=>Math.max(0,Math.floor(p.xp/5)-(p.flags.spentCoins||0));
-export const equipped = p=>goods.filter(g=>p.inventory.includes(g.id) && p.flags.gear?.[g.slot]===g.id).map(g=>g.id);
+export const equipped = p=>[...goods,...recipes].filter(g=>p.inventory.includes(g.id) && p.flags.gear?.[g.slot]===g.id).map(g=>g.id);
 
 export function trade(p,id) {
   const item=goods.find(g=>g.id===id);
@@ -20,6 +21,8 @@ export function trade(p,id) {
   return true;
 }
 export function applyGear(c,gear) {
+  if(gear.includes('sunset')) c.hp=c.maxHp+=8;
+  if(gear.includes('breakwater')) c.stamina=c.maxStamina+=16;
   if (gear.includes('sash')) c.hp=c.maxHp+=12;
   if (gear.includes('cord')) c.stamina=c.maxStamina+=25;
   c.recovery=gear.includes('bead') ? 17 : 12;

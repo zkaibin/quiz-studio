@@ -27,6 +27,19 @@ export function wardrobeRig(root) {
     if(!key) return;
     chest.add(group);
     const gold=0xffc451;
+    const sunset=items.includes('sunset');
+    if(sunset || items.includes('breakwater')) {
+      const cloth=sunset?0xc5233d:0x1265a9, trim=sunset?gold:0xbffcf6;
+      add(new T.CylinderGeometry(.144,.255,.125,16),cloth,0,.413,0).scale.z=.79;
+      add(new T.TorusGeometry(.249,.012,6,18).rotateX(Math.PI/2),trim,0,.352,0).scale.z=.79;
+      for(const side of [-1,1]) {
+        const tail=add(new T.BoxGeometry(.141,.67,.035),cloth,side*.114,.098,-.206);
+        tail.rotation.z=side*.21;
+        tail.rotation.x=.22;
+        const hem=add(new T.BoxGeometry(.145,.04,.04),trim,side*.18,-.194,-.273);
+        hem.rotation.copy(tail.rotation);
+      }
+    }
     if(items.includes('sash') || items.includes('cord')) {
       const color=items.includes('sash')?0xbc2935:0x126da1;
       add(new T.CylinderGeometry(.199,.203,.096,24),color,0,.012,0).scale.z=.79;

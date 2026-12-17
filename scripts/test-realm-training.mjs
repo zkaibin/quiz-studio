@@ -86,3 +86,14 @@ for(const fps of [20,60]) {
     assert.ok(Math.abs(100-b.hp-loss)<.001);
   }
 }
+
+import {salvage,craft} from '../js/realm-craft.js';
+const tailor={flags:{},inventory:[]};
+assert.equal(craft(tailor,'sunset'),false);
+salvage(tailor,false);
+salvage(tailor,true);
+assert.ok(craft(tailor,'sunset'));
+assert.deepEqual(equipped(tailor),['sunset']);
+assert.ok(craft(tailor,'sunset'));
+assert.deepEqual(tailor.flags.supplies,{cloth:0,brass:1});
+assert.deepEqual(equipped(tailor),[]);

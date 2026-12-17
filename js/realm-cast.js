@@ -1,4 +1,4 @@
-import {wardrobeRig} from './realm-wear.js';
+import {wardrobeRig} from './realm-wear.js?craft103';
 // The GLB owns joint placement, movement and timing. World travel and damage
 // stay in the simulation, so a clip can never move a player's collision body.
 import * as T from './vendor/three/three.module.min.js';

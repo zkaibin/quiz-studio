@@ -1,14 +1,14 @@
 import {knockout} from './realm-finish.js';
 import {createAura} from './realm-aura.js';
 // Embedded boss battles for Realm Quest — native characters + combat.
-import { applyGear } from './realm-shop.js';
+import { applyGear } from './realm-shop.js?craft103';
 import { practice } from './realm-drills.js';
 import * as THREE from './vendor/three/three.module.min.js';
 import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?wear102';
+} from './realm-combat.js?craft103';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?quay95';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 
