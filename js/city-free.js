@@ -768,6 +768,8 @@ export function createFreeCity({ scene, kit }) {
         const zMin = 24; const span = P - 48;
         ped.position.z = zMin + ((((p.z0 - zMin + p.dir * p.speed * time) % span) + span) % span);
         const swing = Math.sin(time * p.speed * 4.5 + p.phase) * 0.7;
+        ped.position.y = SIDEWALK_Y + Math.abs(swing)*0.055;
+        ped.rotation.z = swing*0.045;
         p.legs[0].rotation.x = swing; p.legs[1].rotation.x = -swing;
         p.arms[0].rotation.x = -swing * 0.8; p.arms[1].rotation.x = swing * 0.8;
       }

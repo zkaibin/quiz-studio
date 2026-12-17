@@ -20,6 +20,7 @@ const shared = {
   box: new THREE.BoxGeometry(1, 1, 1),
   cyl: new THREE.CylinderGeometry(1, 1, 1, 10),
   sphere: new THREE.SphereGeometry(1, 12, 8),
+  tuft: new THREE.IcosahedronGeometry(1, 0),
   ico: new THREE.IcosahedronGeometry(1, 1)
 };
 
@@ -27,7 +28,7 @@ function mesh(parent, geo, material, x, y, z, sx = 1, sy = 1, sz = 1, flagShared
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
   m.scale.set(sx, sy, sz);
-  if (flagShared) m.userData.sharedGeometry = geo === shared.box || geo === shared.cyl || geo === shared.sphere || geo === shared.ico;
+  if (flagShared) m.userData.sharedGeometry = geo === shared.box || geo === shared.cyl || geo === shared.sphere || geo === shared.ico || geo === shared.tuft;
   parent.add(m);
   return m;
 }
@@ -42,8 +43,8 @@ const M = {
   roof: stdMat(0x8f938f, { rough: 0.9 }),
   tile: stdMat(0xb5532f, { rough: 0.8 }),
   trunk: stdMat(0x6b4f3a, { rough: 0.95 }),
-  leaf: stdMat(0x3c8a52, { rough: 0.7 }),
-  leafDark: stdMat(0x2a6b3f, { rough: 0.75 }),
+  leaf: stdMat(0x54803e, { rough: 0.7 }),
+  leafDark: stdMat(0x315d40, { rough: 0.75 }),
   hedge: stdMat(0x2f7a45, { rough: 0.9 }),
   planter: stdMat(0xa59a88, { rough: 0.9 }),
   glassDark: stdMat(0x1f4a58, { rough: 0.08, metal: 0.5 }),
@@ -348,21 +349,29 @@ export function createWorld({ scene, renderer }) {
   function addRainTree(parent, x, z, rand) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
-    const h = 3.4 + rand() * 1.2;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, h, 8), M.trunk);
+    const h = 3.3 + rand() * 1.9;
+    const spread = 1.6 + rand() * 1.2;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.29, h, 8), M.trunk);
     trunk.position.y = h / 2;
     g.add(trunk);
-    for (const a of [0.6, 2.6, 4.4]) {
-      const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 1.6, 6), M.trunk);
-      limb.position.set(Math.cos(a) * 0.5, h + 0.2, Math.sin(a) * 0.5);
-      limb.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
-      g.add(limb);
-    }
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + rand();
-      const r = 1.4 + rand() * 0.9;
-      const mat = i % 2 ? M.leaf : M.leafDark;
-      mesh(g, shared.ico, mat, Math.cos(a) * (i ? 1.5 : 0), h + 1.3 + rand() * 0.7, Math.sin(a) * (i ? 1.5 : 0), r, r * 0.62, r);
+    for (let i=0; i<5; i++) {
+      const a = i*1.257 + rand()*0.35;
+      const dx = Math.cos(a), dz = Math.sin(a);
+      const reach = spread * (0.59 + rand()*0.34);
+      const rise = 1.1 + rand()*1.2;
+      const base = new THREE.Vector3(0,h-0.8,0);
+      const axis = new THREE.Vector3(dx*reach,rise,dz*reach);
+      const limb = mesh(g, shared.cyl, M.trunk,0,0,0,0.105,axis.length(),0.105);
+      limb.position.copy(base).addScaledVector(axis,0.5);
+      limb.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.clone().normalize());
+      const crown = base.add(axis);
+      mesh(g, shared.ico, M.leafDark, crown.x,crown.y,crown.z,1.75,0.94,1.72);
+      for (let j=-1; j<=1; j++) {
+        const r = 0.85+rand()*0.75;
+        const tuft = mesh(g, shared.tuft, j===0 ? M.leafDark : M.leaf,
+          crown.x+dz*j, crown.y+0.53+rand()*0.5, crown.z-dx*j,r,0.8*r,r);
+        tuft.rotation.y = a+j;
+      }
     }
     parent.add(g);
   }
@@ -390,7 +399,8 @@ export function createWorld({ scene, renderer }) {
     const pants = M.pants[Math.floor(rand() * M.pants.length)];
     const scale = 0.9 + rand() * 0.2;
     g.scale.setScalar(scale);
-    box(g, shirt, 0, 1.2, 0, 0.42, 0.6, 0.24);
+    mesh(g, shared.cyl, shirt, 0,1.2,0,0.23,0.61,0.15);
+    if (scale > 1) box(g, M.pants[0], 0,1.22,-0.165,0.33,0.44,0.16);
     const head = mesh(g, shared.sphere, skin, 0, 1.68, 0, 0.12, 0.14, 0.12);
     head.userData.sharedGeometry = true;
     mesh(g, shared.sphere, M.hair, 0, 1.73, 0.01, 0.125, 0.12, 0.13);
@@ -401,12 +411,14 @@ export function createWorld({ scene, renderer }) {
       legPivot.position.set(s * 0.11, 0.9, 0);
       legPivot.userData.dynamic = true;
       box(legPivot, pants, 0, -0.45, 0, 0.16, 0.9, 0.17);
+      box(legPivot, M.dark, 0,-0.87,0.04,0.17,0.105,0.28);
       g.add(legPivot);
       legs.push(legPivot);
       const armPivot = new THREE.Group();
       armPivot.position.set(s * 0.27, 1.45, 0);
       armPivot.userData.dynamic = true;
-      box(armPivot, shirt, 0, -0.25, 0, 0.1, 0.5, 0.12);
+      box(armPivot, shirt, 0, -0.14, 0, 0.12, 0.28, 0.14);
+      box(armPivot,skin,0,-0.405,0.04,0.095,0.29,0.1).rotation.x = -0.24;
       g.add(armPivot);
       arms.push(armPivot);
     }
@@ -422,6 +434,13 @@ export function createWorld({ scene, renderer }) {
     const g = new THREE.Group();
     g.position.set(x, 0.13, z);
     box(g, M.pole, 0, 2.6, 0, 2.2, 0.1, 4.2);
+    // Illuminated timetable panel and slatted bench back.
+    box(g,M.lampOn,0,2.51,0,0.14,0.04,3.5);
+    box(g,M.white,side*0.91,1.53,-1.24,0.06,1.2,1);
+    for (let row=0;row<5;row++) {
+      box(g,row===0 ? M.busBlue : M.pole,side*0.867,1.93-row*0.18,-1.24,0.03,row===0?0.19:0.04,0.78);
+    }
+    for (let i=0;i<3;i++) box(g,M.wood,side*0.56,0.68+i*0.13,0,0.07,0.092,2.6);
     box(g, M.busBlue, 0, 2.72, 0, 2.3, 0.05, 4.3);
     for (const dz of [-2, 2]) for (const dx of [-0.95, 0.95]) box(g, M.pole, dx, 1.3, dz, 0.07, 2.6, 0.07);
     box(g, M.glassDark, side * 0.95, 1.4, 0, 0.04, 2.0, 3.8);
@@ -700,6 +719,8 @@ export function createWorld({ scene, renderer }) {
         if (child.position.z > -2) child.position.z = -62;
         if (child.position.z < -62) child.position.z = -2;
         const swing = Math.sin(time * p.speed * 4.5 + p.phase) * 0.7;
+        child.position.y = 0.13 + Math.abs(swing)*0.055;
+        child.rotation.z = swing*0.045;
         p.legs[0].rotation.x = swing; p.legs[1].rotation.x = -swing;
         p.arms[0].rotation.x = -swing * 0.8; p.arms[1].rotation.x = swing * 0.8;
       }
