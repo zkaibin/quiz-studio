@@ -16,6 +16,7 @@ pixiv’s VRoid Studio AvatarSample A–Z models are not CC0. The official help 
 
 These [Poly Haven CC0 assets](https://polyhaven.com/license) are served locally from `world/`. The diffuse maps were resized to 768 × 768 unless otherwise noted and compressed as WebP. The 2K sky was converted from HDR to sRGB WebP.
 
+- [Rock Face 03](https://polyhaven.com/a/rock_face_03) for slopes and boulders
 - [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) for dojo timber and floors (512 × 512)
 - [Sandstone Blocks 05](https://polyhaven.com/a/sandstone_blocks_05) for masonry and window surrounds
 - [Medieval Blocks 03](https://polyhaven.com/a/medieval_blocks_03) for paving

@@ -10,6 +10,7 @@ import {
   buildIndustrialYard,
   buildDockKit
 } from './realm-three-live.js';
+import {terrainMaterial} from './realm-terrain.js';
 import {buildCave,cave} from './realm-cave.js';
 import {createTravellers} from './realm-travellers.js';
 import {createWeather} from './realm-weather.js';
@@ -17,7 +18,7 @@ import {createSkyCycle} from './realm-sky.js';
 import {buildPier,onPier} from './realm-pier.js';
 import { buildWorkshop } from './realm-workshop.js';
 import { buildDojo, court } from './realm-dojo.js';
-import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?grove62';
+import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?ridge63';
 import { terrainWindow, lakeMaterial } from './realm-graphics.js';
 import { createCollisionWorld } from './realm-collision.js?phase2';
 
@@ -229,8 +230,7 @@ export function dominantBiome(x, z) {
   return best;
 }
 
-function terrainColor(x, z, h) {
-  const b = sampleBiomes(x, z);
+function terrainColor(x, z, h, b) {
   const c = new THREE.Color(0xb4efae);
   c.lerp(new THREE.Color(0x1b4f72), b.sea);
   c.lerp(new THREE.Color(0xd2b48c), b.beach);
@@ -385,7 +385,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
   grass.repeat.set(1, 1);
   grass.anisotropy = 2;
-  const rock = rockTexture();
+  const rock = maps.cliff || rockTexture();
   rock.wrapS = rock.wrapT = THREE.RepeatWrapping;
   rock.repeat.set(1, 1);
   const sand = sandTexture();
@@ -396,6 +396,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
+  const biome = new Float32Array(pos.count * 2);
   const uvs = geo.attributes.uv;
   const gridN = SEG + 1;
   const heightGrid = new Float32Array(gridN * gridN);
@@ -416,40 +417,27 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       const gx = Math.max(0, Math.min(SEG, Math.round(((x + HALF) / WORLD_SIZE) * SEG)));
       const gz = Math.max(0, Math.min(SEG, Math.round(((z + HALF) / WORLD_SIZE) * SEG)));
       heightGrid[gz * gridN + gx] = h;
-      const col = terrainColor(x, z, h);
+      const b = sampleBiomes(x,z);
+      biome[2*i] = clamp(b.mountain,0,1);
+      biome[2*i+1] = clamp(b.desert+b.beach,0,1);
+      const col = terrainColor(x, z, h, b);
       colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
       // One tile per 12 world units.
       uvs.setXY(i, (x + HALF) / 12, (z + HALF) / 12);
     }
     await report(0.08 + 0.32 * (end / pos.count), 'Painting biomes');
   }
+  geo.setAttribute('biome', new THREE.BufferAttribute(biome,2));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const terrain = new THREE.Mesh(
     geo,
-    new THREE.MeshLambertMaterial({map:grass, vertexColors:true})
+    terrainMaterial(grass,rock,sand)
   );
   const focusTerrain = terrainWindow(geo, WORLD_SIZE, SEG);
   focusTerrain(0, 0, scene.fog.density);
   terrain.receiveShadow = true;
   root.add(terrain);
-
-  // Desert / mountain overlay patches (extra mesh islands for material variety)
-  const sandMat = new THREE.MeshStandardMaterial({
-    map: sand, color: 0xe8d4a8, roughness: 0.95, metalness: 0.02, transparent: true, opacity: 0.85
-  });
-  const rockMat = new THREE.MeshStandardMaterial({
-    map: rock, color: 0x9ca3af, roughness: 0.9, metalness: 0.06, transparent: true, opacity: 0.8
-  });
-  for (const [cx, cz, r, mat] of [
-    [-200, 40, 55, sandMat], [40, 210, 48, rockMat], [180, -40, 40, sandMat]
-  ]) {
-    const patch = new THREE.Mesh(new THREE.CircleGeometry(r, 28), mat);
-    patch.rotation.x = -Math.PI / 2;
-    patch.position.set(cx, sampleHeight(cx, cz) + 0.08, cz);
-    patch.receiveShadow = true;
-    root.add(patch);
-  }
 
   // Global ocean disc under continents
   const oceanTex = waterTexture();
