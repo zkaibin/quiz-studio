@@ -1,3 +1,4 @@
+import { createCockpit } from './city-cockpit.js';
 import { loadCar, disposeCar } from './city-model.js';
 import { chassisSpring, createResolutionController, pedalResponse, steeringResponse } from './city-drive-response.js';
 import * as THREE from './vendor/three/three.module.min.js';
@@ -115,8 +116,10 @@ import {
   const violationToast = document.getElementById('violation-toast');
   let violationToastT = 0;
   const CAM_MODES = ['chase', 'hood', 'aerial'];
-  const CAM_LABELS = { chase: 'Chase', hood: 'Driver', aerial: 'Aerial' };
+  const CAM_LABELS = { chase: 'Chase', hood: 'Cockpit', aerial: 'Aerial' };
   let camMode = 'chase';
+  let drawCockpit;
+  let revs = 0;
   try {
     const savedCam = localStorage.getItem('cityDrivingCam');
     if (CAM_MODES.includes(savedCam)) camMode = savedCam;
@@ -922,7 +925,7 @@ import {
       const aim = free ? camHeading : face;
       const sx = Math.sin(aim);
       const cz = Math.cos(aim);
-      targetX = free ? (px - sx * back) : (px * (hood ? 0.05 : aerial ? 0.18 : 0.34));
+      targetX = free ? (px - sx * back) : (px * (hood ? 1 : aerial ? 0.18 : 0.34));
       targetY = isPlanet() ? height : (hood ? height : height);
       // Race mode keeps the car pinned at PLAYER_Z; place cabin/aerial/chase relative to that rail.
       targetZ = free
@@ -930,7 +933,7 @@ import {
         : (hood || aerial ? PLAYER_Z + back : 11.8);
       lookX = free
         ? (px + sx * lookAhead)
-        : (px * (hood ? 0.04 : aerial ? 0.1 : 0.2) + face * (hood ? 10 : aerial ? 4 : 14));
+        : (px * (hood ? 1 : aerial ? 0.1 : 0.2) + face * (hood ? 10 : aerial ? 4 : 14));
       lookY = hood
         ? carY + eyeHeight * 0.42
         : (aerial
@@ -1073,6 +1076,7 @@ import {
   }) {
     const absSpeed = Math.abs(speed);
     const rpmRatio = Math.min(1, (absSpeed / Math.max(8, stats.top)) * 0.85 + (throttle ? 0.12 : 0) + nitroFx * 0.08);
+    revs = rpmRatio;
     rpmFill.style.width = `${Math.round(rpmRatio * 100)}%`;
     if (!hasStarted || !running) setGear('P');
     else if (absSpeed < 0.35 && !throttle) setGear('N');
@@ -2870,6 +2874,10 @@ import {
     contact.position.y += 0.072 - altitude;
     contact.rotation.y = player.rotation.y;
     renderer.render(scene, camera);
+    if (hasStarted && camMode === 'hood') {
+      drawCockpit ??= createCockpit();
+      drawCockpit(renderer, camera.aspect, steerInput, speedOutput.textContent, gearOutput.textContent, revs);
+    }
   }
 
   // Menu / garage: district corridor spins the car; open/circuit previews keep the staged city view.

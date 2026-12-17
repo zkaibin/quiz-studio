@@ -838,9 +838,10 @@ html:-webkit-full-screen body {
   .touch-controls [data-control="brake"] { background: #843c2bef; }
   .touch-controls button.down { background: #ff794b; color: #142733; }
 }
-#hint { bottom: 68px; max-width: 90%; white-space: normal; text-align: center; background: #0b212de6; padding: 8px 14px; border-radius: 9px; }
+#hint { bottom: 12px; max-width: min(52%, 720px); white-space: normal; text-align: center; background: #0b212de6; padding: 8px 14px; border-radius: 9px; }
 @media (max-width: 720px) and (orientation: portrait) {
   .city-game.is-playing :is(.minimap, .trip-bar) {
     top: calc(94px + env(safe-area-inset-top, 0px));
   }
 }
+.city-game:has([data-cam="hood"]) #hint { display: none; }

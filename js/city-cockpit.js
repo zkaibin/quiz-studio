@@ -1,0 +1,91 @@
+import * as T from './vendor/three/three.module.min.js';
+
+// A separate near-field pass keeps the instruments legible as the road FOV changes.
+export function createCockpit() {
+  const scene = new T.Scene();
+  const camera = new T.OrthographicCamera(-1,1,1,-1,0.01,10);
+  camera.position.z = 3;
+  const leather = new T.MeshStandardMaterial({color:0x202631,roughness:0.78});
+  const trim = new T.MeshStandardMaterial({color:0x909ca7,metalness:0.4});
+  const inset = new T.MeshStandardMaterial({color:0x0a1019});
+  const accent = new T.MeshBasicMaterial({color:0xff7240,toneMapped:false});
+  const sun = new T.DirectionalLight(0xfff4dd,2.5);
+  sun.position.set(-3,4,3);
+  scene.add(sun,new T.HemisphereLight(0xddeeff,0x47586c,1.2));
+  const group = new T.Group();
+  scene.add(group);
+  function mesh(parent,geo,material,x,y,z) {
+    const part = new T.Mesh(geo,material);
+    part.position.set(x,y,z);
+    parent.add(part);
+    return part;
+  }
+  const box = (parent,mat,x,y,z,w,h,d) => mesh(parent,new T.BoxGeometry(w,h,d),mat,x,y,z);
+  box(scene,leather,0,-0.925,0,12,0.53,0.3).rotation.x = 0.32;
+  box(scene,trim,0,-0.79,0.19,12,0.013,0.025);
+  box(scene,inset,0,-0.81,0.19,12,0.023,0.025);
+  for (const side of [-1,1]) {
+    box(group,inset,side*0.8,-0.91,0.2,0.44,0.153,0.04);
+    for (let i=0;i<4;i++) box(group,trim,side*0.8,-0.86-0.032*i,0.23,0.4,0.006,0.02);
+  }
+  const shroud = mesh(group,new T.CylinderGeometry(0.58,0.58,0.12,40),leather,0,-0.88,0.24);
+  shroud.rotation.x = Math.PI/2;
+  shroud.scale.z = 0.59;
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const screen = new T.CanvasTexture(canvas);
+  screen.colorSpace = T.SRGBColorSpace;
+  screen.generateMipmaps = false;
+  screen.minFilter = T.LinearFilter;
+  mesh(group,new T.PlaneGeometry(0.72,0.24),
+    new T.MeshBasicMaterial({map:screen,toneMapped:false}),0,-0.77,0.32);
+  const wheel = new T.Group();
+  group.add(wheel);
+  wheel.position.set(0,-0.99,0.5);
+  mesh(wheel,new T.TorusGeometry(0.52,0.047,12,64),leather,0,0,0);
+  mesh(wheel,new T.TorusGeometry(0.52,0.049,12,6,0.085),accent,0,0,0).rotation.z = 1.528;
+  for (const side of [-1,1]) {
+    box(wheel,trim,side*0.3,-0.01,0,0.4,0.083,0.035).rotation.z = side*0.13;
+    box(wheel,leather,side*0.3,0,0.03,0.38,0.075,0.03).rotation.z = side*0.13;
+  }
+  mesh(wheel,new T.CylinderGeometry(0.119,0.15,0.09,32),leather,0,0,0.06).rotation.x = Math.PI/2;
+  box(wheel,trim,0,0.035,0.114,0.09,0.015,0.01);
+  let last = '';
+  return function draw(renderer,aspect,steer,speed,gear,rpm) {
+    camera.left = -aspect;
+    camera.right = aspect;
+    camera.updateProjectionMatrix();
+    const scale = Math.min(1,aspect/0.62);
+    group.scale.setScalar(scale);
+    group.position.y = (scale-1)*0.76;
+    wheel.rotation.z = -steer * 1.2;
+    const bars = Math.round(rpm*32);
+    const key = speed+'-'+gear+'-'+bars;
+    if (last !== key) {
+      last = key;
+      ctx.fillStyle = '#07131d';
+      ctx.fillRect(0,0,768,256);
+      for (let i=0;i<32;i++) {
+        ctx.fillStyle = i>=bars ? '#263943' : i>26 ? '#ff6936' : '#62f2cd';
+        ctx.fillRect(38+i*22,24,17,28);
+      }
+      ctx.textAlign='center';
+      ctx.fillStyle='#ffffff';
+      ctx.font='bold 144px system-ui';
+      ctx.fillText(speed,370,202);
+      ctx.fillStyle='#85ffe0';
+      ctx.font='bold 80px system-ui';
+      ctx.fillText(gear,130,172);
+      ctx.font='bold 42px system-ui';
+      ctx.fillText('km/h',620,164);
+      screen.needsUpdate=true;
+    }
+    const clear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(scene,camera);
+    renderer.autoClear = clear;
+  };
+}
