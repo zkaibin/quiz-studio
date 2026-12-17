@@ -6,7 +6,7 @@ import { mat, box, cyl, dome, ball, unitBox, C, pastel, windowStrips, tieredRoof
 
 const builders = {
   mbs(g) {
-    const sky = [];
+
     for (const [i, z] of [-14, 0, 14].entries()) {
       const tower = new THREE.Group();
       tower.position.set(0, 0, z);
@@ -14,10 +14,17 @@ const builders = {
       box(tower, C.white, 0, 25, 0, 11, 50, 9);
       windowStrips(tower, 11, 50, 9, 0, 1, 13, C.glassDark);
       g.add(tower);
-      sky.push(tower);
+      for (const side of [-1,1]) {
+        box(tower, C.glass, 0, 25, side*4.52, 9.8, 49, 0.14);
+        box(tower, C.glassDark, -5.55, 25, side*2.1, 0.16, 49, 3.8);
+        box(tower, C.steel, side*5.1, 25, 4.65, 0.3, 50, 0.25);
+      }
     }
     box(g, C.white, 0, 52, 0, 12, 2.2, 56);
-    box(g, C.white, 0, 53.5, 22, 7, 1.4, 20);
+    const bow = ball(g, C.white, 0, 52.2, 26, 1);
+    bow.scale.set(6,1.15,8);
+    box(g, C.glass, 0, 53.4, 0, 11.7, 0.6, 54);
+    for (const side of [-1,1]) box(g, C.steel, side*5.7, 53.94, 0, 0.14, 0.22, 54);
     box(g, C.water, 2, 53.2, -4, 5, 0.3, 26);
     for (let i = 0; i < 6; i++) ball(g, C.darkGreen, -3.5, 54, -20 + i * 5, 1.1);
     box(g, C.stone, 0, 0.6, 0, 22, 1.2, 50);
@@ -33,10 +40,10 @@ const builders = {
     }
     ball(g, C.dark, 2.7, 12.5, -1, 0.35);
     ball(g, C.dark, 2.7, 12.5, 1, 0.35);
-    for (let i = 0; i < 10; i++) {
-      const t = i / 9;
-      box(g, C.water, 3 + t * 10, 11.2 - t * t * 8, 0, 1.1, 0.5, 0.5);
-    }
+    const spray = new THREE.QuadraticBezierCurve3(new THREE.Vector3(2.6,11.2,0),
+      new THREE.Vector3(8,12,0), new THREE.Vector3(12,0.5,0));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(spray,18,0.27,7,false),C.water));
+    for (let i=0;i<8;i++) ball(g,C.white,12+Math.cos(i*0.785),0.43,Math.sin(i*0.785),0.38);
     const tail = cyl(g, C.white, -3, 1.6, 0, 0.7, 1.6, 5, 10);
     tail.rotation.z = 0.7;
     box(g, C.water, 6, 0.2, 0, 12, 0.3, 16);

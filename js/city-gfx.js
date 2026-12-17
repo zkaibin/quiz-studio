@@ -187,31 +187,31 @@ export function cloudTexture() {
 // Facade tiles. Each returns a colour map (tinted per building by material colour) and a window-light map for night.
 export const FACADES = {
   glass: { tileW: 12.8, tileH: 14.4, draw(ctx, lit, rand) {
-    const n = 4; const s = 64;
-    ctx.fillStyle = '#9aa6a6'; ctx.fillRect(0, 0, 256, 256);
-    lit.fillStyle = '#000'; lit.fillRect(0, 0, 256, 256);
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        const x = c * s; const y = r * s;
-        const g = ctx.createLinearGradient(x, y, x + s, y + s);
-        const k = rand();
-        g.addColorStop(0, k > 0.7 ? '#a8d4e0' : '#6aa3b6');
-        g.addColorStop(1, k > 0.4 ? '#2d6074' : '#3f7d90');
-        ctx.fillStyle = g;
-        ctx.fillRect(x + 2, y + 2, s - 4, s - 16);
-        ctx.fillStyle = 'rgba(255,255,255,.16)';
-        ctx.beginPath(); ctx.moveTo(x + 2, y + s - 16); ctx.lineTo(x + 26, y + 2); ctx.lineTo(x + 40, y + 2); ctx.lineTo(x + 16, y + s - 16); ctx.fill();
-        if (rand() > 0.82) {
-          ctx.fillStyle = 'rgba(230,230,220,.55)';
-          ctx.fillRect(x + 2, y + 2, s - 4, (s - 16) * (0.3 + rand() * 0.5));
+    // Two panes per bay with recessed spandrels, floor shadows and blinds.
+    ctx.fillStyle = '#344857'; ctx.fillRect(0,0,256,256);
+    lit.fillStyle = '#000'; lit.fillRect(0,0,256,256);
+    for (let y=0; y<256; y+=64) {
+      const sky = ctx.createLinearGradient(0,y,0,y+54);
+      sky.addColorStop(0,'#345163');
+      sky.addColorStop(0.15,'#577987');
+      sky.addColorStop(1,'#99c5ce');
+      for (let x=0; x<256; x+=32) {
+        ctx.fillStyle = sky;
+        ctx.fillRect(x+1,y+1,30,52);
+        ctx.fillStyle = 'rgba(6,23,43,' + rand()*0.38 + ')';
+        ctx.fillRect(x+1,y+1,30,52);
+        if (rand() < 0.35) {
+          ctx.fillStyle = '#eee3d678';
+          ctx.fillRect(x+1,y+2,30,9+rand()*31);
+        } else if (rand() < 0.5) {
+          lit.fillStyle = rand() < 0.7 ? '#ffd28b' : '#bbdbef';
+          lit.fillRect(x+2,y+3,28,48);
         }
-        ctx.fillStyle = '#b9c0be'; ctx.fillRect(x, y + s - 14, s, 14);
-        ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, y + s - 14, s, 2);
-        if (rand() > 0.62) { lit.fillStyle = '#ffd98a'; lit.fillRect(x + 2, y + 2, s - 4, s - 16); }
+        ctx.fillStyle = '#ffffff65'; ctx.fillRect(x,y,1,56);
       }
+      ctx.fillStyle = '#9babb2'; ctx.fillRect(0,y+54,256,3);
+      ctx.fillStyle = '#152d38'; ctx.fillRect(0,y+57,256,2);
     }
-    ctx.strokeStyle = '#222d31'; ctx.lineWidth = 3;
-    for (let i = 0; i <= n; i++) { ctx.beginPath(); ctx.moveTo(i * s, 0); ctx.lineTo(i * s, 256); ctx.stroke(); }
   } },
   hdb: { tileW: 12, tileH: 12, draw(ctx, lit, rand) {
     const n = 4; const s = 64;

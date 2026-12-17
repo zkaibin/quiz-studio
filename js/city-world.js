@@ -281,7 +281,19 @@ export function createWorld({ scene, renderer }) {
 
   function walls(parent, kind, tint, x, y, z, w, h, d) {
     const maps = facadeMaps[kind] || (facadeMaterial(kind, tint), facadeMaps[kind]);
-    const m = new THREE.Mesh(wallsGeometry(w, h, d, maps.tileW, maps.tileH), facadeMaterial(kind, tint));
+    const bay = kind === 'glass' ? [0.8, 1, 1.35][Math.floor(w+d)%3] : 1;
+    const m = new THREE.Mesh(wallsGeometry(w, h, d, maps.tileW * bay, maps.tileH), facadeMaterial(kind, tint));
+    if (kind === 'glass' && h > 16) {
+      const trim = Math.floor(w) % 2 ? M.pole : M.concrete;
+      for (const sign of [-1,1]) {
+        for (const end of [-1,1]) {
+          box(parent, trim, x + sign * (w/2-0.17), y, z + end * (d/2-0.17), 0.58, h, 0.58);
+        }
+      }
+      if (h > 40) {
+        for (const level of [-0.21,0.21]) box(parent, trim, x, y+h*level, z, w+0.65, 0.56, d+0.65);
+      }
+    }
     m.position.set(x, y, z);
     parent.add(m);
     return m;
@@ -580,6 +592,12 @@ export function createWorld({ scene, renderer }) {
     box(g, M.glassDark, cx - side * (w / 2 + 0.25), 2.4, 0, 0.1, 4.2, d * 0.84);
     box(g, M.white, cx - side * (w / 2 + 0.9), 3.9, 0, 1.6, 0.18, d * 0.5);
     for (const dz of [-d * 0.22, d * 0.22]) cyl(g, M.white, cx - side * (w / 2 + 1.5), 0, dz, 0.14, 3.9);
+    // Recessed shop entrances and a projecting canopy along the street.
+    const entry = cx - side * (w / 2 + 0.34);
+    for (let bay=-3; bay<=3; bay++) box(g, M.pole, entry, 2.1, bay*d*0.13, 0.2, 4.2, 0.13);
+    box(g, M.shopGlow, entry, 3.55, 0, 0.18, 0.09, d*0.76);
+    box(g, M.dark, entry, 1.52, 0, 0.24, 3, 2.8);
+    for (const sign of [-1,1]) box(g, M.concrete, entry-side*0.15, 1.45, sign*0.17, 0.08, 1.1, 0.05);
     const stepped = H > 34 && rand() > 0.45;
     const lowH = stepped ? H * 0.55 : H;
     walls(g, kind, tint, cx, podiumH + (lowH - podiumH) / 2, 0, w, lowH - podiumH, d);
