@@ -12,12 +12,12 @@ import {
 } from './realm-three-live.js';
 import {terrainMaterial} from './realm-terrain.js';
 import {buildCave,cave} from './realm-cave.js';
-import {createTravellers} from './realm-travellers.js';
+import {createTravellers} from './realm-travellers.js?shade66';
 import {createWeather} from './realm-weather.js';
 import {pierReflection} from './realm-reflection.js';
 import {createSkyCycle} from './realm-sky.js?water64';
-import {buildPier,onPier} from './realm-pier.js';
-import { buildWorkshop } from './realm-workshop.js';
+import {buildPier,onPier} from './realm-pier.js?shade66';
+import { buildWorkshop } from './realm-workshop.js?shade66';
 import { buildDojo, court } from './realm-dojo.js';
 import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?city65';
 import { terrainWindow, lakeMaterial } from './realm-graphics.js?water64';

@@ -4,11 +4,11 @@ import {equipped,renderShop} from './realm-shop.js';
 import {learned,renderSkills} from './realm-growth.js';
 import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
-import {loadModel} from './realm-cast.js?motion1';
+import {loadModel} from './realm-cast.js?shade66';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?city65';
+import { createRealmWorld, dominantBiome } from './realm-world.js?shade66';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?cave54';
-import { runRealmBattle } from './realm-battle.js?bell55';
+import { runRealmBattle } from './realm-battle.js?shade66';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?bell55';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
@@ -1638,7 +1638,7 @@ function wireUi() {
     const button = $('preview-avatar');
     button.disabled = true;
     try {
-      const { previewAvatar } = await import('./realm-preview.js');
+      const { previewAvatar } = await import('./realm-preview.js?shade66');
       button.disabled = false;
       if (!$('avatar-overlay').hidden && !$('avatar-overlay').classList.contains('hidden')) {
         button.focus();

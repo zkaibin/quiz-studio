@@ -1,7 +1,7 @@
 import * as T from './vendor/three/three.module.min.js';
 import { canvasTexture } from './city-gfx.js';
 import { mergeGeometries } from './vendor/three/BufferGeometryUtils.js';
-import { loadModel } from './realm-cast.js?motion1';
+import { loadModel } from './realm-cast.js?shade66';
 
 // Open service window against the east wall of the plaza residence.
 export function buildWorkshop(collision, y) {

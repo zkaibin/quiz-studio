@@ -6,6 +6,64 @@ import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 const impacts = new Set(['punch','jab','cross','kick','frontkick','roundhouse',
   'special','blast','dash','hit','hitreact','dawn']);
 
+// The cast has rigid, unindexed joint meshes and painted colour bands. Keep
+// those bands, and use the GLB dye ranges as a second, per-vertex material mask.
+function prepareSurface(mesh) {
+  const geometry=mesh.geometry;
+  if (!geometry.attributes.normal) geometry.computeVertexNormals();
+  const count=geometry.attributes.position.count;
+  const mask=new Uint8Array(count);
+  // Pale trousers and wrist trim can share the face palette. Limit the
+  // warm fill to exposed upper-body regions before applying the dye masks.
+  if (/^(Head|Chest|[LR](Arm|Elbow))$/.test(mesh.name)) mask.fill(3);
+  for(const [channel,id] of [['hair',1],['outfit',2]]) {
+    for(const [start,end] of mesh.userData[channel] || []) mask.fill(id,start,end);
+  }
+  geometry.setAttribute('surfaceKind',new T.BufferAttribute(mask,1));
+}
+
+function castMaterial(power) {
+  const material=new T.MeshLambertMaterial({
+    vertexColors:true,side:T.DoubleSide,toneMapped:false
+  });
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.dawnPower=power;
+    shader.vertexShader='attribute float surfaceKind; varying float kind;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n kind=surfaceKind;');
+    shader.fragmentShader='uniform float dawnPower; varying float kind;\n'+
+      shader.fragmentShader.replace('#include <opaque_fragment>',`
+        // A view-space fill keeps eyes readable even with the sun behind the hero.
+        vec3 eye=normalize(vViewPosition);
+        vec3 fill=normalize(vec3(-.48,.68,.55));
+        vec3 key=fill;
+        vec3 tint=vec3(1.);
+        #if NUM_DIR_LIGHTS > 0
+          key=directionalLights[0].direction;
+          vec3 lightColor=directionalLights[0].color;
+          tint=mix(vec3(1.),lightColor/max(.01,max(lightColor.r,max(lightColor.g,lightColor.b))),.52);
+        #endif
+        float hair=1.-step(.5,abs(kind-1.));
+        float cloth=1.-step(.5,abs(kind-2.));
+        float skin=step(2.5,kind)*smoothstep(.025,.14,diffuseColor.r-diffuseColor.b);
+        float facing=dot(normal,fill);
+        float sunlight=dot(normal,key);
+        float band=smoothstep(-.14,.12,.65*facing+.35*sunlight);
+        band=mix(band,smoothstep(-.6,.38,facing),skin);
+        float rim=pow(1.-clamp(dot(normal,eye),0.,1.),3.);
+        vec3 shadow=mix(vec3(.56,.60,.73),vec3(.82,.65,.64),skin);
+        vec3 light=mix(shadow,vec3(1.03,.99,.94),band)+.16*max(sunlight,0.);
+        float sheen=smoothstep(.72,.94,dot(normal,normalize(fill+eye)));
+        vec3 edge=mix(vec3(.46,.73,1.),vec3(1.,.62,.16),dawnPower);
+        vec3 base=diffuseColor.rgb*light*mix(tint,vec3(1.),.55*dawnPower);
+        base+=mix(vec3(.065,.075,.115),vec3(1.,.85,.35),dawnPower)*hair*sheen*.48;
+        base+=sheen*(.024*cloth+.045*skin)*tint;
+        outgoingLight=base+edge*rim*(.12+.14*hair+.36*dawnPower);
+        #include <opaque_fragment>
+      `);
+  };
+  return material;
+}
+
 export async function loadModel(def) {
   // Resolve the canonical preset before consulting saved palette overrides.
   const url = def.castId ? 'assets/realm/cast/' + def.castId + '.glb' : def.visual.glb;
@@ -17,12 +75,19 @@ export async function loadModel(def) {
   const mixer = new T.AnimationMixer(root);
   const actions = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
   const height = new T.Box3().setFromObject(root,true).max.y;
+  const power={value:0};
+  const paint=castMaterial(power);
+  const originals=new Set();
   const meshes = [];
   root.traverse(node => {
     if (!node.isMesh) return;
+    prepareSurface(node);
+    originals.add(node.material);
+    node.material=paint;
     node.castShadow = true;
     meshes.push(node);
   });
+  originals.forEach(m=>m.dispose());
   function dye(channel, value) {
     if (value == null) return;
     const color = new T.Color(value);
@@ -76,6 +141,7 @@ export async function loadModel(def) {
   function setPower(on) {
     if (powered===on) return;
     powered=on;
+    power.value=on?1:0;
     dye('hair',on ? 0xffd14a : visual.hair);
     dye('outfit',on ? visual.aura : visual.outfit);
     if (on && current.getClip().name==='idle') setAnim('dawn');

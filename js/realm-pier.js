@@ -1,6 +1,6 @@
 import * as T from './vendor/three/three.module.min.js';
 import {mergeGeometries} from './vendor/three/BufferGeometryUtils.js';
-import {loadModel} from './realm-cast.js?motion1';
+import {loadModel} from './realm-cast.js?shade66';
 
 export function onPier(x,z) {
   return Math.abs(x+32)<(z<56 ? 2.1 : 6) && z>=51.8 && z<=64;

@@ -1,4 +1,4 @@
-import {loadModel} from './realm-cast.js?motion1';
+import {loadModel} from './realm-cast.js?shade66';
 
 // Walk the open avenues, stopping to look at the player or rest at each end.
 const routes=[

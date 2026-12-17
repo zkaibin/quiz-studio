@@ -6,7 +6,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?gear44';
+} from './realm-combat.js?shade66';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?cast2';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 

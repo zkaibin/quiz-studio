@@ -42,6 +42,18 @@ try {
   for(const preset of presets){
     const player=await loadModel(buildPlayerDef({presetId:preset.id}));
     assert.equal(player.kind,'glb');
+    const original=new Map();
+    player.root.traverse(mesh=>{
+      if (!mesh.isMesh) return;
+      const {normal,surfaceKind,position,color}=mesh.geometry.attributes;
+      assert.equal(normal.count,position.count);
+      assert.equal(surfaceKind.count,position.count);
+      assert.ok(normal.array.every(Number.isFinite));
+      original.set(mesh,color.array.slice());
+    });
+    player.setPower(true);
+    player.setPower(false);
+    for(const [mesh,before] of original) assert.deepEqual(mesh.geometry.attributes.color.array,before);
     player.setAnim('punch');
     player.animate(.11);
     assert.equal(player.anim,'punch');
