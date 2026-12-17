@@ -1,3 +1,4 @@
+import {region} from './realm-soundscape.js';
 import {atlas} from './realm-atlas.js';
 import {collected,renderAwards} from './realm-awards.js';
 import {salvage,renderCraft} from './realm-craft.js';
@@ -13,7 +14,7 @@ import {loadModel} from './realm-cast.js?craft103';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?quay95';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
-import { runRealmBattle } from './realm-battle.js?paths105';
+import { runRealmBattle } from './realm-battle.js?music112';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?quay95';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
@@ -26,7 +27,7 @@ import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
 import { lockBrowserZoom, resetLayoutScale } from './realm-browser-zoom.js?turn1';
-import { sfx, unlockAudio } from './realm-audio.js?bell55';
+import { sfx, unlockAudio, soundscape, audioScore } from './realm-audio.js?music112';
 import {
   tutorialSkipped, tutorialStep, tutorialInfo, tutorialCopy, nextTutorialStep, markTutorial, exploreStart,
   placeTrainingDummyClear
@@ -276,7 +277,9 @@ function paintProgressHud() {
   els.missionSummary.textContent = summary;
 }
 
+document.addEventListener('visibilitychange',()=>{if(document.hidden) soundscape();});
 function showOverlay(which) {
+  if(which || mode!=='explore') soundscape();
   for (const key of ['welcome', 'avatar', 'missionPanel', 'result']) {
     const el = els[key];
     if (!el) continue;
@@ -533,6 +536,7 @@ function publishHeroDebug() {
   const params = new URLSearchParams(location.search);
   if (!params.has('shot') && !params.has('debug')) return;
   window.__realmDebug = {
+    get score(){return audioScore();},
     get camera() { return camera; },
     get renderer() { return renderer; },
     get scene() { return scene; },
@@ -1493,6 +1497,8 @@ function exploreFrame(now) {
   }
 
   const biome = dominantBiome(playerRoot.position.x, playerRoot.position.z);
+  if(progress.flags.music || progress.flags.ambience)
+    soundscape(region(world,playerRoot.position,biome),world.weather.amount,progress.flags);
   const inDojo = dest?.practice;
   const hits = inDojo ? world.dojoDummy.userData.hits : findPier ? 'pier' : findJun ? 'jun' : findDojo ? 'dojo' : null;
   if (hits !== practiceHits) {
@@ -1685,6 +1691,17 @@ function paintMissionList() {
     progress=saveProgress(progress);
     paintMissionList();
   };
+  for(const key of ['music','ambience']) {
+    const slider=$('realm-'+key);
+    slider.value=progress.flags[key]||0;
+    slider.nextElementSibling.value=slider.value+'%';
+    slider.oninput=()=>slider.nextElementSibling.value=slider.value+'%';
+    slider.onchange=()=>{
+      unlockAudio();
+      progress.flags[key]=Number(slider.value);
+      progress=saveProgress(progress);
+    };
+  }
   const weather=$('realm-weather');
   weather.value=progress.flags.weather || (matchMedia('(prefers-reduced-motion: reduce)').matches?'clear':'auto');
   weather.onchange=()=>{

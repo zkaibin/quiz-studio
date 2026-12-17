@@ -1,3 +1,4 @@
+import {createScore} from './realm-soundscape.js';
 // Tiny Web Audio cues. No sample files — oscillators only.
 
 let ctx = null;
@@ -93,3 +94,12 @@ export const sfx = {
   fly() { tone({ freq: 480, dur: 0.18, type: 'sine', peak: 0.22, slide: 200 }); },
   ui() { tone({ freq: 700, dur: 0.06, type: 'sine', peak: 0.18 }); }
 };
+
+let score;
+export function soundscape(area,rain,flags) {
+  if(!area || !(flags.music || flags.ambience)) return score?.pause();
+  if(!ctx || !master) return;
+  score??=createScore(ctx,master);
+  score.update(area,rain,{music:flags.music||0,ambience:flags.ambience||0});
+}
+export function audioScore(){return score;}
