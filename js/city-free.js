@@ -81,7 +81,7 @@ export function createFreeCity({ scene, kit }) {
 
   // Warm charcoal tint — sky fog is blue; an untinted map washes out to cyan on the globe.
   const asphaltMat = new THREE.MeshStandardMaterial({
-    map: freeTexture(kit.asphalt), color: 0x5a5e60, roughness: 0.92, metalness: 0
+    map: freeTexture(kit.asphalt), color: 0xc2c5c6, roughness: 0.92, metalness: 0
   });
   const walkMat = new THREE.MeshStandardMaterial({ map: freeTexture(kit.pavers), color: 0xd9d3c3, roughness: 0.9 });
   const parkMat = new THREE.MeshStandardMaterial({ map: freeTexture(kit.grass), color: 0x86a97d, roughness: 0.95 });
@@ -250,7 +250,7 @@ export function createFreeCity({ scene, kit }) {
       stripe(f, lineMat, -0.14, 0.006, 16, P - 16, 0.1, 0.01);
       stripe(f, lineMat, 0.14, 0.006, 16, P - 16, 0.1, 0.01);
       for (const x of [-(ROAD_HALF - 0.7), ROAD_HALF - 0.7]) stripe(f, lineMat, x, 0.005, 6, P - 6, 0.16, 0.01);
-      for (let z = 20; z < P - 16; z += 9) {
+      for (let z = 21; z < P - 22; z += 9) {
         for (const x of [-6.3, 6.3]) box(f, lineMat, x, 0.005, z + 1.8, 0.14, 0.01, 3.6);
       }
     }
@@ -500,6 +500,23 @@ export function createFreeCity({ scene, kit }) {
       const paintLaneMarks = (pts) => {
         // Separate from asphalt (0.02) — old 2 mm gap z-fought as the camera climbed and
         // read as dashed marks "scrolling" even at 0 km/h hover lift.
+        // Anchor each approach on its own sampled centreline, including curved streets.
+        for (const k of [5, pts.length - 6]) {
+          const p = pts[k];
+          const next = pts[k + (k === 5 ? 1 : -1)];
+          const arm = frame(g, p.x, p.z, Math.atan2(next.x - p.x, next.z - p.z));
+          arm.userData.organicRoad = true;
+          arm.position.y = p.y + 0.064;
+          arm.rotation.order = 'YXZ';
+          arm.rotation.x = -Math.atan2(next.y - p.y, Math.hypot(next.x-p.x,next.z-p.z));
+          for (const lane of [3.5, 10.5]) {
+            const x = city.drive === 'right' ? lane : -lane;
+            box(arm, lineMat, x, 0, 0, 0.28, 0.008, 4);
+            for (const sign of [-1,1]) {
+              box(arm, lineMat, x + sign * 0.45, 0.002, -1.4, 0.3, 0.008, 1.75).rotation.y = sign * 0.59;
+            }
+          }
+        }
         const mids = ROAD_HALF * 0.5;
         const markBias = 0.055;
         const markMat = lineMat.clone();
@@ -515,7 +532,7 @@ export function createFreeCity({ scene, kit }) {
             const sx = -tz / len; const sz = tx / len;
             return { x: p.x + sx * lat, y: p.y, z: p.z + sz * lat };
           });
-          const mark = addRibbon(g, markMat, offset, lat === 0 ? 0.1 : 0.11, markBias);
+          const mark = addRibbon(g, markMat, offset.slice(4, -4), lat === 0 ? 0.1 : 0.11, markBias);
           mark.userData.organicRoad = true;
         }
       };
@@ -543,9 +560,9 @@ export function createFreeCity({ scene, kit }) {
         // Seat on the hill once via the lift pass below — do not also set y=crossY or zebra/stop
         // lines float a full hill-height above the asphalt.
         const f = frame(g, avenueX(i, j * P, city) - i * P, 0, yaw);
-        kit.addTrafficSignals(f, face - 0.8);
+        kit.addTrafficSignals(f, face - 0.8, city.drive, false);
       } else {
-        kit.addTrafficSignals(frame(g, 0, 0, yaw), FACE - 0.8);
+        kit.addTrafficSignals(frame(g, 0, 0, yaw), FACE - 0.8, city.drive, !city.planet);
       }
     }
     if (south) decorateArm(chunk, g, 0, rand);

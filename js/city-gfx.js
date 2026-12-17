@@ -42,6 +42,12 @@ export function asphaltTexture() {
       ctx.fill();
     }
     speckle(ctx, w, h, rand, 5200, ['rgba(255,255,255,.10)', 'rgba(0,0,0,.18)', 'rgba(150,150,150,.14)', 'rgba(20,20,20,.2)']);
+    // Faint repair seams and aggregate in the worn top coat.
+    ctx.fillStyle = 'rgba(9,19,28,.14)';
+    ctx.fillRect(40, 102, 70, 44);
+    ctx.fillStyle = 'rgba(183,191,188,.08)';
+    ctx.fillRect(42, 104, 66, 40);
+    speckle(ctx, w, h, rand, 2200, ['#f7ece527','#1514164c'], 0.9);
     ctx.strokeStyle = 'rgba(15,15,15,.28)';
     ctx.lineWidth = 1;
     for (let i = 0; i < 3; i++) {

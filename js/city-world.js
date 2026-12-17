@@ -422,7 +422,7 @@ export function createWorld({ scene, renderer }) {
     parent.add(g);
   }
 
-  function addTrafficSignals(parent, z) {
+  function addTrafficSignals(parent, z, drive = 'left', arrows = true) {
     for (const side of [-1, 1]) {
       const x = side * 11.5;
       cyl(parent, M.pole, x, 0, z, 0.1, 6.6);
@@ -448,8 +448,22 @@ export function createWorld({ scene, renderer }) {
     stripes.position.set(0, 0.02, z - 3.2);
     stripes.receiveShadow = true;
     parent.add(stripes);
-    for (const lane of [LANES[0] / 2 + LANES[1] / 2, LANES[2] / 2 + LANES[3] / 2]) {
-      box(parent, lineMat, lane, 0.02, z + 0.9, ROAD_HALF - 0.5, 0.008, 0.4);
+    const incoming = drive === 'left' ? -1 : 1;
+    box(parent, lineMat, incoming * 6.5, 0.02, z + 0.9, 12.8, 0.008, 0.4);
+    if (arrows) {
+      // Incoming lane arrows, pointing toward the crossing in the arm's local frame.
+      for (const lane of [3.5, 9.5]) {
+        const x = lane * incoming;
+        box(parent, lineMat, x, 0.014, z + 10, 0.28, 0.008, 4);
+        for (const sign of [-1,1]) {
+          box(parent, lineMat, x + sign * 0.45, 0.015, z + 8.6, 0.3, 0.008, 1.75).rotation.y = sign * 0.59;
+        }
+      }
+      for (const side of [-1,1]) {
+        const x = side * (ROAD_HALF - 1.04);
+        box(parent, M.dark, x, 0.009, z + 5, 0.55, 0.012, 1);
+        for (let k=-2;k<=2;k++) box(parent, M.pole, x, 0.02, z + 5 + k * 0.18, 0.52, 0.012, 0.06);
+      }
     }
   }
 
@@ -637,7 +651,7 @@ export function createWorld({ scene, renderer }) {
         addHedge(block, side * 11.4, treeZ - 4.2 + (k % 2) * 0.3, 5.5);
       }
     }
-    addTrafficSignals(block, -34);
+    addTrafficSignals(block, -34, route.drive || 'left');
     for (const side of [-1, 1]) {
       if (route.water === side) continue;
       if ((i + (side > 0 ? 1 : 0)) % 2 === 0) addBusStop(block, side, -58);
