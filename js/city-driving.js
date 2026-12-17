@@ -401,6 +401,24 @@ import {
   player.rotation.order = 'YXZ';
   player.position.set(LANES[PLAYER_GRID_LANE], 0, PLAYER_Z);
   scene.add(player);
+  // Project the tyre contact patch independently of pitch and body roll.
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 vUv;
+      void main(){vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);}`,
+    fragmentShader: `varying vec2 vUv;
+      void main(){
+        vec2 p = abs(vUv*2.-1.);
+        float d = length(max(p-vec2(.45,.53),0.));
+        float a = .65*(1.-smoothstep(.02,.46,d));
+        a += .25*(1.-smoothstep(.0,.17,length(p-vec2(.61,.46))));
+        gl_FragColor = vec4(.018,.022,.031,a);
+      }`
+  }));
+  contact.rotation.order = 'YXZ';
+  contact.rotation.x = -Math.PI/2;
+  contact.visible = false;
+  scene.add(contact);
   const headlights = new THREE.SpotLight(0xfff1cf, 0, 80, 0.5, 0.65, 2);
   headlights.position.set(0, 0.85, -1.8);
   headlights.target.position.set(0, 0, -30);
@@ -428,6 +446,7 @@ import {
     carModel = buildCarModel(THREE, car, colorHex);
     wheelbase = carModel.userData.halfLen * 2 - 1.85;
     player.add(carModel);
+    contact.scale.set(car.build.W*1.55,car.build.L*1.34,1);
     // Immediately playable fallback, including the dynamic jets on flying cars.
     const shell = carModel;
     loadCar(car.id, colorHex).then(model => {
@@ -2846,6 +2865,10 @@ import {
       overlay.update({ speedRatio: 0, nitro: 0, flying: false });
       if (!hasStarted) setGear('P');
     }
+    contact.visible = !isPlanet() && altitude < 0.18 && player.visible;
+    contact.position.copy(player.position);
+    contact.position.y += 0.072 - altitude;
+    contact.rotation.y = player.rotation.y;
     renderer.render(scene, camera);
   }
 

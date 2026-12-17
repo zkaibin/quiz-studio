@@ -110,9 +110,11 @@ export function createWorld({ scene, renderer }) {
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uGlow; varying vec3 vDir;
       void main(){ vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0);
-        vec3 col = mix(uHorizon, uZenith, pow(h, 0.5));
+        vec3 col = mix(uHorizon, uZenith, smoothstep(0.0, 0.85, sqrt(h)));
+        float haze = exp(-h * 7.0);
+        col += uSunColor * haze * uGlow * 0.25;
         float s = max(dot(d, uSunDir), 0.0);
-        col += uSunColor * (pow(s, 900.0) * 4.0 + pow(s, 10.0) * uGlow);
+        col += uSunColor * (smoothstep(0.99975,0.99995,s) * 3.0 + pow(s, 170.0) * uGlow * 2.0 + pow(s, 9.0) * uGlow);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`
@@ -161,7 +163,25 @@ export function createWorld({ scene, renderer }) {
     const sunBall = new THREE.Mesh(new THREE.SphereGeometry(28, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 6.6, 5.6) }));
     sunBall.position.copy(skyUniforms.uSunDir.value).multiplyScalar(380);
     envScene.add(sunBall);
+    // Reflected street silhouette. Bake once per route rather than rendering
+    // six live cameras as the vehicle moves.
+    const profile = lcg(71);
+    const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(),
+      new THREE.MeshBasicMaterial(), 32);
+    const dummy = new THREE.Object3D();
+    for (let i=0; i<blocks.count; i++) {
+      const a = i*Math.PI*2/blocks.count;
+      const height = 8+profile()*58;
+      dummy.position.set(Math.cos(a)*92, height/2-1, Math.sin(a)*92);
+      dummy.scale.set(8+profile()*10,height,10);
+      dummy.rotation.y = -a;
+      dummy.updateMatrix();
+      blocks.setMatrixAt(i,dummy.matrix);
+      blocks.setColorAt(i,skyUniforms.uHorizon.value.clone().multiplyScalar(0.12+profile()*0.33));
+    }
+    envScene.add(blocks);
     const next = pmrem.fromScene(envScene, 0.02, 1, 1000);
+    blocks.dispose();
     scene.environment = next.texture;
     if (envTarget) envTarget.dispose();
     envTarget = next;
@@ -778,7 +798,9 @@ export function createWorld({ scene, renderer }) {
     hemi.intensity = route.hemi * 0.55;
     sun.intensity = route.sun;
     sun.color.set(route.sunColor);
-    scene.environmentIntensity = night ? 0.35 : 0.9;
+    scene.environmentIntensity = night ? 0.35 : 0.94;
+    hemi.color.copy(zenith).lerp(new THREE.Color(0xffffff),night ? 0.24 : 0.71);
+    hemi.groundColor.set(route.ground).lerp(new THREE.Color(0x877d72),0.58);
     water.visible = !freeMode && !!route.water;
     if (route.water) {
       water.material.color.set(route.waterColor);
