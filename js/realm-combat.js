@@ -148,6 +148,7 @@ function startAttack(c, id) {
   if (c.stamina < skill.stamina) return false;
   c.stamina -= skill.stamina;
   c.attackId = id;
+  if(id==='special') c.bolt=null;
   c.attackTimer = skill.duration;
   c.attackHit = false;
   c.cooldown[id] = skill.cooldown;
@@ -268,12 +269,24 @@ export function resolveRealmCombat(a, b, fx, dt) {
     if (!atk.attackId || atk.attackTimer <= 0 || atk.attackHit) continue;
     const id = atk.attackId;
     const progress = 1 - atk.attackTimer / (id === 'kick' ? 0.36 : id === 'special' ? 0.55 : id === 'dash' ? 0.3 : 0.28);
-    if (progress < 0.25 || progress > 0.8) continue;
-    const dx = def.x - atk.x;
-    const dy = def.y - atk.y;
-    const reach = id === 'kick' ? 2.4 : id === 'dash' ? 2.6 : id === 'special' ? 3.2 : 2.0;
-    if (Math.sign(dx || atk.facing) !== atk.facing && Math.abs(dx) > 0.5) continue;
-    if (Math.abs(dx) > reach || Math.abs(dy) > 1.6) continue;
+    if (progress < .25) continue;
+    if(id==='special') {
+      // Lock aim at release. Test the swept segment to include slow frames.
+      const bolt=atk.bolt??={x:atk.x,y:atk.y+1,dir:atk.facing,travel:0};
+      const previous=bolt.travel;
+      if(previous>=11) continue;
+      bolt.travel=Math.min(11,previous+dt*31);
+      const along=(def.x-bolt.x)*bolt.dir;
+      const contact=along>=previous-.5 && along<=bolt.travel+.5 && Math.abs(def.y+1-bolt.y)<1.12;
+      fx?.blast?.(atk,bolt,contact || bolt.travel>=11);
+      if(!contact) continue;
+    } else {
+      if(progress>.8) continue;
+      const dx=def.x-atk.x;
+      const reach=id==='kick'?2.4:id==='dash'?2.6:2;
+      if(Math.sign(dx || atk.facing)!==atk.facing && Math.abs(dx)>.5) continue;
+      if(Math.abs(dx)>reach || Math.abs(def.y-atk.y)>1.6) continue;
+    }
     atk.attackHit = true;
     let dmg = id === 'kick' ? 14 : id === 'dash' ? 16 : id === 'special' ? 22 : 9;
     if (id==='special') dmg *= atk.blastBonus ?? 1;
@@ -339,7 +352,7 @@ export function updateCombatCpu(cpu, foe, bossId, dt) {
     return input.guard ? 'Guarding' : '';
   }
   const move = style.moves[state.step % style.moves.length];
-  if (distance > (move==='dash' ? 3.4 : move==='special' ? 2.75 : 1.75)) {
+  if (distance > (move==='dash' ? 3.4 : move==='special' ? 7.5 : 1.75)) {
     input[dx>0?'right':'left']=true;
   } else if (!state.wait) {
     cpu.vx=0;
@@ -350,6 +363,24 @@ export function updateCombatCpu(cpu, foe, bossId, dt) {
 }
 
 export function createBattleFx(scene) {
+  const bolts=new Map();
+  function blast(atk,bolt,done) {
+    let group=bolts.get(atk);
+    if(!group) {
+      group=new THREE.Group();
+      const shell=new THREE.Mesh(new THREE.SphereGeometry(.32,16,10),
+        new THREE.MeshBasicMaterial({color:atk.id==='p1'?0x36ceff:0xff6335,transparent:true,opacity:.68,depthWrite:false}));
+      const core=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),new THREE.MeshBasicMaterial({color:0xfffbe2}));
+      shell.scale.x=2.6;
+      shell.position.x=-.46;
+      group.add(shell,core);
+      scene.add(group);
+      bolts.set(atk,group);
+    }
+    group.visible=!done;
+    group.scale.x=bolt.dir;
+    group.position.set(bolt.x+bolt.dir*bolt.travel,bolt.y,0);
+  }
   const flashes = [];
   const sparks = [];
 
@@ -405,6 +436,9 @@ export function createBattleFx(scene) {
   }
 
   function update(dt) {
+    for(const [atk,group] of bolts) {
+      if(!atk.attackTimer || atk.attackId!=='special') group.visible=false;
+    }
     for (let i = flashes.length - 1; i >= 0; i--) {
       const f = flashes[i];
       f.life -= dt;
@@ -445,6 +479,18 @@ export function createBattleFx(scene) {
   }
 
   function dispose() {
+    for(const group of bolts.values()) {
+      scene.remove(group);
+      for(const mesh of group.children) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    }
+    for(const {sprite} of numbers) {
+      scene.remove(sprite);
+      sprite.material.map.dispose();
+      sprite.material.dispose();
+    }
     for (const f of flashes) {
       scene.remove(f.mesh);
       f.mesh.geometry.dispose();
@@ -459,7 +505,7 @@ export function createBattleFx(scene) {
     sparks.length = 0;
   }
 
-  return { flash, spark, number, update, dispose };
+  return { blast, flash, spark, number, update, dispose };
 }
 
 export {createBattleStage} from './realm-arena.js';

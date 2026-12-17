@@ -40,4 +40,12 @@ with sync_playwright() as w:
     wait("__battleDebug.scene.getObjectByName('Dawn aura').visible")
     p.screenshot(path='/tmp/dawn82.png')
     assert 0<p.evaluate('__battleDebug.p1.sunTime')<=4
+    p.evaluate("""()=>{const {p1,p2}=__battleDebug;
+      Object.assign(p1,{x:-4,y:0,vx:0,vy:0,stun:0,stamina:100,attackTimer:0});
+      Object.assign(p2,{x:4,y:0,vx:0,vy:0,stun:3,invuln:0,attackTimer:0})}""")
+    p.locator("#battle-special").tap()
+    wait("__battleDebug.p1.bolt?.travel>1")
+    p.screenshot(path="/tmp/bolt83.png")
+    wait("__battleDebug.p2.hp<__battleDebug.p2.maxHp")
+    print("Ranged hit passed")
     assert not errors,errors

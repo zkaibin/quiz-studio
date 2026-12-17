@@ -72,3 +72,16 @@ assert.equal(dawn.sunTime,4);
 assert.equal(damageFactor(dawn,'special'),1.15);
 powerTick(dawn,19);
 assert.equal(dawn.sunTime,0,'Holding Dawn cannot keep renewing it');
+
+import {resolveRealmCombat} from '../js/realm-combat.js';
+for(const fps of [20,60]) {
+  for(const [y,guarding,loss] of [[0,false,22],[0,true,6.16],[3,false,0]]) {
+    const a={x:-4,y:0,facing:1,alive:true,attackId:'special'};
+    const b={x:4,y,vx:0,vy:0,guarding,alive:true,hp:100,model:{setAnim(){}}};
+    for(let i=1;i<.55*fps;i++) {
+      a.attackTimer=.55-i/fps;
+      resolveRealmCombat(a,b,null,1/fps);
+    }
+    assert.ok(Math.abs(100-b.hp-loss)<.001);
+  }
+}
