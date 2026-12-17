@@ -989,7 +989,7 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   #interact-prompt { bottom: calc(120px + env(safe-area-inset-bottom)); }
 }
 
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) {
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) {
   color: #fff;
   background: linear-gradient(140deg, #153e48, #0c202f 70%);
   border: 1px solid #edc574;
@@ -1001,24 +1001,24 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   overscroll-behavior: contain;
   touch-action: pan-y;
 }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk)::backdrop { background: #08192770; }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) form {
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk)::backdrop { background: #08192770; }
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) form {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px 12px;
   align-items: center;
 }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) img {
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) img {
   border-radius: 50%;
   background: radial-gradient(#ffedb0, #e3a246);
   border: 2px solid #ffe2a4;
 }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) form > div { grid-column: 1 / -1; grid-row: 1; padding-left: 100px; }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) img { grid-area: 1 / 1; }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) span { color: #82e2d2; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .13em; }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) h2 { margin: 3px 0 0; font-size: 24px; }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) p { grid-column: 1 / -1; margin: 0; font-size: 16px; line-height: 1.45; }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) button {
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) form > div { grid-column: 1 / -1; grid-row: 1; padding-left: 100px; }
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) img { grid-area: 1 / 1; }
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) span { color: #82e2d2; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .13em; }
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) h2 { margin: 3px 0 0; font-size: 24px; }
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) p { grid-column: 1 / -1; margin: 0; font-size: 16px; line-height: 1.45; }
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) button {
   min-height: 46px;
   border: 1px solid #77979e;
   background: transparent;
@@ -1026,18 +1026,18 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   border-radius: 14px;
   font-weight: bold;
 }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) button[value="next"] { background: #ffda78; color: #172938; border-color: #ffda78; }
-:is(#guide-talk, #jun-talk, #lian-talk,#road-talk) button:focus-visible { outline: 3px solid #88ede6; outline-offset: 3px; }
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) button[value="next"] { background: #ffda78; color: #172938; border-color: #ffda78; }
+:is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) button:focus-visible { outline: 3px solid #88ede6; outline-offset: 3px; }
 @media (max-height: 500px) {
-  :is(#guide-talk, #jun-talk, #lian-talk,#road-talk) { padding: 12px 16px; }
-  :is(#guide-talk, #jun-talk, #lian-talk,#road-talk) form { gap: 8px; }
-  :is(#guide-talk, #jun-talk, #lian-talk,#road-talk) img { width: 54px; height: 54px; }
-  :is(#guide-talk, #jun-talk, #lian-talk,#road-talk) form > div { padding-left: 66px; }
-  :is(#guide-talk, #jun-talk, #lian-talk,#road-talk) h2 { font-size: 20px; }
-  :is(#guide-talk, #jun-talk, #lian-talk,#road-talk) p { font-size: 14px; }
+  :is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) { padding: 12px 16px; }
+  :is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) form { gap: 8px; }
+  :is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) img { width: 54px; height: 54px; }
+  :is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) form > div { padding-left: 66px; }
+  :is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) h2 { font-size: 20px; }
+  :is(#guide-talk, #jun-talk, #lian-talk,#seal,#road-talk) p { font-size: 14px; }
 }
 
-:is(#jun-talk,#lian-talk,#road-talk) form > div { padding-left: 0; }
+:is(#jun-talk,#lian-talk,#seal,#road-talk) form > div { padding-left: 0; }
 
 #fight-coach {
   position:absolute; top:clamp(85px,20vh,180px); left:50%; transform:translateX(-50%);

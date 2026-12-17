@@ -1,3 +1,4 @@
+import {buildVault} from './realm-vault.js?vault93';
 import {mergeGeometries} from './vendor/three/BufferGeometryUtils.js';
 import * as T from './vendor/three/three.module.min.js';
 
@@ -7,7 +8,9 @@ export function interiors(root) {
     doors.push({x:-4,z,name:z===-94?'Pearl Cottage':'Keeper’s House',type:'home'},
       {x:4,z,name:z===-94?'Shell Market':'Harbour Outfitters',type:'shop'});
   }
-  const rooms=new Map();
+  doors.push({x:0,z:-107.8,name:'Tide Vault',type:'vault'});
+  const vault=buildVault(root);
+  const rooms=new Map([['vault',vault.hall]]);
   for(const type of ['home','shop']) {
     const shop=type==='shop';
     const group=new T.Group();
@@ -75,6 +78,10 @@ export function interiors(root) {
   }
   const state={
     active:null,
+    get vault(){return state.active?.type==='vault';},
+    unlock(open){vault.gate.visible=!open;},
+    get floor(){return state.vault?-18:65;},
+    get limit(){return state.vault?(vault.gate.visible?-103:-111.6):-101.6;},
     set(door) {
       state.active=door;
       for(const [type,g] of rooms) g.visible=door?.type===type;
@@ -84,6 +91,10 @@ export function interiors(root) {
         const door=doors.find(d=>Math.hypot(d.x-p.x,d.z-p.z,p.y-.66)<1.95);
         if(door) return {label:'Enter '+door.name,door};
       } else if(p.z>=-96) return {label:'Return to Coral Quay',exit:true};
+      else if(state.vault) {
+        if(vault.gate.visible && Math.hypot(p.x+2,p.z+102)<2.65) return {label:'Read the first seal',seal:1};
+        if(!vault.gate.visible && p.z<-110 && Math.abs(p.x)<2.5) return {label:'Inspect the beacon',seal:2};
+      }
       else if(p.z<=-100 && Math.abs(p.x)<3) return {label:state.active.type==='shop'?'Browse goods':'Read journal'};
     }
   };

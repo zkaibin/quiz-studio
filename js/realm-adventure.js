@@ -1,3 +1,4 @@
+import {solveSeal} from './realm-vault.js?vault93';
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import {equipped,renderShop} from './realm-shop.js';
@@ -6,7 +7,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?shade66';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?rooms92';
+import { createRealmWorld, dominantBiome } from './realm-world.js?vault93';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
 import { runRealmBattle } from './realm-battle.js?finish84';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?tide77';
@@ -778,6 +779,8 @@ function advanceMission(mission) {
 }
 
 function currentDestination() {
+  if(world?.rooms.vault && !progress.flags.quayLight) return progress.flags.quayGate?
+    {x:0,z:-112,label:'Beacon'}:{x:-2,z:-102,label:'Blue seal'};
   if(world?.rooms.active) return {x:0,z:-95,label:'Exit'};
   const mission = getMission(progress.activeMissionId);
   if (!tutorialSkipped(progress)) {
@@ -1048,13 +1051,29 @@ function claimJewel() {
 function roomAction(action) {
   const rooms=world.rooms;
   if(action.door) {
+    rooms.unlock(progress.flags.quayGate);
     rooms.set(action.door);
     explorer.travel(0,-97);
-    toast(action.door.name+' · Counter ahead, exit behind');
+    toast(rooms.vault?'Tide Vault · Seek the blue crystal':action.door.name+' · Counter ahead, exit behind');
   } else if(action.exit) {
     const door=rooms.active;
     rooms.set(null);
     explorer.travel(door.x,door.z,Math.sign(door.x)*Math.PI/2);
+  } else if(action.seal) {
+    if(progress.flags.quayLight) return toast('The beacon shines again');
+    speak(solveSeal(action.seal===2),()=>{
+      if(action.seal===1) {
+        progress.flags.quayGate=true;
+        rooms.unlock(true);
+        toast('Gate open · Seek the gold crystal');
+      } else {
+        progress.flags.quayLight=true;
+        grantXp(40);
+        toast('Beacon restored · +40 XP');
+      }
+      progress=saveProgress(progress);
+      sfx.bell();
+    });
   } else if(rooms.active.type==='shop') {
     $('open-missions-hud').click();
     const panel=$('shop').parentElement;

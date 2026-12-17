@@ -1,5 +1,5 @@
-import {interiors} from './realm-rooms.js?rooms92';
-import {buildIsle,radius as isleRadius} from './realm-isle.js?rooms92';
+import {interiors} from './realm-rooms.js?vault93';
+import {buildIsle,radius as isleRadius} from './realm-isle.js?vault93';
 import {cargo} from './realm-crates.js';
 import {wildlife} from './realm-wildlife.js';
 import {plantWind} from './realm-wind.js?sky73';
@@ -790,7 +790,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   }
 
   function groundY(x, z) {
-    if(rooms.active) return 65;
+    if(rooms.active) return rooms.floor;
     if(Math.abs(x)<1.9 && z>=-84 && z<=-73.7) return .66;
     if (onPier(x,z)) return lakeSurfaces[0].surface+.37;
     if (dojoDummy && court.contains(x,z)) return dojoFloor + .014;
@@ -961,7 +961,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       }
     },
     clampToWorld(x, z) {
-      if(rooms.active) return {x:THREE.MathUtils.clamp(x,-3.1,3.1),z:THREE.MathUtils.clamp(z,-101.6,-94)};
+      if(rooms.active) return {x:THREE.MathUtils.clamp(x,-3.1,3.1),z:THREE.MathUtils.clamp(z,rooms.limit,-94)};
       const limit = Math.min(HALF - 6, PLAY_RADIUS);
       const d = Math.hypot(x, z);
       if (d <= limit || d < 1e-6) return { x, z };
