@@ -7,7 +7,7 @@ export const stops=[
   {id:'quay',name:'Coral Quay',x:0,z:-80,r:14,angle:0}
 ];
 
-function known(stop,p) {
+export function known(stop,p) {
   return stop.id==='city' || p.flags['visited_'+stop.id] || p.completedMissions.includes(stop.mission);
 }
 

@@ -1,6 +1,7 @@
+import {atlas} from './realm-atlas.js';
 import {collected,renderAwards} from './realm-awards.js';
 import {salvage,renderCraft} from './realm-craft.js';
-import {stops,discover,travelList} from './realm-travel.js';
+import {stops,discover,travelList} from './realm-travel.js?atlas111';
 import {solveSeal} from './realm-vault.js?vault93';
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
@@ -86,6 +87,7 @@ let explorePaused = false;
 let findDojo = false;
 let findJun = false;
 let findPier = false;
+let mapPin=null;
 let practiceHits = null;
 let flyLessonDist = 0;
 let hitStopLeft = 0;
@@ -837,7 +839,7 @@ function advanceMission(mission) {
     : `Mission complete! +${mission.xp} XP · Level ${lvl}`);
 }
 
-function currentDestination() {
+function currentDestination(ignorePin=false) {
   if(world?.rooms.vault && !progress.flags.quayLight) return progress.flags.quayGate?
     {x:0,z:-112,label:'Beacon'}:{x:-2,z:-102,label:'Blue seal'};
   if(world?.rooms.active) return {x:0,z:-95,label:'Exit'};
@@ -854,6 +856,7 @@ function currentDestination() {
   if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
     return {x:world.dojo.entry-1,z:world.dojo.z,label:'Dojo exit',practice:true};
   }
+  if(mapPin && !ignorePin) return mapPin;
   if (findPier && world.pier) {
     if (playerRoot.position.z<48) return {x:-32,z:49,label:'Western dock'};
     return {x:-32+world.pier.keeper.position.x,z:60,label:'Lian · Lantern Pier'};
@@ -1390,6 +1393,10 @@ function exploreFrame(now) {
   if (findDojo && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
     findDojo = false;
   }
+  if(mapPin && Math.hypot(playerRoot.position.x-mapPin.x,playerRoot.position.z-mapPin.z)<3) {
+    toast('Reached '+mapPin.name);
+    mapPin=null;
+  }
   const dest = currentDestination();
   if (explorer.consumeFaceGoal?.()) explorer.requestFaceGoal(dest);
   if (els.minimapDestLabel) {
@@ -1425,7 +1432,7 @@ function exploreFrame(now) {
             : rel > 0 ? 'right' : 'left';
       const bearing = `${Math.max(0, destDist).toFixed(0)} u · ${dir}`;
       const interact = lessonUsesTouch() ? 'tap E' : 'press E';
-      if (findPier || findJun || findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
+      if (mapPin || findPier || findJun || findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
         els.waypointDist.textContent = bearing;
       } else if (mission?.kind==='story' && !storyPrompt()) {
         els.waypointDist.textContent=bearing;
@@ -1437,7 +1444,7 @@ function exploreFrame(now) {
     }
     // Auto-complete reach missions when close enough
     if (
-      !findPier && !findJun && !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
+      !mapPin && !world.rooms.active && !findPier && !findJun && !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
       && destDist < 12
       && progress.activeMissionId === mission.id
       && !progress.completedMissions.includes(mission.id)
@@ -1889,6 +1896,7 @@ function wireUi() {
     const route = $('find-dojo');
     route.hidden = !(mode === 'explore' && world?.dojo && tutorialSkipped(progress) && world.practiceTarget(playerRoot.position) !== world.dojoDummy);
     const pier = $('pier-route');
+    $('open-atlas').hidden=route.hidden;
     const panel=$('travel-panel');
     panel.hidden=route.hidden;
     if(!panel.hidden) travelList(panel,progress,playerRoot.position,travelTo);
@@ -1932,7 +1940,27 @@ function wireUi() {
     btn.addEventListener('click', openMissions);
     btn.addEventListener('pointerup', openMissions);
   }
+  function showMap() {
+    if(mode!=='explore' || !tutorialSkipped(progress)) return;
+    atlas(progress,playerRoot.position,currentDestination(true),mapPin,pin=>{
+      mapPin=pin;
+      findJun=findPier=findDojo=false;
+      closeMissions();
+      faceActiveGoal();
+    },travelTo);
+  }
+  $('open-atlas').onclick=showMap;
+  window.addEventListener('keydown',e=>{
+    if(e.code!=='KeyN' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || mode!=='explore' ||
+      explorePaused || !tutorialSkipped(progress)) return;
+    openMissions(e);
+    if(!$('open-atlas').hidden) {
+      $('atlas').addEventListener('close',()=>{if(explorePaused) closeMissions();},{once:true});
+      showMap();
+    }
+  });
   function travelTo(stop) {
+    mapPin=null;
     if(mode!=='explore') return;
     findJun=findPier=findDojo=false;
     world.rooms.set(null);
@@ -1945,12 +1973,14 @@ function wireUi() {
   }
   $('ferry').onclick=()=>travelTo(stops.find(s=>s.id===(playerRoot.position.z < -65?'pier':'quay')));
   $('pier-route').addEventListener('click', () => {
+    mapPin=null;
     findJun=findDojo=false;
     findPier=!findPier;
     closeMissions();
     faceActiveGoal();
   });
   $('find-jun').addEventListener('click', () => {
+    mapPin=null;
     findPier=false;
     findDojo = false;
     findJun = !findJun;
@@ -1958,6 +1988,7 @@ function wireUi() {
     faceActiveGoal();
   });
   $('find-dojo').addEventListener('click', () => {
+    mapPin=null;
     findJun = false;
     findPier=false;
     findDojo = !findDojo;

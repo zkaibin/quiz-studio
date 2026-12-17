@@ -1085,3 +1085,19 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 .look-slot button:first-child {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .look-slot button:last-child {width:88px;flex-shrink:0;background:#ffe29d}
 #palettes {flex-wrap:wrap} #palettes button {flex:1 0 20%}
+#atlas {box-sizing:border-box; width:100vw;height:100dvh;max-width:none;max-height:none;border:none;padding:16px;color:#f4f4df;background:radial-gradient(circle at 45% 40%,#184957,#071b28);overflow:auto;touch-action:pan-y}
+#atlas header,.atlas-layout {display:flex;align-items:center;justify-content:space-between;max-width:1050px;margin:auto}
+#atlas h2 {margin:.25em}
+.atlas-layout {justify-content:center;gap:2vw;min-height:calc(100% - 65px)}
+#atlas-chart {width:min(60vw,78dvh,650px);cursor:pointer}
+#atlas section {width:min(33vw,310px)}
+#atlas button,#atlas select {border:1px solid #478187;background:#17444d;color:white;min-height:44px;border-radius:12px;padding:8px 14px;font:inherit}
+#atlas select {width:100%}
+#atlas span {color:#ffd25a}
+#atlas #atlas-track {background:#ffda78;color:#082238}
+#atlas button:disabled {opacity:.53}
+@media(orientation:portrait) {
+  .atlas-layout {flex-direction:column;gap:0}
+  #atlas-chart {width:min(94vw,57dvh)}
+  #atlas section {width:min(88vw,400px);text-align:center}
+}
