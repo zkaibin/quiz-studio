@@ -6,7 +6,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?shade66';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?town74';
+import { createRealmWorld, dominantBiome } from './realm-world.js?rival75';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?turn1';
 import { runRealmBattle } from './realm-battle.js?arena67';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?bell55';
@@ -1029,6 +1029,7 @@ function tryInteract() {
   if (nearLian()) return talkToLian();
   const traveller=world.crowd.near;
   if (tutorialSkipped(progress) && traveller) {
+    if(traveller.bossId) return beginBattle(traveller.bossId,false,true);
     roadTalk(traveller.name,traveller.activity,traveller.line);
     const topic=$('road-topic');
     topic.hidden=false;
@@ -1370,7 +1371,8 @@ function exploreFrame(now) {
     els.prompt.textContent = 'E · Talk to Jun';
   } else if (tutorialSkipped(progress) && world.crowd.near) {
     els.prompt.hidden=false;
-    els.prompt.textContent='E · Talk to '+world.crowd.near.name;
+    const rival=world.crowd.near;
+    els.prompt.textContent=rival.bossId?'E · Duel '+rival.name:'E · Talk to '+rival.name;
   } else if (near) {
     els.prompt.hidden = false;
     els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
@@ -1391,7 +1393,7 @@ function exploreFrame(now) {
   }
 }
 
-async function beginBattle(bossId, spar = false) {
+async function beginBattle(bossId, spar = false, roaming = false) {
   if (mode !== 'explore') return;
   explorer.releaseHeldInputs();
   const rank = progress.flags.drillRank || 0;
@@ -1457,7 +1459,18 @@ async function beginBattle(bossId, spar = false) {
   els.battleScene.hidden = true;
   const title = $('result-title');
   const body = $('result-body');
-  if (spar) {
+  if (roaming) {
+    const key='rival_'+bossId;
+    const won=outcome.result==='win';
+    title.textContent=won?'Rival defeated':'Rival encounter';
+    body.textContent=won?'Rematch won!':'Return to the avenue to challenge this rival again.';
+    if(won && !progress.flags[key]) {
+      progress.flags[key]=true;
+      grantXp(20);
+      progress=saveProgress(progress);
+      body.textContent='First victory over '+outcome.foeName+' · +20 XP';
+    }
+  } else if (spar) {
     const won = outcome.result === 'win';
     title.textContent = won ? 'Drill complete' : 'Practice ended';
     body.textContent = won ? 'Great timing! Keep practising anytime.' : 'Return to the dojo and press E to practise again.';

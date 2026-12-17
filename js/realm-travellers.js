@@ -1,6 +1,7 @@
 import {loadModel} from './realm-cast.js?shade66';
 
 // Walk the open avenues, stopping to look at the player or rest at each end.
+import {getBossDef} from './realm-roster.js?cast2';
 const routes=[
   ['Sora','ember',-1.7,10,-1.7,23,'Jun tests new targets at Sun Court. Look for the red awning across the plaza.'],
   ['Tao','grove',1.7,29,1.7,14,'I follow the gold arrow to Pia. Press V to face it when the avenue bends.'],
@@ -17,6 +18,10 @@ export function createTravellers(root,groundY) {
     const [post,question,answer]=stories[name];
     return {post,question,answer,name,castId,line,x,z,length,dx:(endX-x)/length,dz:(endZ-z)/length,step:0};
   });
+  for(const [bossId,x,z,length] of [['city_echo',-1.55,27,8],['forest_echo',1.45,6,6]]) {
+    const def=getBossDef(bossId);
+    walkers.push({name:def.name.split(', ').pop(),bossId,def,x,z,dx:0,dz:1,length,step:0});
+  }
   let last;
   const crowd={walkers,near:null,update(t,p,hour){
     const dt=Math.max(0,Math.min(.1,t-(last??t)));
@@ -25,8 +30,8 @@ export function createTravellers(root,groundY) {
     if(!p) return;
     for(const w of walkers) {
       // Walk to a post at dusk and return at dawn, without teleporting.
-      const night=hour<6 || hour>=19;
-      const morning=hour>=6 && hour<9;
+      const night=!w.bossId && (hour<6 || hour>=19);
+      const morning=!w.bossId && hour>=6 && hour<9;
       const nightPost=w.name==='Tao'?w.length:0;
       const target=night?nightPost:morning?w.length-nightPost:w.returning?0:w.length;
       const at=w.step;
@@ -36,8 +41,9 @@ export function createTravellers(root,groundY) {
       const dist=Math.hypot(x-p.x,z-p.z);
       if (!w.loading && dist<38) {
         w.loading=true;
-        loadModel({castId:w.castId,visual:{}}).then(hero=>{
+        loadModel(w.def || {castId:w.castId,visual:{}}).then(hero=>{
           w.hero=hero;
+          if(w.bossId) hero.setPower?.(true);
           hero.root.visible=false;
           hero.root.traverse(o=>o.castShadow=false);
           root.add(hero.root);
@@ -55,7 +61,7 @@ export function createTravellers(root,groundY) {
       const model=w.hero.root;
       model.visible=dist<38;
       if (!model.visible) continue;
-      if (near) crowd.near=w;
+      if (near && (!crowd.near || !w.bossId)) crowd.near=w;
       model.position.set(x,y,z);
       model.rotation.y=near ? Math.atan2(p.x-x,p.z-z) : Math.atan2(w.dx,w.dz)+(forward?0:Math.PI);
       w.hero.animate(dt,{moving,moveSpeed:.7});
