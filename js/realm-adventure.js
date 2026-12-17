@@ -1,3 +1,4 @@
+import {encounters} from './realm-events.js';
 import {region} from './realm-soundscape.js';
 import {atlas} from './realm-atlas.js';
 import {collected,renderAwards} from './realm-awards.js';
@@ -625,6 +626,11 @@ async function startExplore() {
         if (loadingBar) loadingBar.style.transform = `scaleX(${Math.max(0.04, Math.min(1, amount))})`;
         if (loadingLabel) loadingLabel.textContent = text || 'Building the realm';
       }
+    });
+    world.encounters=encounters(world,$('event-status'),toast,amount=>{
+      progress.flags.eventsWon=(progress.flags.eventsWon||0)+1;
+      grantXp(amount);
+      toast('Event complete · +'+amount+' XP');
     });
     world.weather.mode=progress.flags.weather || world.weather.mode;
     world.cycle.mode=progress.flags.dayMode || world.cycle.mode;
@@ -1288,6 +1294,7 @@ function exploreFrame(now) {
   const dt = realDt;
   world.hollow.opened=!!progress.flags.echoJewel;
   world.update(now * 0.001, playerRoot.position);
+  world.encounters.update(dt,playerRoot.position,!tutorialSkipped(progress) || progress.flags.noEvents);
   world.cargo.update(dt);
   world.relaxTrees(camera.position, playerRoot.position);
   for (let i = energyBolts.length - 1; i >= 0; i--) {
@@ -1914,6 +1921,19 @@ function wireUi() {
     route.hidden = !(mode === 'explore' && world?.dojo && tutorialSkipped(progress) && world.practiceTarget(playerRoot.position) !== world.dojoDummy);
     const pier = $('pier-route');
     $('open-atlas').hidden=route.hidden;
+    const events=$('events-enabled'), start=$('start-event');
+    events.checked=!progress.flags.noEvents;
+    start.hidden=route.hidden || !events.checked;
+    if(!route.hidden) world.encounters.menu(start,playerRoot.position);
+    events.onchange=()=>{
+      progress.flags.noEvents=!events.checked;
+      progress=saveProgress(progress);
+      start.hidden=route.hidden || !events.checked;
+    };
+    start.onclick=()=>{
+      world.encounters.toggle(playerRoot.position);
+      closeMissions();
+    };
     const panel=$('travel-panel');
     panel.hidden=route.hidden;
     if(!panel.hidden) travelList(panel,progress,playerRoot.position,travelTo);

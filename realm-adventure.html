@@ -81,6 +81,7 @@
       </div>
       <h3 id="hud-mission-title">Mission</h3>
       <p id="hud-mission-summary">Explore the realm.</p>
+      <strong id="event-status" hidden style="color:#ffda78;font-size:12px"></strong>
     </section>
 
     <div class="hud-actions" id="hud-actions" hidden>
@@ -261,6 +262,8 @@
           <button id="open-atlas" type="button" class="secondary-button" hidden>World map · N</button>
           <details class="growth" id="travel-panel" hidden><summary>Fast travel</summary><div></div></details>
           <details class="growth"><summary>World settings</summary>
+            <label>World events <input type="checkbox" id="events-enabled"></label>
+            <button type="button" id="start-event">Start event</button>
             <label>Music <input type="range" id="realm-music" min="0" max="100" step="5"><output></output></label>
             <label>Ambience <input type="range" id="realm-ambience" min="0" max="100" step="5"><output></output></label>
             <label>Time of day <select id="realm-time"><option value="auto">Auto · 12 min cycle</option><option value="day">Noon</option><option value="dusk">Sunset</option><option value="night">Midnight</option></select></label>
@@ -338,6 +341,6 @@
       <button value="next" autofocus>Next →</button>
     </form>
   </dialog>
-  <script type="module" src="js/realm-adventure.js?v=music112"></script>
+  <script type="module" src="js/realm-adventure.js?v=events113"></script>
 </body>
 </html>
