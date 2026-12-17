@@ -49,7 +49,6 @@ export function createSkyCycle({root,scene,sky,sun,hemi,rim,lakeMat}) {
     }
   };
   const dayFill=hemi.color.clone(), offset=new T.Vector3();
-  lakeMat.uniforms.dayTint={value:sky.material.color};
-  lakeMat.fragmentShader='uniform vec3 dayTint;\n'+lakeMat.fragmentShader.replace('vec4(lake,1.)','vec4(lake*dayTint,1.)');
+  lakeMat.uniforms.dayTint.value=sky.material.color;
   return cycle;
 }

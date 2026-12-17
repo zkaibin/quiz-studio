@@ -51,6 +51,8 @@ with sync_playwright() as pw:
         ('plaza', 1024, 576, [0, 2.62, -6.68], [0, 1.7, -2]),
         ('portrait', 390, 844, [0, 2.62, -6.68], [0, 1.7, -2]),
         ('city', 1024, 576, [-9, 15, -13], [2, 3, 8]),
+        ('pier-water', 960, 540, [-44, 1.65, 49], [-32, .75, 59]),
+        ('shore', 960, 540, [-24, 2.25, 47], [-31, .12, 57]),
         ('lake', 1024, 576, [-13, 6, 28], [-38, 1, 48]),
     ]:
         shot, stats = page.evaluate('''([width, height, eye, aim]) => {
@@ -63,9 +65,14 @@ with sync_playwright() as pw:
           camera.lookAt(...aim);
           camera.updateProjectionMatrix();
           world.update(0, __realmDebug.playerRoot.position);
-          world.updateVisibility(camera);
+          const frame=renderer.info.render.frame;
+          world.updateVisibility(camera,renderer);
+          const reflectionCalls=renderer.info.render.frame===frame ? 0 : renderer.info.render.calls;
+          const reflectedFrame=renderer.info.render.frame;
+          world.updateVisibility(camera,renderer);
+          if(renderer.info.render.frame!==reflectedFrame) throw Error('Static reflection redrawn');
           renderer.render(scene,camera);
-          return [renderer.domElement.toDataURL().split(',')[1], renderer.info.render];
+          return [renderer.domElement.toDataURL().split(',')[1], {...renderer.info.render,reflectionCalls}];
         }''', [width, height, eye, aim])
         (out / (name+'.png')).write_bytes(base64.b64decode(shot))
         print(name, stats)
@@ -87,7 +94,7 @@ with sync_playwright() as pw:
               const times=[];
               for(let i=0;i<14;i++){
                 const t=performance.now();
-                world.updateVisibility(camera); renderer.render(scene,camera);
+                world.updateVisibility(camera,renderer); renderer.render(scene,camera);
                 gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
                 if(i>1) times.push(Math.round(performance.now()-t));
               }

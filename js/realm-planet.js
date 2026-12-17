@@ -14,12 +14,13 @@ import {terrainMaterial} from './realm-terrain.js';
 import {buildCave,cave} from './realm-cave.js';
 import {createTravellers} from './realm-travellers.js';
 import {createWeather} from './realm-weather.js';
-import {createSkyCycle} from './realm-sky.js';
+import {pierReflection} from './realm-reflection.js';
+import {createSkyCycle} from './realm-sky.js?water64';
 import {buildPier,onPier} from './realm-pier.js';
 import { buildWorkshop } from './realm-workshop.js';
 import { buildDojo, court } from './realm-dojo.js';
 import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?ridge63';
-import { terrainWindow, lakeMaterial } from './realm-graphics.js';
+import { terrainWindow, lakeMaterial } from './realm-graphics.js?water64';
 import { createCollisionWorld } from './realm-collision.js?phase2';
 
 export const REALM_LIGHTING = Object.freeze({
@@ -462,7 +463,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   root.add(ocean);
 
   // Major inland lakes
-  const lakeMat = lakeMaterial(sky.material.map, oceanTex, sky.rotation.y);
+  const lakeMat = lakeMaterial(sky.material.map, oceanTex, sky.rotation.y, heightGrid, WORLD_SIZE);
   const lakeSurfaces = [];
   for (const [lx, lz, r] of [[-32, 42, 26], [120, -60, 22], [-150, -20, 18]]) {
     const surface = sampleHeight(lx, lz) + (lx === -32 ? 0.48 : 0.15);
@@ -859,6 +860,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     shadow.position.y += .008;
     root.add(shadow);
   }
+  const mirror=pierReflection(pier.root,dock,lakeSurfaces[0].surface-.05,lakeMat.uniforms);
   const cycle=createSkyCycle({root,scene,sky,sun,hemi,rim,lakeMat});
   const weather=createWeather(root,scene,sky,sun,({x,y,z})=>
     (cave.inside(x,z) && y<caveFloor+5) ||
@@ -881,7 +883,8 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     tutorialRing, ringPost,
     trainingDummy, dojoDummy, workshop, pier,
     dojo: dojoDummy ? court : null,
-    updateVisibility(camera) {
+    updateVisibility(camera,renderer) {
+      mirror.update(renderer,camera);
       if (!dojoDummy) return;
       const {x,y,z} = camera.position;
       const visible = outdoors.visible;
@@ -1017,6 +1020,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       }
     },
     dispose() {
+      mirror.dispose();
       scene.remove(root);
       const textures = new Set(Object.values(maps));
       root.traverse((obj) => {
