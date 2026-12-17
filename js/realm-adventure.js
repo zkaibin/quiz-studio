@@ -8,17 +8,17 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?shade66';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?vault93';
+import { createRealmWorld, dominantBiome } from './realm-world.js?quay95';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
-import { runRealmBattle } from './realm-battle.js?finish84';
-import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?tide77';
+import { runRealmBattle } from './realm-battle.js?quay95';
+import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?quay95';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
   saveLastPosition
 } from './realm-progress.js?phase1';
 import {
   AVATAR_PRESETS, getAvatarPreset, buildPlayerDef, REALM_BOSSES, hydrateRoster
-} from './realm-roster.js?tide77';
+} from './realm-roster.js?quay95';
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
@@ -968,6 +968,8 @@ function nearChest() {
   return tutorialSkipped(progress) && world.cave.near(playerRoot.position,world.hollow.y);
 }
 function storyGoal(id) {
+  if(id==='quay_log' || id==='quay_duel') return {x:0,z:-80,label:id==='quay_log'?'Ferry log':'Gale Captain'};
+  if(id==='quay_signal') return {x:0,z:-107.8,label:'Lighthouse'};
   if(id==='tide_signal') {
     const nori=world.crowd.walkers.find(w=>w.name==='Nori');
     const pos=nori.hero?.root.position || nori;
@@ -993,6 +995,12 @@ function storyGoal(id) {
 
 function storyPrompt() {
   const id=progress.activeMissionId;
+  const p=playerRoot.position;
+  if(!world.rooms.active && Math.hypot(p.x,p.z+80,p.y-.66)<3.4) {
+    if(id==='quay_log') return 'Read the ferry log';
+    if(id==='quay_duel') return 'Duel the Gale Captain';
+  }
+  if(id==='quay_signal' && progress.flags.quayLight && world.rooms.near(p)?.door?.type==='vault') return 'Check the beacon';
   if(id==='tide_signal' && world.crowd.near?.name==='Nori') return 'Ask Nori about the echo';
   if(id==='tide_home' && nearLian()) return 'Give Lian the last note';
   if(id==='tide_duel' && playerRoot.position.distanceTo(world.markers.mountain_shrine.position)<5) return 'Duel the Tide Warden';
@@ -1010,6 +1018,12 @@ function playChapter() {
     advanceMission(mission);
   };
   switch (mission.id) {
+    case 'quay_log':
+      return roadTalk('Ferry log',mission.title,'The Gale Captain has trapped our boats beyond the reef. Send the all-clear from the striped lighthouse. The keeper left clues in the blue houses.','Find the tower',finish);
+    case 'quay_signal':
+      return roadTalk('Lighthouse',mission.title,'Three sails turn toward shore. A crimson flag cuts across their path. The Gale Captain is waiting on the ferry landing!','Defend the fleet',finish);
+    case 'quay_duel':
+      return beginBattle('gale_captain');
     case 'tide_signal':
       return roadTalk('Nori',mission.title,'I heard your bell. Then the lake rang back! The Tide Warden has taken the last note to the shrine. Guard her rush when the current turns.','Climb to the shrine',finish);
     case 'tide_duel':
@@ -1090,10 +1104,10 @@ function roomAction(action) {
 function tryInteract() {
   if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
+  if(!world.rooms.active && storyPrompt()) return playChapter();
   const room=world.rooms.near(playerRoot.position);
   if(room) return roomAction(room);
   if(world.rooms.active) return;
-  if (storyPrompt()) return playChapter();
   if (nearChest()) {
     if (progress.flags.echoJewel) return toast('You already found the Echo Jewel');
     return roadTalk('Echo Jewel','Echo Hollow','A blue jewel hums under the lid. A mountain shrine is etched into its face.','Take · 25 XP',()=>{
@@ -1442,7 +1456,7 @@ function exploreFrame(now) {
   const near = tutorialSkipped(progress) &&
     explorer.nearestMarker(explorer.getWorld().markers, 12);
   const room=world.rooms.near(playerRoot.position);
-  if(room || world.rooms.active) {
+  if((room && !storyPrompt()) || world.rooms.active) {
     els.prompt.hidden=!room;
     els.prompt.textContent=room?'E · '+room.label:'';
   } else if (inDojo && tutorialSkipped(progress)) {
@@ -1583,7 +1597,7 @@ async function beginBattle(bossId, spar = false, roaming = false) {
     if (mission && mission.id === progress.activeMissionId) {
       advanceMission(mission);
       if (!progress.activeMissionId) {
-        title.textContent = 'Realm cleared!';
+        title.textContent = bossId==='gale_captain'?'The fleet is home!':'Realm cleared!';
         body.textContent = `All ${MISSIONS.length} missions complete · ${progress.wins} victories · ${progress.xp} XP. Explore freely or challenge a rival again.`;
       }
     } else if (boss) {

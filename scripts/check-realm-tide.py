@@ -56,6 +56,6 @@ with sync_playwright() as w:
     arrive(-32,58,'last note')
     p.locator('#road-talk [value=next]').tap()
     p.wait_for_function("JSON.parse(localStorage.realmQuestProgress).xp===890",timeout=25000)
-    assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).activeMissionId===null")
+    assert p.evaluate("JSON.parse(localStorage.realmQuestProgress).activeMissionId==='quay_log'")
     assert not errors,errors
-    print('Free roam restored')
+    print('Coral Quay unlocked')

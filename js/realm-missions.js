@@ -137,6 +137,33 @@ const tideChapter=[
     "unlocks": null
   }
 ];
+const quayChapter=[
+  {
+    "id": "quay_log",
+    "title": "The Missing Fleet",
+    "summary": "Take the ferry in Missions and read the log on the Coral Quay landing.",
+    "kind": "story",
+    "xp": 25,
+    "unlocks": "quay_signal"
+  },
+  {
+    "id": "quay_signal",
+    "title": "Under the Lantern",
+    "summary": "Restore the beacon in the Tide Vault. Check the signal at the lighthouse door.",
+    "kind": "story",
+    "xp": 45,
+    "unlocks": "quay_duel"
+  },
+  {
+    "id": "quay_duel",
+    "title": "Break the Blockade",
+    "summary": "Challenge the Gale Captain on the Coral Quay landing.",
+    "kind": "story",
+    "bossId": "gale_captain",
+    "xp": 180,
+    "unlocks": null
+  }
+];
 function campaign(list) {
   const result=list.map(m=>({...m}));
   const peak=result.find(m=>m.id==='battle_peak');
@@ -148,6 +175,11 @@ function campaign(list) {
   if(bell && !result.some(m=>m.id==='tide_signal')) {
     bell.unlocks='tide_signal';
     result.push(...tideChapter.map(m=>({...m})));
+  }
+  const home=result.find(m=>m.id==='tide_home');
+  if(home && !result.some(m=>m.id==='quay_log')) {
+    home.unlocks='quay_log';
+    result.push(...quayChapter.map(m=>({...m})));
   }
   return result;
 }

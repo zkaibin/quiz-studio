@@ -313,6 +313,8 @@ export function resolveRealmCombat(a, b, fx, dt) {
 const patterns = {
   city_echo: {moves:['punch','kick','dash'], warning:.88, rest:1.1, title:'Phantom rush'},
   forest_echo: {moves:['kick','punch','special'], warning:.76, rest:.85, title:'Grove pulse'},
+  gale_captain: {moves:['special','dash','kick','punch'],warning:.8,rest:.78,title:'Crosswind'},
+  squall: {moves:['dash','punch','special','dash','kick'],warning:.61,rest:.48,title:'Squall'},
   tide_warden: {moves:['special','kick','dash','punch'], warning:.85, rest:.85, title:'Rising tide'},
   undertow: {moves:['dash','kick','special','kick'], warning:.62, rest:.54, title:'Undertow'},
   peak_echo: {moves:['dash','kick','special','punch'], warning:.62, rest:.65, title:'Summit storm'}
@@ -321,7 +323,8 @@ const patterns = {
 // The wind-up commits to one move. A hit interrupts it and opens a recovery window.
 export function updateCombatCpu(cpu, foe, bossId, dt) {
   const undertow=bossId==='tide_warden' && cpu.hp<=cpu.maxHp*.5;
-  const style = patterns[undertow?'undertow':bossId] || patterns.city_echo;
+  const squall=bossId==='gale_captain' && cpu.hp<=cpu.maxHp*.4;
+  const style = patterns[squall?'squall':undertow?'undertow':bossId] || patterns.city_echo;
   const state = cpu.tactics ??= {step:0, wait:0, wind:0, move:''};
   const input = cpu.input;
   for (const key in input) input[key]=false;
@@ -342,7 +345,7 @@ export function updateCombatCpu(cpu, foe, bossId, dt) {
     }
     input[state.move]=true;
     state.step++;
-    state.wait = (undertow || bossId==='peak_echo') && state.move==='dash' ? .12 : style.rest;
+    state.wait = (squall || undertow || bossId==='peak_echo') && state.move==='dash' ? .12 : style.rest;
     return '';
   }
   state.wait=Math.max(0,state.wait-dt);
@@ -508,6 +511,6 @@ export function createBattleFx(scene) {
   return { blast, flash, spark, number, update, dispose };
 }
 
-export {createBattleStage} from './realm-arena.js';
+export {createBattleStage} from './realm-arena.js?quay95';
 
 export const REALM_MATCH = { ROUND_TIME: 90 };

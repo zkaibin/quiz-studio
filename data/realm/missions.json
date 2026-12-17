@@ -128,6 +128,31 @@
       "summary": "Bring the last note to Lian at Lantern Pier.",
       "kind": "story",
       "xp": 40,
+      "unlocks": "quay_log"
+    },
+    {
+      "id": "quay_log",
+      "title": "The Missing Fleet",
+      "summary": "Take the ferry in Missions and read the log on the Coral Quay landing.",
+      "kind": "story",
+      "xp": 25,
+      "unlocks": "quay_signal"
+    },
+    {
+      "id": "quay_signal",
+      "title": "Under the Lantern",
+      "summary": "Restore the beacon in the Tide Vault. Check the signal at the lighthouse door.",
+      "kind": "story",
+      "xp": 45,
+      "unlocks": "quay_duel"
+    },
+    {
+      "id": "quay_duel",
+      "title": "Break the Blockade",
+      "summary": "Challenge the Gale Captain on the Coral Quay landing.",
+      "kind": "story",
+      "bossId": "gale_captain",
+      "xp": 180,
       "unlocks": null
     }
   ]

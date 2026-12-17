@@ -108,6 +108,31 @@
         "accent": "#ffcd68",
         "height": 1.7
       }
+    },
+    {
+      "id": "gale_captain",
+      "missionId": "quay_duel",
+      "title": "Gale Captain",
+      "characterId": "gale_captain",
+      "biome": "quay",
+      "position": {
+        "x": 0,
+        "z": -80
+      },
+      "blurb": "Guard the opening blast and watch for a low-health rush.",
+      "xpReward": 65,
+      "difficulty": "hard",
+      "hpMul": 1.35,
+      "visual": {
+        "model": "glb",
+        "glb": "assets/realm/cast/kael_voss.glb",
+        "figure": "masculine",
+        "hair": "#d6f4ed",
+        "outfit": "#8b243d",
+        "aura": "#ff963c",
+        "accent": "#ffcd68",
+        "height": 1.8
+      }
     }
   ]
 }

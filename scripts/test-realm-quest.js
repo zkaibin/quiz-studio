@@ -50,7 +50,7 @@ async function main() {
   assert(def.visual && def.name === 'Test', 'player def visual');
   assert(def.visual.figure === 'masculine', 'ember is masculine');
   assert(roster.buildPlayerDef({ presetId: 'lotus' }).visual.figure === 'feminine', 'lotus is feminine');
-  assert(roster.REALM_BOSSES.length === 4, 'four bosses');
+  assert(roster.REALM_BOSSES.length === 5, 'five bosses');
   const bossDef = roster.getBossDef(roster.REALM_BOSSES[0]);
   assert(bossDef.visual && bossDef.name, 'native boss def');
   assert(bossDef.name.includes('Mira Sol'), `street phantom hud names Mira Sol (${bossDef.name})`);
@@ -270,7 +270,7 @@ async function main() {
       assert(!/goku|saiyan|kame/i.test(JSON.stringify(raw.presets[0])), 'first preset has no borrowed marks');
       assert(raw.presets.some((p) => p.id === 'scout' && p.tag === 'Base'), 'json keeps base fallback');
     }
-    if (file === 'bosses.json') assert(raw.bosses.length === 4, 'bosses json count');
+    if (file === 'bosses.json') assert(raw.bosses.length === 5, 'bosses json count');
     if (file === 'world.json') {
       assert(raw.chunkSize > 0 && raw.markers.length >= 6, 'world json streaming fields');
       const lakeDock = raw.markers.find((m) => m.id === 'lake_dock');

@@ -136,6 +136,31 @@ const FALLBACK_PRESETS = [
   }
 ];
 
+const captain={
+  "id": "gale_captain",
+  "missionId": "quay_duel",
+  "title": "Gale Captain",
+  "characterId": "gale_captain",
+  "biome": "quay",
+  "position": {
+    "x": 0,
+    "z": -80
+  },
+  "blurb": "Guard the opening blast and watch for a low-health rush.",
+  "xpReward": 65,
+  "difficulty": "hard",
+  "hpMul": 1.35,
+  "visual": {
+    "model": "glb",
+    "glb": "assets/realm/cast/kael_voss.glb",
+    "figure": "masculine",
+    "hair": 14087405,
+    "outfit": 9118781,
+    "aura": 16750140,
+    "accent": 16764264,
+    "height": 1.8
+  }
+};
 const warden={
   "id": "tide_warden",
   "missionId": "tide_duel",
@@ -219,14 +244,15 @@ const FALLBACK_BOSSES = [
 ];
 
 export let AVATAR_PRESETS = FALLBACK_PRESETS.map((p) => ({ ...p, visual: { ...p.visual } }));
-export let REALM_BOSSES = [...FALLBACK_BOSSES,warden].map((b) => ({ ...b, position: { ...b.position }, visual: { ...b.visual } }));
+export let REALM_BOSSES = [...FALLBACK_BOSSES,warden,captain].map((b) => ({ ...b, position: { ...b.position }, visual: { ...b.visual } }));
 
 export function hydrateRoster({ avatars, bosses } = {}) {
   if (Array.isArray(avatars) && avatars.length) {
     AVATAR_PRESETS = avatars.map((p) => ({ ...p, visual: { ...p.visual } }));
   }
   if (Array.isArray(bosses) && bosses.length) {
-    REALM_BOSSES = (bosses.some(b=>b.id===warden.id)?bosses:[...bosses,warden]).map((b) => ({
+    const missing=[warden,captain].filter(extra=>!bosses.some(b=>b.id===extra.id));
+    REALM_BOSSES = [...bosses,...missing].map((b) => ({
       ...b,
       position: { ...(b.position || {}) },
       visual: { ...(b.visual || {}) }

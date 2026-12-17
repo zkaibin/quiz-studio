@@ -3,6 +3,7 @@ import {mergeGeometries} from './vendor/three/BufferGeometryUtils.js';
 import {canvasTexture,lcg} from './city-gfx.js';
 
 const themes = {
+  quay:['#134471','#47bcd4','#ffdfa1','#46878e','#22707e','#103755'],
   city: ['#504886','#ff9572','#ffe4a1','#ac7860','#672f37','#231e42'],
   forest: ['#102e48','#44897f','#ffe9ad','#649389','#25595c','#102f3e'],
   mountain: ['#18376b','#80a1da','#ffd8be','#8398bf','#444f82','#272e54']
@@ -24,6 +25,16 @@ function panorama(biome) {
     for(let i=0;i<150;i++) {
       c.fillStyle='rgba(255,244,209,'+rand()*.28+')';
       c.beginPath(); c.ellipse(rand()*2048,300+rand()*280,35+rand()*142,1+rand()*4,0,0,tau); c.fill();
+    }
+    if(biome==='quay') {
+      c.fillStyle='#208894';
+      c.fillRect(0,526,2048,498);
+      for(let i=0;i<1400;i++) {
+        const x=rand()*2048;
+        c.fillStyle=Math.abs(x-1036)<rand()*110?'#ffdb8e88':'#8fead766';
+        c.fillRect(x,526+rand()*230,3+rand()*48,1+rand()*2);
+      }
+      return;
     }
     for(const [layer,color] of [far,mid,near].entries()) {
       const base=561+layer*48;
@@ -68,7 +79,7 @@ function panorama(biome) {
 
 function courtyard(biome) {
   const rand=lcg(438);
-  const wood=biome==='forest';
+  const wood=biome==='forest' || biome==='quay';
   return canvasTexture(1024,1024,c=>{
     const dy=wood?23:74;
     c.fillStyle='#403740'; c.fillRect(0,0,1024,1024);
@@ -142,7 +153,12 @@ function scenery(biome) {
   for(const side of [-1,1]) {
     for(let i=0;i<5;i++) {
       const x=side*(4.8+i*4), z=-13-rand()*6;
-      if(biome==='city') {
+      if(biome==='quay') {
+        const h=3+rand()*3;
+        box(x,h/2-1,z,.1,h,.1,wood);
+        add(new T.ConeGeometry(1.3,h*.86,4).scale(1,1,.18),x+.18,h/2-.85,z,i%2?0xffcb83:0xfff1d5);
+        box(x,-.8,z,3.1,.7,1.1,wood);
+      } else if(biome==='city') {
         const h=3+rand()*4;
         box(x,h/2-3,z,3.9,h,3,0x975652);
         add(new T.ConeGeometry(3.4,1.8,4).rotateY(Math.PI/4),x,h-2.1,z,dark);
@@ -162,7 +178,7 @@ function scenery(biome) {
         add(new T.ConeGeometry(1.45,(h+6)*.35,6),x,h-(h+6)*.175,z,0xeffaff);
       }
     }
-    if (biome!=='forest') {
+    if (biome!=='forest' && biome!=='quay') {
       const x=side*3.65;
       box(x,1.9,-11,.5,6.6,.5,wood);
       for(const y of [.4,3.4,4.7]) box(x,y,-11,.65,.2,.65,gold);
@@ -171,7 +187,7 @@ function scenery(biome) {
       lantern(x-side*.69,3.66,-11);
     }
   }
-  if(biome!=='forest'){
+  if(biome!=='forest' && biome!=='quay'){
     box(0,4.21,-11,10,.29,.52,wood);
     box(0,4.97,-11,11,.46,.95,dark);
     box(0,4.72,-11,11,.09,1,gold);
