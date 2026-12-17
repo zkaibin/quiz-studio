@@ -83,6 +83,31 @@
         "height": 1.78,
         "build": "athletic"
       }
+    },
+    {
+      "id": "tide_warden",
+      "missionId": "tide_duel",
+      "title": "Tide Warden",
+      "characterId": "tide_warden",
+      "biome": "mountain",
+      "position": {
+        "x": 18,
+        "z": 90
+      },
+      "blurb": "A guardian drawn from the lake by the mountain bell.",
+      "xpReward": 60,
+      "difficulty": "hard",
+      "hpMul": 1.3,
+      "visual": {
+        "model": "glb",
+        "glb": "assets/realm/cast/tide.glb",
+        "figure": "feminine",
+        "hair": "#b3efff",
+        "outfit": "#30327c",
+        "aura": "#39dfeb",
+        "accent": "#ffcd68",
+        "height": 1.7
+      }
     }
   ]
 }

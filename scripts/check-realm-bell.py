@@ -43,6 +43,6 @@ with sync_playwright() as w:
         p.wait_for_function('xp=>JSON.parse(localStorage.realmQuestProgress).xp===xp',arg=xp)
         print(prompt,xp)
     saved=p.evaluate('JSON.parse(localStorage.realmQuestProgress)')
-    assert saved['activeMissionId'] is None and saved['inventory']==['echo-jewel']
+    assert saved['activeMissionId']=='tide_signal' and saved['inventory']==['echo-jewel']
     assert len(saved['completedMissions'])==11 and not errors,errors
     print('Chapter complete')

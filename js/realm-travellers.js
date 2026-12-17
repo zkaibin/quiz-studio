@@ -1,7 +1,7 @@
 import {loadModel} from './realm-cast.js?shade66';
 
 // Walk the open avenues, stopping to look at the player or rest at each end.
-import {getBossDef} from './realm-roster.js?cast2';
+import {getBossDef} from './realm-roster.js?tide77';
 const routes=[
   ['Sora','ember',-1.7,10,-1.7,23,'Jun tests new targets at Sun Court. Look for the red awning across the plaza.'],
   ['Tao','grove',1.7,29,1.7,14,'I follow the gold arrow to Pia. Press V to face it when the avenue bends.'],

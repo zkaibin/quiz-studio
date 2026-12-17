@@ -6,17 +6,17 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?shade66';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?cargo76';
+import { createRealmWorld, dominantBiome } from './realm-world.js?tide77';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?turn1';
-import { runRealmBattle } from './realm-battle.js?arena67';
-import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?bell55';
+import { runRealmBattle } from './realm-battle.js?tide77';
+import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?tide77';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
   saveLastPosition
 } from './realm-progress.js?phase1';
 import {
   AVATAR_PRESETS, getAvatarPreset, buildPlayerDef, REALM_BOSSES, hydrateRoster
-} from './realm-roster.js?cast2';
+} from './realm-roster.js?tide77';
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
@@ -963,6 +963,13 @@ function nearChest() {
   return tutorialSkipped(progress) && world.cave.near(playerRoot.position,world.hollow.y);
 }
 function storyGoal(id) {
+  if(id==='tide_signal') {
+    const nori=world.crowd.walkers.find(w=>w.name==='Nori');
+    const pos=nori.hero?.root.position || nori;
+    return {x:pos.x,z:pos.z,label:'Nori'};
+  }
+  if(id==='tide_home') return {x:-32+world.pier.keeper.position.x,z:60,label:'Lian'};
+  if(id==='tide_duel') return {...world.markers.mountain_shrine.position,label:'Tide Warden'};
   if (id==='bell_rumor') {
     const sora=world.crowd.walkers[0];
     const pos=sora.hero?.root.position || sora;
@@ -981,6 +988,9 @@ function storyGoal(id) {
 
 function storyPrompt() {
   const id=progress.activeMissionId;
+  if(id==='tide_signal' && world.crowd.near?.name==='Nori') return 'Ask Nori about the echo';
+  if(id==='tide_home' && nearLian()) return 'Give Lian the last note';
+  if(id==='tide_duel' && playerRoot.position.distanceTo(world.markers.mountain_shrine.position)<5) return 'Duel the Tide Warden';
   if (id==='bell_rumor' && world.crowd.near?.name==='Sora') return 'Talk to Sora';
   if (id==='bell_jewel' && nearChest()) return 'Read the carving';
   if (id==='bell_keeper' && nearLian()) return 'Ask about the bell';
@@ -995,6 +1005,15 @@ function playChapter() {
     advanceMission(mission);
   };
   switch (mission.id) {
+    case 'tide_signal':
+      return roadTalk('Nori',mission.title,'I heard your bell. Then the lake rang back! The Tide Warden has taken the last note to the shrine. Guard her rush when the current turns.','Climb to the shrine',finish);
+    case 'tide_duel':
+      return beginBattle('tide_warden');
+    case 'tide_home':
+      return roadTalk('Lian',mission.title,'There it is. The note that carries across the water. Look, the ferry lights are coming through the mist!','Sound the bell',()=>{
+        sfx.bell();
+        finish();
+      });
     case 'bell_rumor':
       return roadTalk('Sora',mission.title,'The mountain bell fell silent after your duel. Without it, the ferry loses its way in fog. Look for a carving inside Echo Hollow.','Investigate',finish);
     case 'bell_jewel':
@@ -1498,6 +1517,7 @@ async function beginBattle(bossId, spar = false, roaming = false) {
   } else if (outcome.result === 'win') {
     title.textContent = 'Victory';
     body.textContent = `You defeated ${outcome.foeName}. The realm grows stronger with you.`;
+    if(bossId==='tide_warden') body.textContent='The Warden returns the last note. Carry it to Lian at Lantern Pier.';
     const boss = REALM_BOSSES.find((b) => b.id === bossId);
     const mission = MISSIONS.find((m) => m.bossId === bossId);
     progress.wins += 1;

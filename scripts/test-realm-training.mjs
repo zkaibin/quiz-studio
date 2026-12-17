@@ -19,14 +19,15 @@ assert.ok(!late.complete);
 
 import {updateCombatCpu} from '../js/realm-combat.js';
 for (const [boss,expected] of Object.entries({
-  city_echo:'punch kick dash', forest_echo:'kick punch special', peak_echo:'dash kick special punch'
+  city_echo:'punch kick dash', forest_echo:'kick punch special', peak_echo:'dash kick special punch',
+  tide_warden:'special kick dash punch', lowTide:'dash kick special kick'
 })) {
   for (const fps of [20,60]) {
-    const cpu={input:{},x:1,alive:true,stamina:100,cooldown:{}};
+    const cpu={hp:boss==='lowTide'?45:100,maxHp:100,input:{},x:1,alive:true,stamina:100,cooldown:{}};
     const moves=[];
     let warned=false;
     for (let i=0;i<fps*12;i++) {
-      const cue=updateCombatCpu(cpu,{x:0},boss,1/fps);
+      const cue=updateCombatCpu(cpu,{x:0},boss==='lowTide'?'tide_warden':boss,1/fps);
       if (cue.includes('Guard!')) warned=true;
       const attack=['punch','kick','dash','special'].find(k=>cpu.input[k]);
       if (attack) {

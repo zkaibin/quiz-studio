@@ -110,12 +110,44 @@ const chapter = [
     "targetId": "mountain_shrine"
   }
 ];
+const tideChapter=[
+  {
+    "id": "tide_signal",
+    "title": "The Second Echo",
+    "summary": "Find Nori on the western dock.",
+    "kind": "story",
+    "xp": 25,
+    "unlocks": "tide_duel"
+  },
+  {
+    "id": "tide_duel",
+    "title": "Keeper of the Current",
+    "summary": "Face the Tide Warden at the mountain shrine.",
+    "kind": "story",
+    "bossId": "tide_warden",
+    "xp": 160,
+    "unlocks": "tide_home"
+  },
+  {
+    "id": "tide_home",
+    "title": "Light the Way Home",
+    "summary": "Bring the last note to Lian at Lantern Pier.",
+    "kind": "story",
+    "xp": 40,
+    "unlocks": null
+  }
+];
 function campaign(list) {
   const result=list.map(m=>({...m}));
   const peak=result.find(m=>m.id==='battle_peak');
   if (peak && !result.some(m=>m.id==='bell_rumor')) {
     peak.unlocks=chapter[0].id;
     result.push(...chapter.map(m=>({...m})));
+  }
+  const bell=result.find(m=>m.id==='bell_ring');
+  if(bell && !result.some(m=>m.id==='tide_signal')) {
+    bell.unlocks='tide_signal';
+    result.push(...tideChapter.map(m=>({...m})));
   }
   return result;
 }

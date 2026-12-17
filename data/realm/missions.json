@@ -102,8 +102,33 @@
       "summary": "Sound the bell at the mountain shrine.",
       "kind": "story",
       "xp": 60,
-      "unlocks": null,
+      "unlocks": "tide_signal",
       "targetId": "mountain_shrine"
+    },
+    {
+      "id": "tide_signal",
+      "title": "The Second Echo",
+      "summary": "Find Nori on the western dock.",
+      "kind": "story",
+      "xp": 25,
+      "unlocks": "tide_duel"
+    },
+    {
+      "id": "tide_duel",
+      "title": "Keeper of the Current",
+      "summary": "Face the Tide Warden at the mountain shrine.",
+      "kind": "story",
+      "bossId": "tide_warden",
+      "xp": 160,
+      "unlocks": "tide_home"
+    },
+    {
+      "id": "tide_home",
+      "title": "Light the Way Home",
+      "summary": "Bring the last note to Lian at Lantern Pier.",
+      "kind": "story",
+      "xp": 40,
+      "unlocks": null
     }
   ]
 }

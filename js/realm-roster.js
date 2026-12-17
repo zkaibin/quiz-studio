@@ -136,6 +136,31 @@ const FALLBACK_PRESETS = [
   }
 ];
 
+const warden={
+  "id": "tide_warden",
+  "missionId": "tide_duel",
+  "title": "Tide Warden",
+  "characterId": "tide_warden",
+  "biome": "mountain",
+  "position": {
+    "x": 18,
+    "z": 90
+  },
+  "blurb": "A guardian drawn from the lake by the mountain bell.",
+  "xpReward": 60,
+  "difficulty": "hard",
+  "hpMul": 1.3,
+  "visual": {
+    "model": "glb",
+    "glb": "assets/realm/cast/tide.glb",
+    "figure": "feminine",
+    "hair": 11792383,
+    "outfit": 3158652,
+    "aura": 3792875,
+    "accent": 16764264,
+    "height": 1.7
+  }
+};
 const FALLBACK_BOSSES = [
   {
     id: 'city_echo',
@@ -194,14 +219,14 @@ const FALLBACK_BOSSES = [
 ];
 
 export let AVATAR_PRESETS = FALLBACK_PRESETS.map((p) => ({ ...p, visual: { ...p.visual } }));
-export let REALM_BOSSES = FALLBACK_BOSSES.map((b) => ({ ...b, position: { ...b.position }, visual: { ...b.visual } }));
+export let REALM_BOSSES = [...FALLBACK_BOSSES,warden].map((b) => ({ ...b, position: { ...b.position }, visual: { ...b.visual } }));
 
 export function hydrateRoster({ avatars, bosses } = {}) {
   if (Array.isArray(avatars) && avatars.length) {
     AVATAR_PRESETS = avatars.map((p) => ({ ...p, visual: { ...p.visual } }));
   }
   if (Array.isArray(bosses) && bosses.length) {
-    REALM_BOSSES = bosses.map((b) => ({
+    REALM_BOSSES = (bosses.some(b=>b.id===warden.id)?bosses:[...bosses,warden]).map((b) => ({
       ...b,
       position: { ...(b.position || {}) },
       visual: { ...(b.visual || {}) }

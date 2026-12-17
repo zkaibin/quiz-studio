@@ -291,12 +291,15 @@ export function resolveRealmCombat(a, b, fx, dt) {
 const patterns = {
   city_echo: {moves:['punch','kick','dash'], warning:.88, rest:1.1, title:'Phantom rush'},
   forest_echo: {moves:['kick','punch','special'], warning:.76, rest:.85, title:'Grove pulse'},
+  tide_warden: {moves:['special','kick','dash','punch'], warning:.85, rest:.85, title:'Rising tide'},
+  undertow: {moves:['dash','kick','special','kick'], warning:.62, rest:.54, title:'Undertow'},
   peak_echo: {moves:['dash','kick','special','punch'], warning:.62, rest:.65, title:'Summit storm'}
 };
 
 // The wind-up commits to one move. A hit interrupts it and opens a recovery window.
 export function updateCombatCpu(cpu, foe, bossId, dt) {
-  const style = patterns[bossId] || patterns.city_echo;
+  const undertow=bossId==='tide_warden' && cpu.hp<=cpu.maxHp*.5;
+  const style = patterns[undertow?'undertow':bossId] || patterns.city_echo;
   const state = cpu.tactics ??= {step:0, wait:0, wind:0, move:''};
   const input = cpu.input;
   for (const key in input) input[key]=false;
@@ -317,7 +320,7 @@ export function updateCombatCpu(cpu, foe, bossId, dt) {
     }
     input[state.move]=true;
     state.step++;
-    state.wait = bossId==='peak_echo' && state.move==='dash' ? .12 : style.rest;
+    state.wait = (undertow || bossId==='peak_echo') && state.move==='dash' ? .12 : style.rest;
     return '';
   }
   state.wait=Math.max(0,state.wait-dt);
