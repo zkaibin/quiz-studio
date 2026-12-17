@@ -74,7 +74,7 @@ export function computeCameraFollow({
       : openCalm > 0.4
         ? (liftGap > 18 ? 2.2 : 1)
         : (hyperBlend > 0.85 ? 1.6 : (liftGap > 12 ? 4.5 : 1));
-  const followBase = nextSnap > 0 ? 1 : Math.min(1, delta * followRate * liftBoost);
+  const followBase = nextSnap > 0 ? 1 : -Math.expm1(-delta * followRate * liftBoost);
   // Mild mid-speed cap — heading is road-assisted now; don't under-follow into lag sway.
   let follow = followBase;
   if (nextSnap <= 0) {

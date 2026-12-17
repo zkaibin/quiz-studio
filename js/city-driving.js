@@ -1,3 +1,4 @@
+import { chassisSpring, createResolutionController, pedalResponse, steeringResponse } from './city-drive-response.js';
 import * as THREE from './vendor/three/three.module.min.js';
 import { CARS, UPGRADES, MAX_UPGRADE_LEVEL, defaultUpgrades, upgradeCost, computeStats, maxSteerAngle, buildCarModel } from './city-cars.js';
 import { createGarageStore } from './city-garage.js';
@@ -30,7 +31,7 @@ import {
   describeClaimOutcome,
   describeClaimFailure
 } from './city-driving-results.js';
-import { createFixedTimestep } from './city-driving-sim.js';
+import { createFixedTimestep, DEFAULT_MAX_STEPS } from './city-driving-sim.js';
 import {
   normalizeDriveMode,
   resolveDriveMode,
@@ -66,7 +67,8 @@ import {
 (() => {
   const mount = document.getElementById('city-scene');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  const resolution = createResolutionController(window.devicePixelRatio, matchMedia('(pointer: coarse)').matches);
+  renderer.setPixelRatio(resolution.ratio);
   renderer.setSize(mount.clientWidth, mount.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1102,7 +1104,10 @@ import {
   let hasStarted = false;
   let prevSpeed = 0;
   let accelSmooth = 0;
-  let rollSmooth = 0;
+  let throttle = 0;
+  let brakePressure = 0;
+  const rollSpring = chassisSpring();
+  const pitchSpring = chassisSpring();
   let impactShake = 0;
   let impactCool = 0;
   // Camera suspension: smoothed speed for blend + spring-damped shake (no high-freq random jitter).
@@ -2610,6 +2615,9 @@ import {
     tyreSlip = 0;
     surfaceMu = 1;
     simClock.reset();
+    throttle = brakePressure = accelSmooth = 0;
+    rollSpring.reset();
+    pitchSpring.reset();
     driveTelemetry.clear();
     camSpeedSmooth = 0;
     camShakeVel.set(0, 0, 0);
@@ -2804,11 +2812,15 @@ import {
 
   function animate(now) {
     requestAnimationFrame(animate);
-    const frameDelta = THREE.MathUtils.clamp((now - lastTime) / 1000, 0, 0.05);
+    const elapsed = now - lastTime;
+    if (!running && elapsed < (hasStarted ? 100 : 1000 / 24)) return;
+    const frameDelta = THREE.MathUtils.clamp(elapsed / 1000, 0, simClock.dt * DEFAULT_MAX_STEPS);
     lastTime = now;
     lastPad = gamepad.sample();
     if (!globeOverlay.classList.contains('hidden')) return;
     if (running) {
+      const newRatio = resolution.sample(elapsed);
+      if (newRatio !== null) renderer.setPixelRatio(newRatio);
       // Clear per-frame project caches before the sim burst.
       if (typeof raceTrack?.beginFrame === 'function') raceTrack.beginFrame();
       // Fixed 60Hz physics; camera/HUD present once on the render clock.
@@ -2887,21 +2899,23 @@ import {
     // Down / S brakes while rolling forwards, then engages reverse gear once the car has stopped (free roam only)
     let braking = driving ? isPressed('brake') || (reverse && (!freeActive || speed > 0.4)) || (gas && speed < -0.1) : true;
     const powered = (gas && !braking) || (reverse && freeActive && !braking);
+    throttle = pedalResponse(throttle, powered, delta, 0.14);
+    brakePressure = pedalResponse(brakePressure, braking, delta, 0.075);
     if (gas && !braking) {
       const ratio = Math.min(1, speed / stats.top);
       // Near redline, keep a little shove so the posted top speed is reachable.
       const pull = ratio > 0.92 ? Math.max(0.12, 1 - ratio * ratio) : (1 - ratio * ratio);
-      speed += stats.accel * pull * delta;
+      speed += stats.accel * throttle * pull * delta;
     } else if (reverse && freeActive && !braking) {
       const ratio = Math.min(1, -speed / revTop);
-      speed -= stats.accel * 0.5 * (1 - ratio * ratio) * delta;
+      speed -= stats.accel * throttle * 0.5 * (1 - ratio * ratio) * delta;
     }
     // Under power, only light aero so cars can actually hit their top speed; coast/brake keep full drag.
     // Match racing aero above ~180 km/h so free roam doesn't hunt top speed harder than the circuit.
     const aero = (isRace() || (freeActive && Math.abs(speed) > 50)) ? 0.00018 : 0.00028;
     const drag = powered
       ? (speed * speed * aero) * delta
-      : (0.6 + speed * speed * 0.0016) * delta + (braking ? stats.brake * delta : 0);
+      : (0.6 + speed * speed * 0.0016) * delta + brakePressure * stats.brake * delta;
     speed = speed > 0 ? Math.max(0, speed - drag) : Math.min(0, speed + drag);
     speed = THREE.MathUtils.clamp(speed, freeActive ? -revTop : 0, stats.top * (altitude > 1 ? 1.08 : 1));
 
@@ -2909,7 +2923,7 @@ import {
     let input = driving ? steerAxis() : 0;
     // Match circuit: ignore stick noise from mid-speed so Pacejka doesn't weave the chase aim.
     if (freeActive && Math.abs(speed) > 18 && Math.abs(input) < 0.1) input = 0;
-    steerInput = THREE.MathUtils.lerp(steerInput, input, Math.min(1, delta * 10));
+    steerInput = steeringResponse(steerInput, input, speed, delta);
     const free = freeActive;
     // One steer curve for every mode — same car + tire upgrades → same driving feel.
     const maxSteer = maxSteerAngle(speed, stats.handling);
@@ -2946,7 +2960,7 @@ import {
       const align = Math.atan2(Math.sin(hit.heading - heading), Math.cos(hit.heading - heading));
       steerTarget = THREE.MathUtils.clamp(align * 0.7, -maxSteer * 1.5, maxSteer * 1.5);
     }
-    const steerSnap = Math.abs(input) > 0.05 ? 9 : 6;
+    const steerSnap = Math.abs(input) > 0.05 ? 9 : 11;
     steer = THREE.MathUtils.lerp(steer, steerTarget, Math.min(1, delta * steerSnap));
     if (!free && ((heading >= headingLimit && steer > 0) || (heading <= -headingLimit && steer < 0))) steer *= 0.5;
 
@@ -3476,13 +3490,8 @@ import {
     const slipRoll = openStreetRide && Math.abs(speed) > 18
       ? 0
       : THREE.MathUtils.clamp(tyreState.latVel * 0.012, -0.06, 0.06);
-    rollSmooth = THREE.MathUtils.lerp(
-      rollSmooth,
-      THREE.MathUtils.clamp(turnRate * speed * 0.0016 + slipRoll, -0.07, 0.07),
-      Math.min(1, delta * 6)
-    );
-    // Open-city asphalt is flat — skip slope pitch (was a residual bob source).
-    const groundPitch = 0;
+    const lean = THREE.MathUtils.clamp(turnRate * speed * 0.0019 + slipRoll, -0.07, 0.07);
+    const pitch = THREE.MathUtils.clamp(accelSmooth * 0.0021, -0.06, 0.05);
     if (freeActive && isPlanet()) {
       // No chassis pitch/roll on the globe — leaning around the origin lifts two wheels off the road.
       if (carModel) { carModel.rotation.z = 0; carModel.rotation.x = 0; }
@@ -3492,11 +3501,12 @@ import {
       if (hyperFree) {
         // Snap flat like the race chassis — lingering pitch lerp still reads as bounce at 230+.
         player.rotation.set(0, -heading, 0);
-        rollSmooth = 0;
+        rollSpring.reset();
+        pitchSpring.reset();
         accelSmooth = 0;
       } else {
-        player.rotation.z = -rollSmooth;
-        player.rotation.x = THREE.MathUtils.clamp(accelSmooth * 0.0016 + groundPitch, -0.06, 0.05);
+        player.rotation.z = -rollSpring.step(lean, delta);
+        player.rotation.x = pitchSpring.step(pitch, delta);
       }
     }
     if (carModel.userData.tail) carModel.userData.tail.emissiveIntensity = (driving ? (isPressed('brake') || (isPressed('reverse') && speed > 0.4)) : true) ? 3.2 : (route.night ? 1.3 : 0.8);

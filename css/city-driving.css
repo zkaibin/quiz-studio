@@ -787,7 +787,7 @@ html:-webkit-full-screen body {
 }
 #start-drive { flex: none; margin: 0; width: 100%; }
 #start-drive:hover { background: #ff946a; }
-.city-game:has(#welcome:not(.hidden)) :is(.hud, .location-tag, #hint) { display: none; }
+.city-game:has(#welcome:not(.hidden)) :is(.hud, .location-tag, #hint, #minimap) { display: none; }
 #welcome.overlay {
   padding: max(54px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
     max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
@@ -839,3 +839,8 @@ html:-webkit-full-screen body {
   .touch-controls button.down { background: #ff794b; color: #142733; }
 }
 #hint { bottom: 68px; max-width: 90%; white-space: normal; text-align: center; background: #0b212de6; padding: 8px 14px; border-radius: 9px; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .city-game.is-playing :is(.minimap, .trip-bar) {
+    top: calc(94px + env(safe-area-inset-top, 0px));
+  }
+}
