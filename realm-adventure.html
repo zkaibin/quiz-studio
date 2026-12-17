@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css?v=sky51">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=town53">
   <script type="importmap">
   {
     "imports": {
@@ -277,6 +277,14 @@
     </section>
   </main>
 
+  <dialog id="road-talk" aria-labelledby="road-name" aria-describedby="road-line">
+    <form method="dialog">
+      <div><span id="road-role">Traveller</span><h2 id="road-name"></h2></div>
+      <p id="road-line"></p>
+      <button value="later">Leave</button>
+      <button value="next" autofocus>Thanks</button>
+    </form>
+  </dialog>
   <dialog id="lian-talk" aria-labelledby="lian-name" aria-describedby="lian-line">
     <form method="dialog">
       <div><span>Lantern Pier · Keeper</span><h2 id="lian-name">Lian</h2></div>
@@ -305,6 +313,6 @@
       <button value="next" autofocus>Next →</button>
     </form>
   </dialog>
-  <script type="module" src="js/realm-adventure.js?v=rain52"></script>
+  <script type="module" src="js/realm-adventure.js?v=town53"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
 import {loadModel} from './realm-cast.js?motion1';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?rain52';
+import { createRealmWorld, dominantBiome } from './realm-world.js?town53';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?dojo1';
 import { runRealmBattle } from './realm-battle.js?gear44';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
@@ -938,10 +938,20 @@ function talkToJun() {
   });
 }
 
+function roadTalk(name,role,line,action='Thanks',accept=()=>{}) {
+  $('road-name').textContent=name;
+  $('road-role').textContent=role;
+  $('road-line').textContent=line;
+  $('road-talk').querySelector('[value=next]').textContent=action;
+  speak($('road-talk'),accept);
+}
+
 function tryInteract() {
   if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
   if (nearLian()) return talkToLian();
+  const traveller=world.crowd.near;
+  if (tutorialSkipped(progress) && traveller) return roadTalk(traveller.name,'Traveller',traveller.line);
   if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
     if (tutorialSkipped(progress)) beginBattle('city_echo', true);
     return;
@@ -1261,6 +1271,9 @@ function exploreFrame(now) {
   } else if (nearJun()) {
     els.prompt.hidden = false;
     els.prompt.textContent = 'E · Talk to Jun';
+  } else if (tutorialSkipped(progress) && world.crowd.near) {
+    els.prompt.hidden=false;
+    els.prompt.textContent='E · Talk to '+world.crowd.near.name;
   } else if (near) {
     els.prompt.hidden = false;
     els.prompt.textContent = `E · ${near.marker?.userData?.label || 'Interact'}`;
@@ -1479,7 +1492,7 @@ function hideBootError() {
 function wireUi() {
   // Keep Space, E and movement keys inside the native dialog while it has focus.
   for (const event of ['keydown','keyup']) {
-    for (const dialog of [$('guide-talk'), $('jun-talk'), $('lian-talk')]) dialog.addEventListener(event, e => { if (e.currentTarget.open) e.stopPropagation(); });
+    for (const dialog of [$('guide-talk'), $('jun-talk'), $('lian-talk'), $('road-talk')]) dialog.addEventListener(event, e => { if (e.currentTarget.open) e.stopPropagation(); });
   }
   $('play-now')?.addEventListener('click', async () => {
     unlockAudio();

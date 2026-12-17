@@ -10,6 +10,7 @@ import {
   buildIndustrialYard,
   buildDockKit
 } from './realm-three-live.js';
+import {createTravellers} from './realm-travellers.js';
 import {createWeather} from './realm-weather.js';
 import {createSkyCycle} from './realm-sky.js';
 import {buildPier,onPier} from './realm-pier.js';
@@ -842,7 +843,9 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const weather=createWeather(root,scene,sky,sun,({x,y,z})=>
     (court.contains(x,z) && y<dojoFloor+4.5) ||
     (Math.abs(x+32)<5 && Math.abs(z-60)<3 && y<pier.root.position.y+3.5),dominantBiome);
+  const crowd=createTravellers(dojoDummy?outdoors:root,groundY);
   const api = {
+    crowd,
     weather,
     cycle,
     size: WORLD_SIZE,
@@ -921,6 +924,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       return { x: x * s, z: z * s };
     },
     update(t, focus) {
+      crowd.update(t,focus);
       pier.update(t,focus);
       if (focus) {
         const floor = groundY(focus.x, focus.z);
