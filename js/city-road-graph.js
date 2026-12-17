@@ -248,8 +248,8 @@ export function pointOnEdge(graph, edge, t, laneOffset = 0) {
   const hx = Math.sin(edge.heading);
   const hz = -Math.cos(edge.heading);
   // Lateral: right-hand perpendicular.
-  const lx = hz;
-  const lz = -hx;
+  const lx = -hz;
+  const lz = hx;
   return {
     x: x + lx * laneOffset,
     z: z + lz * laneOffset,

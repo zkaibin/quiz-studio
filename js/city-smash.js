@@ -334,7 +334,7 @@ export function createCars({ root, effects, stats, rand = Math.random }) {
 
   function update(dt, player) {
     const live = cars.filter((c) => c.parked !== true && c.chunkKey === null).length;
-    if (live < TARGET_TRAFFIC) {
+    if (wraps() && live < TARGET_TRAFFIC) {
       const car = make(pickType(rand, false), false);
       car.model.visible = false;
       car.state = 'idle';

@@ -1559,10 +1559,12 @@ import {
     return controls.brake || keys.has(' ') || !!lastPad.brake;
   }
 
+  let sirenBeat=-1;
   function bootLivingCity() {
     cityFlow.clear();
     roadGraph = null;
     signalController = null;
+    freeCity.setSignals(null);
     if (isPlanet()) {
       cityFlow.setActive(false);
       return;
@@ -1576,6 +1578,8 @@ import {
       roadGraph = buildGridRoadGraph(city);
       cityFlow.setGraph(roadGraph, {
         drive: city.drive || 'left',
+        coastal:mode==='open'&&!city.wrap,
+        rushHour:mode==='open'&&document.getElementById('rush-hour').checked,
         wrap: city.wrap ? SIZE : 0
       });
     } else {
@@ -1583,6 +1587,7 @@ import {
       return;
     }
     signalController = createSignalController(roadGraph);
+    freeCity.setSignals(signalController);
     cityFlow.setActive(true);
     const px = isPlanet() ? mapX : player.position.x;
     const pz = isPlanet() ? mapZ : player.position.z;
@@ -1594,6 +1599,7 @@ import {
     cityFlow.setActive(false);
     roadGraph = null;
     signalController = null;
+    freeCity.setSignals(null);
   }
 
   function showViolation(label) {
@@ -2186,6 +2192,11 @@ import {
     if (signalController) signalController.setTime(clock);
     if (cityFlow.ready && phase === 'drive' && altitude < 1.5) {
       cityFlow.update(delta, { x: px, z: pz, signals: signalController });
+      const beat=Math.floor(clock*2);
+      if(cityFlow.patrolDistance<90&&beat!==sirenBeat){
+        audio.siren(1-cityFlow.patrolDistance/90,beat%2);
+        sirenBeat=beat;
+      }
       collisionCooldown = Math.max(0, collisionCooldown - delta);
       if (collisionCooldown === 0) {
         const hit = cityFlow.findCollision(px, pz, heading);
@@ -2214,7 +2225,10 @@ import {
       } else {
         onRoad = isDrivable(px, pz);
         const road = nearestRoad(px, pz, currentCity());
-        roadHeading = road?.heading ?? null;
+        // Bidirectional road. Determine lawful direction from the lane side.
+        const lateral=(px-road.centerX)*Math.cos(road.heading)+(pz-road.centerZ)*Math.sin(road.heading);
+        roadHeading=Math.abs(lateral)<1||inPlaza(px,pz)?null:
+          road.heading+((lateral<0)===(currentCity().drive==='left')?0:Math.PI);
       }
       const node = roadGraph ? nearestGraphNode(roadGraph, px, pz, 30) : null;
       const event = stepTrafficRules({
@@ -2225,11 +2239,16 @@ import {
         heading,
         speed,
         delta,
+        speedLimit: !realActive&&pz< -14&&!inPlaza(px,pz)?33.34:22,
         nearestNode: node,
         onRoad,
         roadHeading
       });
-      if (event) showViolation(event.label);
+      if(event){
+        const caught=cityFlow.patrolDistance<80;
+        if(caught) ruleTracker.scorePenalty+=2;
+        showViolation(caught?'Patrol · '+event.label+' · extra −2':event.label);
+      }
     }
     if (!realActive) {
       // Stream once per sim step so smash/mission see current props; animate stays on present.
@@ -2806,11 +2825,13 @@ import {
   });
 
   pauseButton.addEventListener('click', togglePause);
+  document.getElementById('city-horn').addEventListener('click',()=>audio.horn());
   window.addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLSelectElement) return;
     const key = event.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
     keys.add(key);
+    if(key==='h'&&!event.repeat&&phase==='drive') audio.horn();
     if (key === 'p' && hasStarted) togglePause();
     if (key === 'c') cycleCamera();
     if (key === 'm') {

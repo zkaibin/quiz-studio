@@ -535,7 +535,7 @@ export function createWorld({ scene, renderer }) {
     parent.add(g);
   }
 
-  function addTrafficSignals(parent, z, drive = 'left', arrows = true) {
+  function addTrafficSignals(parent, z, drive = 'left', arrows = true, bulbs = M) {
     for (const side of [-1, 1]) {
       const x = side * 11.5;
       cyl(parent, M.pole, x, 0, z, 0.1, 6.6);
@@ -543,16 +543,16 @@ export function createWorld({ scene, renderer }) {
       for (const lane of side < 0 ? [-5.3, -1.77] : [1.77, 5.3]) {
         const head = new THREE.Group();
         head.position.set(lane, 6.0, z);
-        head.rotation.y = side < 0 ? 0 : Math.PI;
+        head.rotation.y = (side < 0)===(drive==='left') ? 0 : Math.PI;
         box(head, M.dark, 0, 0, 0, 0.36, 1.05, 0.3);
         box(head, M.dark, 0, 0.62, 0.1, 0.5, 0.06, 0.34);
-        mesh(head, shared.cyl, M.tlRed, 0, 0.33, 0.16, 0.12, 0.06, 0.12).rotation.x = Math.PI / 2;
-        mesh(head, shared.cyl, M.tlAmber, 0, 0, 0.16, 0.12, 0.06, 0.12).rotation.x = Math.PI / 2;
-        mesh(head, shared.cyl, M.tlGreen, 0, -0.33, 0.16, 0.12, 0.06, 0.12).rotation.x = Math.PI / 2;
+        mesh(head, shared.cyl, bulbs.tlRed, 0, 0.33, 0.16, 0.12, 0.06, 0.12).rotation.x = Math.PI / 2;
+        mesh(head, shared.cyl, bulbs.tlAmber, 0, 0, 0.16, 0.12, 0.06, 0.12).rotation.x = Math.PI / 2;
+        mesh(head, shared.cyl, bulbs.tlGreen, 0, -0.33, 0.16, 0.12, 0.06, 0.12).rotation.x = Math.PI / 2;
         parent.add(head);
       }
       box(parent, M.dark, x - side * 0.2, 2.3, z + 0.3, 0.3, 0.45, 0.3);
-      box(parent, M.tlGreen, x - side * 0.2, 2.4, z + 0.46, 0.18, 0.18, 0.02);
+      box(parent, bulbs.walk || M.tlGreen, x - side * 0.2, 2.4, z + 0.46, 0.18, 0.18, 0.02);
       box(parent, M.signGreen, x - side * 0.2, 1.4, z - 0.25, 0.14, 0.2, 0.12);
     }
     // Keep zebra / stop lines flush with asphalt (parent may already sit on a hill).

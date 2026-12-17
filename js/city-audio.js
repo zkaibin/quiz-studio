@@ -12,6 +12,7 @@ export function createCityAudio() {
       setMuted() {},
       update() {},
       impact() {},
+      horn() {}, siren() {},
       beep() {},
       go() {},
       dispose() {}
@@ -252,6 +253,8 @@ export function createCityAudio() {
     setMuted,
     update,
     impact,
+    horn(){ tone(350,0.42,'triangle',0.18); tone(440,0.42,'triangle',0.15); },
+    siren(level,high){ tone(high?960:650,0.58,'sine',0.085*level,high?-320:320); },
     beep,
     go,
     dispose

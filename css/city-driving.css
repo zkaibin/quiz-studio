@@ -871,3 +871,9 @@ html:-webkit-full-screen body {
   color: #143841;
   font: inherit;
 }
+#open-start-label label { white-space: nowrap; }
+#rush-hour { accent-color: #d96f50; vertical-align: middle; }
+@media(max-width: 520px) {
+  #open-start-label:not([hidden]) { flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+  #open-start-label select { flex-basis: 100%; order: 1; }
+}

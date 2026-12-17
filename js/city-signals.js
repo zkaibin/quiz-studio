@@ -2,8 +2,8 @@
  * Intersection signal phases + soft traffic-rule enforcement for the player.
  */
 
-const CYCLE = 18; // seconds full cycle
-const GREEN = 9;
+const CYCLE = 40; // seconds full cycle
+const GREEN = 16;
 const AMBER = 2.2;
 // remainder = red
 
@@ -29,29 +29,36 @@ export function createSignalController(graph) {
     }
   }
 
+  function localTime(nodeId,approachHeading=0){
+    const ns=Math.abs(Math.cos(approachHeading))>=Math.abs(Math.sin(approachHeading));
+    return (_now+(offsets.get(nodeId)||0)+(ns?0:CYCLE/2))%CYCLE;
+  }
+
+  function crossingAt(id,heading){
+    const local=localTime(id,heading);
+    // Wait for vehicles to clear, then walk between opposite pavements.
+    const trip=Math.floor((_now+(offsets.get(id)||0)+(Math.abs(Math.cos(heading))<0.7?CYCLE/2:0))/CYCLE);
+    const progress=Math.min(1,Math.max(0,(local-21)/17));
+    return trip%2?1-progress:progress;
+  }
+
   function phaseAt(nodeId, approachHeading = 0) {
     if (!offsets.has(nodeId)) return 'green';
-    const t = (performanceNow() + offsets.get(nodeId)) % CYCLE;
-    const ns = Math.abs(Math.cos(approachHeading)) >= Math.abs(Math.sin(approachHeading));
-    // ns group green first half; ew group green second half.
-    const local = ns ? t : (t + CYCLE * 0.5) % CYCLE;
+    const local=localTime(nodeId,approachHeading);
     if (local < GREEN) return 'green';
     if (local < GREEN + AMBER) return 'amber';
     return 'red';
   }
 
   let _now = 0;
-  function performanceNow() {
-    return _now;
-  }
 
   function setTime(clock) {
-    _now = (Number(clock) || 0) * 1000;
+    _now = (Number(clock) || 0);
   }
 
   return {
     setTime,
-    phaseAt,
+    phaseAt,crossingAt,
     get size() { return offsets.size; }
   };
 }
@@ -74,6 +81,7 @@ export function resetRuleTracker(rules) {
   rules.lastViolation = null;
   rules.flash = 0;
   rules.scorePenalty = 0;
+  rules._redCool=rules._wrongAcc=rules._speedAcc=0;
   return rules;
 }
 

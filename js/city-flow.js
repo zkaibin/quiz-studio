@@ -2,7 +2,8 @@
  * Living traffic on a road graph for open / real city modes.
  * Agents path along edges, gap-keep, and recycle outside a player bubble.
  */
-import * as THREE from './vendor/three/three.module.min.js';
+import {coastRoad,coastLength,coastPose} from './city-coast.js';
+import {equipTraffic} from './city-traffic-lights.js';
 import { buildVehicle, disposeVehicle, VEHICLE_TYPES } from './city-vehicles.js';
 import {
   nearestGraphNode,
@@ -37,12 +38,22 @@ function wrapCoord(v, size) {
 export function createCityFlow({ scene, rand = Math.random }) {
   const agents = [];
   let graph = null;
+  let nodeIds=[];
   let driveSide = 'left';
   let wrapSize = 0;
   let active = false;
   const BUBBLE = 520;
-  const KEEP = 380;
-  const TARGET_COUNT = 28;
+  let coast=false, rush=false, time=0, serial=0;
+  let siren=Infinity;
+  const targets=()=>rush?42:26;
+  function vehicle(type,patrol){
+    const colors=VEHICLE_TYPES[type].colors;
+    const model=buildVehicle(type,patrol?0xf6f8fb:colors[Math.floor(rand()*colors.length)]);
+    const lights=equipTraffic(model,patrol);
+    lights(false,0,time);
+    scene.add(model);
+    return {model,lights,patrol};
+  }
 
   function laneOffset() {
     // Left-hand: drive on the left of centre (negative lateral in our +right convention).
@@ -58,9 +69,13 @@ export function createCityFlow({ scene, rand = Math.random }) {
     agents.length = 0;
   }
 
-  function setGraph(next, { drive = 'left', wrap = 0 } = {}) {
+  function setGraph(next, { drive = 'left', wrap = 0, coastal=false, rushHour=false } = {}) {
     clear();
     graph = next;
+    nodeIds=graph?[...graph.nodes.keys()]:[];
+    serial=0;
+    coast=coastal;
+    rush=rushHour;
     driveSide = drive || 'left';
     wrapSize = wrap || 0;
     active = !!(graph && graph.nodes.size > 4);
@@ -76,7 +91,7 @@ export function createCityFlow({ scene, rand = Math.random }) {
   function spawnNear(px, pz) {
     if (!graph) return null;
     // Prefer a random node inside the bubble.
-    const ids = [...graph.nodes.keys()];
+    const ids = nodeIds;
     let node = null;
     for (let attempt = 0; attempt < 12; attempt++) {
       const cand = graph.nodes.get(ids[Math.floor(rand() * ids.length)]);
@@ -93,24 +108,27 @@ export function createCityFlow({ scene, rand = Math.random }) {
 
     const edge = pickForwardEdge(node, rand() * Math.PI * 2, rand);
     if (!edge) return null;
-    const type = pickWeighted(rand, TYPE_WEIGHTS);
+    const patrol=serial%17===5;
+    const type = patrol?'sedan':pickWeighted(rand, TYPE_WEIGHTS);
     const info = VEHICLE_TYPES[type];
-    const color = info.colors[Math.floor(rand() * info.colors.length)];
-    const model = buildVehicle(type, color);
-    scene.add(model);
+
     const cruise = (info.speed?.[0] || 12) + rand() * ((info.speed?.[1] || 18) - (info.speed?.[0] || 12));
     const t = rand() * 0.7;
     const lane = laneOffset();
     const pose = pointOnEdge(graph, edge, t, lane);
+    if(Math.hypot(px-pose.x,pz-pose.z)>BUBBLE || Math.hypot(px-pose.x,pz-pose.z)<30 ||
+       agents.some(o=>Math.hypot(o.x-pose.x,o.z-pose.z)<13)) return null;
+    serial++;
+    const {model,lights}=vehicle(type,patrol);
     model.position.set(pose.x, 0, pose.z);
     model.rotation.y = -pose.heading;
     const agent = {
-      model,
+      model,lights,patrol,
       type,
       edge,
       t,
       lane,
-      cruise: cruise * 0.85,
+      cruise: cruise * (rush?0.62:0.85),
       speed: cruise * 0.7,
       heading: pose.heading,
       x: pose.x,
@@ -127,7 +145,77 @@ export function createCityFlow({ scene, rand = Math.random }) {
 
   function ensurePopulation(px, pz) {
     if (!active || !graph) return;
-    while (agents.length < TARGET_COUNT) spawnNear(px, pz);
+    const road=coast&&pz<0?coastRoad(px,pz):null;
+    const highway=road&&!road.spur&&road.dist<45;
+    const count=highway?(rush?22:14):0;
+    // A player can fly over water or start outside the graph. Always bound retries.
+    // Keep a small highway reserve while leaving a full downtown bubble.
+    const cap=targets()+(highway?Math.min(6,count):0);
+    const missing=cap-agents.length;
+    let needed=count-agents.filter(a=>a.highway).length;
+    if(needed<=0&&coast&&pz<=-260) return;
+    for(let tries=0;tries<Math.min(60,missing*3)&&agents.length<cap;tries++){
+      if(needed>0){
+        if(spawnCoast(road.s)) needed--;
+      }else if(!coast||pz> -260) spawnNear(px,pz);
+      else break;
+    }
+  }
+
+  function spawnCoast(origin){
+    const s=origin+(rand()-0.5)*900;
+    const dir=rand()<0.5?-1:1;
+    if(s<12||s>coastLength-12||Math.abs(origin-s)<38||
+       agents.some(o=>o.highway&&o.dir===dir&&Math.abs(o.s-s)<26)) return false;
+    const patrol=serial++%14===3;
+    const type=patrol?'sedan':pickWeighted(rand,TYPE_WEIGHTS);
+    const fleet=vehicle(type,patrol);
+    const cruise=(patrol?37:VEHICLE_TYPES[type].speed[0]+rand()*9)*(rush?1:1.27);
+    const side=(driveSide==='left'?-1:1)*dir;
+    const lane=side*10;
+    const a={...fleet,type,s,dir,side,highway:true,lane,goal:lane,cruise,speed:cruise,
+      cooldown:0,turn:0,halfLen:fleet.model.userData.halfLen,halfWidth:fleet.model.userData.halfWidth};
+    placeCoast(a);
+    agents.push(a);
+    return true;
+  }
+
+  function placeCoast(a){
+    const p=coastPose(a.s,a.lane);
+    a.x=p.x; a.z=p.z;
+    a.heading=p.heading+(a.dir<0?Math.PI:0);
+    a.model.position.set(p.x,p.y,p.z);
+    a.model.rotation.set(Math.atan(p.grade*a.dir),-a.heading,0,'YXZ');
+  }
+
+  function advanceCoast(a,dt){
+    let ahead=Infinity, leader=null;
+    const other=a.side*(Math.abs(a.goal)>7?4:10);
+    let clear=true;
+    for(const b of agents){
+      if(!b.highway||b===a||b.dir!==a.dir) continue;
+      const gap=(b.s-a.s)*a.dir;
+      const inLane=lane=>Math.abs(b.goal-lane)<3||Math.abs(b.lane-lane)<3;
+      if(inLane(other)&&gap> -24&&gap<34) clear=false;
+      if((inLane(a.goal)||inLane(a.lane))&&gap>0&&gap<ahead){
+        ahead=gap; leader=b;
+      }
+    }
+    a.cooldown=Math.max(0,a.cooldown-dt);
+    const pass=leader&&ahead<54&&leader.speed<a.cruise-2;
+    if(clear&&!a.cooldown&&a.goal===a.lane&&(Math.abs(a.goal)>7?pass:!pass)){
+      a.goal=other;
+      a.turn=0.55;
+      a.cooldown=4;
+    }
+    const turn=Math.sign(a.goal-a.lane);
+    a.turn=Math.max(0,a.turn-dt);
+    if(!a.turn) a.lane+=turn*Math.min(Math.abs(a.goal-a.lane),dt*3.5);
+    const target=leader?Math.min(a.cruise,Math.max(0,leader.speed+(ahead-12-a.speed*0.6)*0.7)):a.cruise;
+    a.lights(target<a.speed-0.5,turn*a.dir,time);
+    a.speed+=Math.max(-9*dt,Math.min(4*dt,target-a.speed));
+    a.s+=a.dir*Math.min(a.speed*dt,Math.max(0,ahead-10));
+    placeCoast(a);
   }
 
   function recycleFar(px, pz) {
@@ -137,7 +225,7 @@ export function createCityFlow({ scene, rand = Math.random }) {
       let dz = a.z - pz;
       dx = wrapDelta(dx, wrapSize);
       dz = wrapDelta(dz, wrapSize);
-      if (Math.hypot(dx, dz) > BUBBLE + 80) {
+      if ((a.highway&&(a.s<=0||a.s>=coastLength))||Math.hypot(dx, dz) > BUBBLE + 80) {
         scene.remove(a.model);
         disposeVehicle(a.model);
         agents.splice(i, 1);
@@ -163,21 +251,22 @@ export function createCityFlow({ scene, rand = Math.random }) {
     a.wait = Math.max(0, a.wait - delta);
     const gap = gapAhead(a);
     let target = a.cruise;
-    if (gap < 14) target = Math.min(target, Math.max(0, (gap - 4) * 1.1));
+    if (gap < 24) target = Math.min(target, Math.max(0, (gap - 9) * 1.1));
     if (gap < 5) target = 0;
 
-    // Approach signal at destination node.
-    if (signals && a.t > 0.72) {
-      const light = signals.phaseAt?.(a.edge.to, a.edge.heading);
-      if (light && (light === 'red' || light === 'amber')) {
-        target = Math.min(target, a.t > 0.9 ? 0 : target * 0.25);
-        if (a.t > 0.92 && light === 'red') a.wait = Math.max(a.wait, 0.2);
-      }
-    }
+    // Commit once across the stop line. Keep the zebra crossing clear.
+    const remaining=(1-a.t)*a.edge.length;
+    const line=(coast?35:Math.min(9,a.edge.length*0.2))+a.halfLen;
+    const light=signals?.phaseAt(a.edge.to,a.edge.heading);
+    const stopping=remaining>=line-0.01&&(light==='red'||light==='amber');
+    if(stopping) target=Math.min(target,Math.sqrt(10*Math.max(0,remaining-line)));
     if (a.wait > 0) target = 0;
 
+    a.lights(target<a.speed-0.2||a.speed<0.4,0,time);
     a.speed += Math.sign(target - a.speed) * Math.min(Math.abs(target - a.speed), 6 * delta);
-    const dist = a.speed * delta;
+    const move=Math.min(a.speed*delta,Math.max(0,gap-a.halfLen-5));
+    const dist=stopping?Math.min(move,Math.max(0,remaining-line)):move;
+    if(dist<move) a.speed=0;
     const len = Math.max(4, a.edge.length);
     a.t += dist / len;
 
@@ -185,16 +274,6 @@ export function createCityFlow({ scene, rand = Math.random }) {
       a.t -= 1;
       const node = graph.nodes.get(a.edge.to);
       if (!node) { a.t = 0.5; break; }
-      // Signal hard stop — wait for green before leaving the junction.
-      if (signals) {
-        const light = signals.phaseAt?.(node.id, a.edge.heading);
-        if (light === 'red') {
-          a.t = 0.98;
-          a.speed = 0;
-          a.wait = 0.4;
-          break;
-        }
-      }
       const next = pickForwardEdge(node, a.heading, rand, a.edge.from);
       if (!next) break;
       a.edge = next;
@@ -212,7 +291,13 @@ export function createCityFlow({ scene, rand = Math.random }) {
   function update(delta, { x = 0, z = 0, signals = null } = {}) {
     if (!active || !graph) return;
     recycleFar(x, z);
-    for (const a of agents) advanceAgent(a, delta, signals);
+    time+=delta;
+    siren=Infinity;
+    for(const a of agents){
+      if(a.highway) advanceCoast(a,delta);
+      else advanceAgent(a,delta,signals);
+      if(a.patrol) siren=Math.min(siren,Math.hypot(a.x-x,a.z-z));
+    }
   }
 
   /** Simple circle vs AABB-ish player collision. */
@@ -238,10 +323,12 @@ export function createCityFlow({ scene, rand = Math.random }) {
     if (!agent) return;
     agent.speed *= 0.3;
     agent.cooldown = 1.2;
+    if(agent.highway) return;
     agent.t = Math.max(0, agent.t - 0.04);
   }
 
   return {
+    get patrolDistance(){ return siren; },
     get agents() { return agents; },
     get ready() { return active && !!graph; },
     setGraph,

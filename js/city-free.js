@@ -215,6 +215,9 @@ export function createFreeCity({ scene, kit }) {
     const z0 = 24 + rand() * (P - 48);
     const ped = kit.addPedestrian(parent, side * (12.2 + rand() * 2), z0, rand);
     ped.userData.ped.z0 = z0;
+    if(!currentCity().wrap&&chunk.peds.length===0){
+      ped.userData.ped.crossing=parent.rotation.y;
+    }
     ped.userData.id = `${chunk.i},${chunk.j}:p${chunk.n++}`;
     if (broken.has(ped.userData.id)) { parent.remove(ped); return; }
     chunk.peds.push(ped);
@@ -565,7 +568,7 @@ export function createFreeCity({ scene, kit }) {
         // Seat on the hill once via the lift pass below — do not also set y=crossY or zebra/stop
         // lines float a full hill-height above the asphalt.
         const f = frame(g, avenueX(i, j * P, city) - i * P, 0, yaw);
-        kit.addTrafficSignals(f, face - 0.8, city.drive, false);
+        kit.addTrafficSignals(f, face - 0.8, city.drive, false,lenses[Math.abs(Math.sin(yaw))>0.5?1:0]);
       } else {
         kit.addTrafficSignals(frame(g, 0, 0, yaw), FACE - 0.8, city.drive, !city.planet);
       }
@@ -587,6 +590,9 @@ export function createFreeCity({ scene, kit }) {
     }
     if (!wrap) buildQuay(g, i, j);
     mergeStatics(g, chunk.ranges);
+    chunk.bulbs=g.children.filter(o=>o.material?.userData.signal)
+      .map(mesh=>({mesh,...mesh.material.userData.signal}));
+    syncSignals(chunk);
     g.updateMatrixWorld(true);
     root.add(g);
     return chunk;
@@ -685,6 +691,25 @@ export function createFreeCity({ scene, kit }) {
   }
 
   let updateCoast;
+  let controller=null;
+  // Temporary material identities keep each approach batched separately.
+  const lenses=[0,Math.PI/2].map(yaw=>Object.fromEntries(
+    ['tlRed','tlAmber','tlGreen','walk'].map(key=>{
+      const mat=M.tlGreen.clone();
+      mat.userData.signal={yaw,key};
+      return [key,mat];
+    })));
+  const lit={tlRed:M.red.clone(),tlAmber:M.amber,tlGreen:M.tlGreen};
+  lit.tlRed.emissive.setHex(0xff1100);
+  lit.tlRed.emissiveIntensity=2;
+  function syncSignals(chunk){
+    for(const {mesh,yaw,key} of chunk.bulbs){
+      const phase=controller?.phaseAt(chunk.key,yaw)||'green';
+      const walk=controller?.crossingAt(chunk.key,yaw)||0;
+      mesh.material=key==='walk'?(walk>0&&walk<1?M.tlGreen:lit.tlRed):
+        key.slice(2).toLowerCase()===phase?lit[key]:M.dark;
+    }
+  }
   function update(px, pz, time, budget = 1, alt = 0) {
     if (!currentCity().wrap) {
       updateCoast ??= createCoast(root,kit,currentCity(),asphaltMat);
@@ -773,11 +798,21 @@ export function createFreeCity({ scene, kit }) {
     }
     for (const chunk of chunks.values()) {
       if (distanceTo(chunk.i, chunk.j, px, pz) > 150) continue;
+      syncSignals(chunk);
       for (const ped of chunk.peds) {
         const p = ped.userData.ped;
         const zMin = 24; const span = P - 48;
         ped.position.z = zMin + ((((p.z0 - zMin + p.dir * p.speed * time) % span) + span) % span);
-        const swing = Math.sin(time * p.speed * 4.5 + p.phase) * 0.7;
+        let walking=true;
+        if(controller&&p.crossing!=null){
+          const u=controller.crossingAt(chunk.key,p.crossing);
+          walking=u>0&&u<1;
+          const x=15*(2*u-1);
+          ped.rotation.y=x>=ped.position.x?Math.PI/2:-Math.PI/2;
+          ped.position.x=x;
+          ped.position.z=blockFace()-4;
+        }
+        const swing = walking?Math.sin(time * p.speed * 4.5 + p.phase) * 0.7:0;
         ped.position.y = SIDEWALK_Y + Math.abs(swing)*0.055;
         ped.rotation.z = swing*0.045;
         p.legs[0].rotation.x = swing; p.legs[1].rotation.x = -swing;
@@ -926,6 +961,7 @@ export function createFreeCity({ scene, kit }) {
     interact,
     animate,
     stats,
+    setSignals(value){controller=value;},
     trafficHeights: () => cars.debugHeights(),
     root,
     roadSurface: asphaltMat,
