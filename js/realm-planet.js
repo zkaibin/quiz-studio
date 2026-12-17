@@ -720,6 +720,33 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     tip.rotation.x = Math.PI;
     group.add(tip);
     group.userData = { id, label, x, z, ...extra, beam, orb, ring, tip, beamH };
+    if (id==='mountain_shrine') {
+      const frame=new THREE.Group();
+      const cedar=new THREE.MeshLambertMaterial({color:0xa33724});
+      const gold=new THREE.MeshBasicMaterial({color:0xf3b752});
+      const bar=(dx,dy,w,h,d,material)=>{
+        const part=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+        part.position.set(dx,dy,0);
+        frame.add(part);
+      };
+      for(const side of [-1,1]) {
+        bar(side*1.62,1.6,.32,5.5,.42,cedar);
+        for(const height of [.38,3.25,4.05]) bar(side*1.62,height,.4,.15,.5,gold);
+        collision.addBox(x+side*1.62,z,.32,.42,4.5,group.position.y);
+      }
+      bar(0,3.7,4.65,.42,.65,cedar);
+      bar(0,4.34,5.1,.22,.85,gold);
+      bar(0,4.6,5.3,.35,1,new THREE.MeshLambertMaterial({color:0x17434c}));
+      group.add(collapseToMaterials(frame));
+      const profile=[[.92,-1.86],[.96,-1.72],[.83,-1.63],[.66,-.65],[.56,-.4],[.18,-.25],[.12,0]];
+      const bell=new THREE.Mesh(new THREE.LatheGeometry(profile.map(v=>new THREE.Vector2(...v)),24),
+        new THREE.MeshStandardMaterial({color:0xd5943f,emissive:0x4c2408,side:THREE.DoubleSide}));
+      bell.position.y=3.55;
+      group.add(bell);
+      group.userData.bell=bell;
+      beam.scale.y=.12;
+      beam.position.y=4.95;
+    }
     if (isGuide) addGuidePerson(group);
     root.add(group);
     markers[id] = group;
@@ -974,6 +1001,10 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
         relic.position.y = sampleHeight(relic.position.x, relic.position.z) + 1.3 + Math.sin(t * 2 + relic.position.x) * 0.2;
       }
       for (const m of Object.values(markers)) {
+        if (m.userData.bell && m.userData.rung) {
+          const elapsed=t-m.userData.rung;
+          m.userData.bell.rotation.z=.45*Math.exp(-elapsed)*Math.sin(10*elapsed);
+        }
         const orb = m.userData.orb || m.children[2];
         const tip = m.userData.tip || m.children[3];
         const ring = m.userData.ring || m.children[0];

@@ -70,7 +70,40 @@
       "bossId": "peak_echo",
       "biome": "mountain",
       "xp": 140,
-      "unlocks": null
+      "unlocks": "bell_rumor"
+    },
+    {
+      "id": "bell_rumor",
+      "title": "The Silent Bell",
+      "summary": "Find Sora on the capital avenue.",
+      "kind": "story",
+      "xp": 20,
+      "unlocks": "bell_jewel"
+    },
+    {
+      "id": "bell_jewel",
+      "title": "Voice in the Stone",
+      "summary": "Read the crystal chest at Echo Hollow.",
+      "kind": "story",
+      "xp": 30,
+      "unlocks": "bell_keeper"
+    },
+    {
+      "id": "bell_keeper",
+      "title": "Lantern Song",
+      "summary": "Ask Lian at Lantern Pier about the jewel.",
+      "kind": "story",
+      "xp": 35,
+      "unlocks": "bell_ring"
+    },
+    {
+      "id": "bell_ring",
+      "title": "The Mountain Answers",
+      "summary": "Sound the bell at the mountain shrine.",
+      "kind": "story",
+      "xp": 60,
+      "unlocks": null,
+      "targetId": "mountain_shrine"
     }
   ]
 }

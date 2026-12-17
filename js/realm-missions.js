@@ -74,11 +74,56 @@ const FALLBACK_MISSIONS = [
   }
 ];
 
-export let MISSIONS = FALLBACK_MISSIONS.map((m) => ({ ...m }));
+// Upgrade cached content packs and completed saves without resetting the first seven missions.
+const chapter = [
+  {
+    "id": "bell_rumor",
+    "title": "The Silent Bell",
+    "summary": "Find Sora on the capital avenue.",
+    "kind": "story",
+    "xp": 20,
+    "unlocks": "bell_jewel"
+  },
+  {
+    "id": "bell_jewel",
+    "title": "Voice in the Stone",
+    "summary": "Read the crystal chest at Echo Hollow.",
+    "kind": "story",
+    "xp": 30,
+    "unlocks": "bell_keeper"
+  },
+  {
+    "id": "bell_keeper",
+    "title": "Lantern Song",
+    "summary": "Ask Lian at Lantern Pier about the jewel.",
+    "kind": "story",
+    "xp": 35,
+    "unlocks": "bell_ring"
+  },
+  {
+    "id": "bell_ring",
+    "title": "The Mountain Answers",
+    "summary": "Sound the bell at the mountain shrine.",
+    "kind": "story",
+    "xp": 60,
+    "unlocks": null,
+    "targetId": "mountain_shrine"
+  }
+];
+function campaign(list) {
+  const result=list.map(m=>({...m}));
+  const peak=result.find(m=>m.id==='battle_peak');
+  if (peak && !result.some(m=>m.id==='bell_rumor')) {
+    peak.unlocks=chapter[0].id;
+    result.push(...chapter.map(m=>({...m})));
+  }
+  return result;
+}
+export let MISSIONS = campaign(FALLBACK_MISSIONS);
 
 export function hydrateMissions(packMissions) {
   if (Array.isArray(packMissions) && packMissions.length) {
-    MISSIONS = packMissions.map((m) => ({ ...m }));
+    MISSIONS = campaign(packMissions);
   }
   return MISSIONS;
 }

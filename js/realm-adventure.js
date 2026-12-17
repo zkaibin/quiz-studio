@@ -6,10 +6,10 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
 import {loadModel} from './realm-cast.js?motion1';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?cave54';
+import { createRealmWorld, dominantBiome } from './realm-world.js?bell55';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?cave54';
-import { runRealmBattle } from './realm-battle.js?gear44';
-import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
+import { runRealmBattle } from './realm-battle.js?bell55';
+import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?bell55';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
   saveLastPosition
@@ -21,7 +21,7 @@ import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
 import { lockBrowserZoom } from './realm-browser-zoom.js';
-import { sfx, unlockAudio } from './realm-audio.js';
+import { sfx, unlockAudio } from './realm-audio.js?bell55';
 import {
   tutorialSkipped, tutorialStep, tutorialInfo, tutorialCopy, nextTutorialStep, markTutorial, exploreStart,
   placeTrainingDummyClear
@@ -798,6 +798,7 @@ function currentDestination() {
     if (p.z < z - 1 && Math.abs(p.x) < 3) return {x:0,z,label:'Dojo approach'};
     return {x:entry+.7,z,label:'Sun Court Dojo'};
   }
+  if (mission?.kind==='story') return storyGoal(mission.id);
   if (mission?.kind === 'collect') {
     const nearest = explorer.nearestRelic(world.relics, Infinity);
     if (nearest) return {x:nearest.position.x, z:nearest.position.z, label:'Forest relic'};
@@ -949,16 +950,77 @@ function roadTalk(name,role,line,action='Thanks',accept=()=>{}) {
 function nearChest() {
   return tutorialSkipped(progress) && world.cave.near(playerRoot.position,world.hollow.y);
 }
+function storyGoal(id) {
+  if (id==='bell_rumor') {
+    const sora=world.crowd.walkers[0];
+    const pos=sora.hero?.root.position || sora;
+    return {x:pos.x,z:pos.z,label:'Sora'};
+  }
+  if (id==='bell_jewel') {
+    const p=playerRoot.position;
+    if (!world.cave.inside(p.x,p.z) && (p.z>39 || Math.abs(p.x-52)>4))
+      return {x:52,z:35,label:'Echo Hollow entrance'};
+    return {x:52,z:47,label:'Echo Jewel'};
+  }
+  if (id==='bell_keeper') return {x:-32+world.pier.keeper.position.x,z:60,label:'Lian'};
+  const shrine=world.markers.mountain_shrine.position;
+  return {x:shrine.x,z:shrine.z,label:'Shrine bell'};
+}
+
+function storyPrompt() {
+  const id=progress.activeMissionId;
+  if (id==='bell_rumor' && world.crowd.near?.name==='Sora') return 'Talk to Sora';
+  if (id==='bell_jewel' && nearChest()) return 'Read the carving';
+  if (id==='bell_keeper' && nearLian()) return 'Ask about the bell';
+  if (id==='bell_ring' && playerRoot.position.distanceTo(world.markers.mountain_shrine.position)<5) return 'Ring the bell';
+  return '';
+}
+
+function playChapter() {
+  const mission=getMission(progress.activeMissionId);
+  const finish=()=>{
+    findDojo=findJun=findPier=false;
+    advanceMission(mission);
+  };
+  switch (mission.id) {
+    case 'bell_rumor':
+      return roadTalk('Sora',mission.title,'The mountain bell fell silent after your duel. Without it, the ferry loses its way in fog. Look for a carving inside Echo Hollow.','Investigate',finish);
+    case 'bell_jewel':
+      return roadTalk('Echo Hollow',mission.title,
+        (progress.flags.echoJewel?'Your jewel fits the carving. ':'You lift the jewel from the chest. ')+
+        'An inscription appears. “Ask the keeper where the water sings.”','Find Lian',()=>{
+          claimJewel();
+          finish();
+        });
+    case 'bell_keeper':
+      return roadTalk('Lian',mission.title,'Listen to the waves. Two short notes and a long one. The jewel remembers them now. Take it to the mountain shrine.','To the shrine',finish);
+    case 'bell_ring':
+      return roadTalk('Mountain shrine',mission.title,'The jewel glows in your hand. Play Lian’s three notes to guide the ferry home.','Ring bell',()=>{
+        sfx.bell();
+        world.markers.mountain_shrine.userData.rung=performance.now()/1000;
+        const p=playerRoot.position;
+        burst(p.x,p.y+1.4,p.z,0x7ffff3);
+        finish();
+        toast('The ferry is home · Chapter complete · +60 XP');
+      });
+  }
+}
+
+function claimJewel() {
+  if (progress.flags.echoJewel) return;
+  progress.flags.echoJewel=true;
+  if (!progress.inventory.includes('echo-jewel')) progress.inventory.push('echo-jewel');
+  grantXp(25);
+}
+
 function tryInteract() {
   if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
+  if (storyPrompt()) return playChapter();
   if (nearChest()) {
     if (progress.flags.echoJewel) return toast('You already found the Echo Jewel');
     return roadTalk('Echo Jewel','Echo Hollow','A blue jewel hums under the lid. A mountain shrine is etched into its face.','Take · 25 XP',()=>{
-      if (progress.flags.echoJewel) return;
-      progress.flags.echoJewel=true;
-      if (!progress.inventory.includes('echo-jewel')) progress.inventory.push('echo-jewel');
-      grantXp(25);
+      claimJewel();
       toast('Echo Jewel collected · +25 XP');
     });
   }
@@ -1198,6 +1260,8 @@ function exploreFrame(now) {
       const interact = lessonUsesTouch() ? 'tap E' : 'press E';
       if (findPier || findJun || findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
         els.waypointDist.textContent = bearing;
+      } else if (mission?.kind==='story' && !storyPrompt()) {
+        els.waypointDist.textContent=bearing;
       } else if (destDist < 12) {
         els.waypointDist.textContent = mission?.kind === 'reach' ? 'Arrive · auto' : `Nearby · ${interact}`;
       } else {
@@ -1279,6 +1343,9 @@ function exploreFrame(now) {
     els.prompt.textContent = hits === 3 ? 'Nice work! Resetting…' : distance > 3.4
       ? 'Move closer to the dummy' : lessonUsesTouch() ? 'PUNCH or KICK' : 'J punch · K kick';
     els.prompt.textContent += ' · E spar';
+  } else if (storyPrompt()) {
+    els.prompt.hidden=false;
+    els.prompt.textContent='E · '+storyPrompt();
   } else if (nearChest()) {
     els.prompt.hidden=false;
     els.prompt.textContent=progress.flags.echoJewel?'Echo Hollow · Chest opened':'E · Open crystal chest';

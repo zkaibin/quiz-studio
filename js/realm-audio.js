@@ -69,6 +69,13 @@ function noise(dur = 0.1, peak = 0.3) {
 }
 
 export const sfx = {
+  bell() {
+    [392,494,587].forEach((freq,i)=>setTimeout(()=>{
+      const dur=i===2?2.2:.62;
+      tone({freq,dur,type:'sine',peak:.54});
+      tone({freq:freq*2.04,dur:dur*.6,type:'sine',peak:.16});
+    },230+340*i));
+  },
   swing() { noise(0.07, 0.18); tone({ freq: 520, dur: 0.07, type: 'sawtooth', peak: 0.12, slide: 180 }); },
   hit() { tone({ freq: 220, dur: 0.09, type: 'square', peak: 0.45, slide: -80 }); noise(0.06, 0.25); },
   pickup() {
