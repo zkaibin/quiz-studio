@@ -1,3 +1,4 @@
+import {cargo} from './realm-crates.js';
 import {wildlife} from './realm-wildlife.js';
 import {plantWind} from './realm-wind.js?sky73';
 // Mini Terra — ~1/100 Earth-scale playable planet surface (continents, oceans, biomes).
@@ -873,7 +874,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     (Math.abs(x+32)<5 && Math.abs(z-60)<3 && y<pier.root.position.y+3.5),dominantBiome);
   const crowd=createTravellers(dojoDummy?outdoors:root,groundY);
   const api = {
-    crowd, hollow, cave,
+    cargo:cargo(dojoDummy?outdoors:root,groundY), crowd, hollow, cave,
     weather,
     cycle,
     size: WORLD_SIZE,

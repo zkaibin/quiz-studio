@@ -6,7 +6,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?shade66';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?rival75';
+import { createRealmWorld, dominantBiome } from './realm-world.js?cargo76';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?turn1';
 import { runRealmBattle } from './realm-battle.js?arena67';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?bell55';
@@ -441,6 +441,15 @@ function attachRealmGuide() {
   });
 }
 
+function smashCargo(hit) {
+  const pos=world.cargo.hit(hit);
+  if(!pos) return false;
+  burst(pos.x,pos.y+.6,pos.z,0xffbf65);
+  contactFlash(pos.x,pos.y+.6,pos.z);
+  hitStopLeft=HIT_STOP_SEC;
+  return true;
+}
+
 function launchEnergyBlast() {
   if (!scene || !playerRoot) return;
   const yaw = explorer?.getYaw?.() ?? (playerRoot.rotation.y + Math.PI);
@@ -591,6 +600,7 @@ async function startExplore() {
         onLand: () => sfx.land(),
         onFlyStart: () => sfx.fly(),
         onMelee: (hit) => {
+          if(hit.id!=='special' && smashCargo(hit)) return;
           const dummy = world.practiceTarget(playerRoot.position);
           if (!dummy || !dummy.userData.hp) return;
           const dx = (dummy?.position.x || 0) - hit.x;
@@ -1134,16 +1144,22 @@ function exploreFrame(now) {
   const dt = realDt;
   world.hollow.opened=!!progress.flags.echoJewel;
   world.update(now * 0.001, playerRoot.position);
+  world.cargo.update(dt);
   world.relaxTrees(camera.position, playerRoot.position);
   for (let i = energyBolts.length - 1; i >= 0; i--) {
     const bolt = energyBolts[i];
+    const {x,y,z}=bolt.mesh.position;
+    const travel=16*Math.min(dt,bolt.life);
+    if(smashCargo({x,y:y-1.25,z,travel,yaw:Math.atan2(bolt.vx,bolt.vz)})) bolt.life=0;
     bolt.life -= dt;
     bolt.mesh.position.x += bolt.vx * dt;
     bolt.mesh.position.z += bolt.vz * dt;
+
     bolt.mesh.material.opacity = Math.max(0, bolt.life * 1.4);
     if (bolt.life <= 0) {
       scene.remove(bolt.mesh);
       bolt.mesh.geometry.dispose();
+      bolt.mesh.material.dispose();
       energyBolts.splice(i, 1);
     }
   }
