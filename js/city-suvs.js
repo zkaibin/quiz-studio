@@ -143,10 +143,7 @@ export function createSuvKit(ctx) {
 
   const rears = {
     q7() {
-      box(1.5, 0.045, 0.05, tail, 0, 1.08, rz);
-      for (const s of [-1, 1]) box(0.45, 0.2, 0.05, tail, s * 0.68, 1.04, rz);
       box(1.4, 0.025, 0.05, chrome, 0, 0.92, rz);
-      box(0.5, 0.12, 0.05, white, 0, 0.8, rz);
       box(1.75, 0.2, 0.06, black, 0, 0.58, rz);
       for (const s of [-1, 1]) box(0.32, 0.07, 0.06, chrome, s * 0.65, 0.54, rz + 0.01);
     },
@@ -157,18 +154,14 @@ export function createSuvKit(ctx) {
         pipe(s * 0.6, 0.54, rz + 0.02, 0.06, chrome, 0.1, 14);
       }
       box(1.8, 0.02, 0.05, black, 0, 0.9, rz);
-      box(0.5, 0.12, 0.05, white, 0, 0.78, rz);
       box(1.75, 0.2, 0.06, black, 0, 0.6, rz);
     },
     gls() {
       for (const s of [-1, 1]) {
-        box(0.56, 0.07, 0.05, tail, s * 0.7, 1.13, rz);
-        box(0.56, 0.07, 0.05, tail, s * 0.7, 1.01, rz);
         box(0.3, 0.1, 0.06, chrome, s * 0.62, 0.55, rz + 0.01);
       }
       box(1.0, 0.06, 0.05, chrome, 0, 1.07, rz + 0.01);
       star(0, 0.9, rz + 0.03, 0.07);
-      box(0.5, 0.12, 0.05, white, 0, 0.78, rz);
       box(1.85, 0.2, 0.06, black, 0, 0.6, rz);
     },
     rrs() {
@@ -179,7 +172,6 @@ export function createSuvKit(ctx) {
         pipe(s * 0.68, 0.54, rz + 0.02, 0.05, chrome, 0.1, 14);
       }
       box(0.4, 0.035, 0.05, silver, 0, 1.0, rz + 0.02);
-      box(0.5, 0.12, 0.05, white, 0, 0.8, rz);
       box(1.85, 0.2, 0.06, black, 0, 0.6, rz);
       box(1.4, 0.06, 0.07, silver, 0, 0.5, rz + 0.01);
     },
@@ -217,9 +209,9 @@ export function createSuvKit(ctx) {
       if (car.id === 'gls') box(0.12, 0.04, 2.5, sill, s * (W2 + 0.02), b.bottom + 0.06, 0);
       const roofRail = car.id === 'g63' || car.id === 'urus' ? black : silver;
       if (car.id !== 'urus') box(0.04, 0.04, (b.rf - b.rr) * 0.9, roofRail, s * W2 * 0.5, b.roofH + 0.035, z0);
-      const pillar = b.blackRoof || car.id === 'urus' ? black : paint;
-      const p = box(0.05, b.roofH - 0.14 - b.belt, 0.09, pillar, s * W2 * 0.82, (b.roofH - 0.14 + b.belt) / 2, z0 - 0.1);
-      p.rotation.z = -s * 0.16;
+      if(car.id!=='urus') for(const end of [-1,1]){
+        box(0.044,0.085,0.11,black,s*W2*0.5,b.roofH-0.012,z0+end*(b.rf-b.rr)*0.38);
+      }
       if (car.id === 'q7' || car.id === 'gls') box(0.02, 0.025, (b.cowlU - b.rr) * 0.9, chrome, s * W2 * 0.88, b.belt - 0.19, -(b.cowlU + b.rr) / 2);
       if (car.id === 'g63') {
         // Wide fender flares and the side-exit exhaust

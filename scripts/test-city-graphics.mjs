@@ -13,17 +13,36 @@ for (const car of CARS) {
   const bytes = await readFile(new URL('../assets/city-cars/'+car.id+'.glb',import.meta.url));
   const {scene} = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
   const mats = new Set();
+  const rigMaterials = new Map();
   scene.traverse(o=>{
     if (!o.isMesh) return;
     mats.add(o.material.name);
+    // All painted surfaces and all brake emitters must respond together.
+    const name=o.material.name;
+    if(name==='Enamel'||name==='StopLamp'){
+      if(rigMaterials.has(name)) assert.equal(o.material,rigMaterials.get(name),car.id+' '+name);
+      rigMaterials.set(name,o.material);
+    }
+    assert.ok(o.geometry.attributes.normal.array.every(Number.isFinite),car.id);
     assert.ok(o.geometry.attributes.position.array.every(Number.isFinite),car.id);
   });
   for(const mat of ['Enamel','StopLamp']) assert.ok(mats.has(mat),car.id+' '+mat);
+  const paint=rigMaterials.get('Enamel'), tail=rigMaterials.get('StopLamp');
+  const lampColor=tail.color.getHex();
+  paint.color.setHex(car.colors[1]);
+  tail.emissiveIntensity=3.2;
+  assert.equal(tail.color.getHex(),lampColor);
+  assert.equal(paint.color.getHex(),car.colors[1]);
   for(let i=0;i<4;i++){
     const wheel=scene.getObjectByName('Wheel'+i);
     assert.equal(wheel.parent.name,'Axle'+i);
     assert.equal(wheel.parent.position.z<0,i%2===0);
     assert.ok(wheel.children.length>2);
+    const before=wheel.getWorldPosition(new T.Vector3());
+    if(i%2===0) wheel.parent.rotation.y=0.28;
+    wheel.rotation.x=1.2;
+    assert.ok(before.distanceTo(wheel.getWorldPosition(new T.Vector3()))<1e-5);
+    assert.ok(Math.abs(before.y-(car.build.radius??(car.build.W>1.95?0.37:0.35)))<1e-5);
   }
 }
 for(const {cap} of Object.values(profiles)) {
