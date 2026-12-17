@@ -6,7 +6,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?tide77';
+} from './realm-combat.js?air81';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?tide77';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 
@@ -71,6 +71,7 @@ export async function runRealmBattle({
   unlockAudio();
 
   const touchMap = [
+    ['battle-fly','Space'],
     ['battle-punch', 'KeyJ'],
     ['battle-kick', 'KeyK'],
     ['battle-special', 'KeyO'],
@@ -105,10 +106,17 @@ export async function runRealmBattle({
     });
   }
 
+  const release=()=>{
+    taps.clear();
+    for(const code in keys) keys[code]=false;
+  };
+  window.addEventListener('blur',release);
+  touchCleanups.push(()=>window.removeEventListener('blur',release));
+
   function syncHuman(f) {
     f.input.left = !!(keys.KeyA || keys.ArrowLeft);
     f.input.right = !!(keys.KeyD || keys.ArrowRight);
-    f.input.up = !!(keys.KeyW || keys.ArrowUp || keys.Space);
+    f.input.up = taps.has("Space") || !!(keys.KeyW || keys.ArrowUp || keys.Space);
     f.input.down = !!(keys.KeyS || keys.ArrowDown);
     f.input.punch = taps.has("KeyJ") || !!keys.KeyJ;
     f.input.kick = taps.has("KeyK") || !!keys.KeyK;
@@ -220,6 +228,7 @@ export async function runRealmBattle({
       coach.hidden = !message;
       cue.textContent = message;
     }
+    if (!drill) p2.input.up=p1.y>1.35 && !p2.guarding;
     updateCombatant(p1, dt, stage.bounds);
     updateCombatant(p2, dt, stage.bounds);
     if (p1.attackId && p1.attackTimer > 0 && p1.attackId !== prevAttack) sfx.swing();
@@ -255,7 +264,7 @@ export async function runRealmBattle({
     } else if (wallMs > 100) {
       shakePx = 0;
     }
-    const distance = Math.max(8, (Math.abs(p1.x-p2.x)+2.4)/(camera.aspect*.72));
+    const distance = Math.max(8, (Math.max(p1.y,p2.y)+3.8)/.62, (Math.abs(p1.x-p2.x)+2.4)/(camera.aspect*.72));
     stage.update(realDt,distance);
     camera.position.set(midX + jx, midY + 2.2 + jy, distance);
     camera.lookAt(midX, midY, 0);

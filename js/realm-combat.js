@@ -222,12 +222,21 @@ export function updateCombatant(c, dt, bounds) {
     c.vx *= Math.max(0, 1 - 8 * dt);
   }
 
-  if (c.input.up && !c.airborne && c.stun <= 0) {
+  if (!c.input.up) c.exhausted=false;
+  if (c.input.up && !c.exhausted && !c.airborne && c.stun <= 0) {
     c.vy = 8.5;
     c.airborne = true;
   }
 
-  c.vy -= 22 * dt;
+  // Holding lift catches a normal jump. Release or kick to dive.
+  const diving=c.airborne && c.attackId==='kick' && c.attackTimer>0 && c.assistTarget?.y<c.y-.55;
+  c.flying=c.input.up && c.airborne && c.y>1 && !diving && c.stun<=0 && !c.exhausted;
+  if (c.flying) {
+    const height=c.control==='cpu'?Math.min(3.4,c.assistTarget.y):3.4;
+    c.vy=THREE.MathUtils.damp(c.vy,(height-c.y)*4,10,dt);
+    c.stamina=Math.max(0,c.stamina-dt*((c.recovery??12)+12));
+    if(!c.stamina) c.exhausted=true;
+  } else c.vy=diving?-10:c.vy-22*dt;
   c.x += c.vx * dt;
   c.y += c.vy * dt;
   if (c.y <= 0) {
@@ -244,7 +253,7 @@ export function updateCombatant(c, dt, bounds) {
     moving,
     sprint: Math.abs(c.vx) > 6,
     moveSpeed: Math.min(1, Math.abs(c.vx) / 9),
-    airborne: c.airborne,
+    airborne: c.airborne, flying:c.flying,
     guarding: c.guarding
   });
   c.model.setPower?.(!!(c.sunTime || c.input.dawn || (c.attackTimer>0 && c.attackId === 'special')));
