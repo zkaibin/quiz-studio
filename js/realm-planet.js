@@ -17,7 +17,7 @@ import {createSkyCycle} from './realm-sky.js';
 import {buildPier,onPier} from './realm-pier.js';
 import { buildWorkshop } from './realm-workshop.js';
 import { buildDojo, court } from './realm-dojo.js';
-import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?stone61';
+import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?grove62';
 import { terrainWindow, lakeMaterial } from './realm-graphics.js';
 import { createCollisionWorld } from './realm-collision.js?phase2';
 
@@ -638,13 +638,13 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     dummyC.setHex(0x5c4033);
     trunkMesh.setColorAt(i, dummyC);
     dummyM.makeRotationY(t.rot);
-    const width = (t.slim ? 1.86 : 5.1)*t.s;
-    dummyM.scale(new THREE.Vector3(width,(t.slim ? 5.8 : 4.2)*t.s,width));
+    const width = (t.slim ? 2.35 : 5.2)*t.s*(.93+.14*t.leaf);
+    dummyM.scale(new THREE.Vector3(width,(t.slim ? 5.3 : 4.35)*t.s,width));
     dummyM.setPosition(t.x, t.y + (t.slim ? 3.35 : 3.8)*t.s, t.z);
     leafMesh.setMatrixAt(i, dummyM);
     leafBases.push(dummyM.clone());
     treeHidden.push(0);
-    dummyC.setRGB(0.38 + t.leaf*0.5,0.6 + t.leaf*0.4,0.52 + t.leaf*0.12);
+    dummyC.setRGB(0.55 + t.leaf*.45,0.7 + t.leaf*.3,0.76 - t.leaf*.24);
     leafMesh.setColorAt(i, dummyC);
     collision.addCylinder(t.x, t.z, 0.55 * t.s, 2.4 * t.s, t.y, null);
   });

@@ -228,14 +228,60 @@ export function gateway(maps, collision, baseY) {
   return group;
 }
 
+// Paint tapered limbs first so they remain visible between the leaf sprays.
+// Shared by every tree, with no per-frame canvas work.
+function canopy(c, rand) {
+  const sprays=[];
+  function limb(x,y,u,v,width) {
+    const bend=(rand()-.5)*30;
+    for (const sign of [-1,1]) {
+      c.fillStyle=sign===1?'#94744d':'#493c30';
+      c.beginPath();
+      c.moveTo(x,y);
+      c.lineTo(x+sign*width,y);
+      c.quadraticCurveTo((x+u)/2+bend+sign*width*.65,(y+v)/2,u,v);
+      c.quadraticCurveTo((x+u)/2+bend,(y+v)/2,x,y);
+      c.fill();
+    }
+  }
+  limb(192,512,192,48,13);
+  for(let i=0;i<23;i++) {
+    const t=i/23;
+    const side=i%2 ? 1 : -1;
+    const x=192+side*(80+rand()*73)*Math.sqrt(1-(t*1.7-.66)**2);
+    const y=370-t*324+rand()*36;
+    limb(192,y+94,x,y,5+rand()*5);
+    for(let j=0;j<4;j++) {
+      const u=192+(x-192)*(.28+.24*j)+rand()*24-12;
+      const v=y-rand()*42+rand()*36;
+      limb((u+192)*.5,y+50,u,v,3);
+      sprays.push([u,v,24+rand()*22]);
+    }
+  }
+  // Separate the shaded inner layers from the warm, sunlit leaf tips.
+  for(const [x,y,r] of sprays) {
+    const light=16+(400-y)*.03+rand()*11;
+    for(let i=0;i<87;i++) {
+      const a=rand()*TAU, d=r*Math.sqrt(rand());
+      const dx=Math.cos(a)*d,dy=Math.sin(a)*d*.74;
+      const l=light+rand()*12-dy*.65+dx*.18;
+      c.fillStyle='hsl('+(151-l*1.45)+',43%,'+Math.max(8,l)+'%)';
+      c.beginPath();
+      c.ellipse(x+dx,y+dy,3+rand()*4,5+rand()*6,a,0,TAU);
+      c.fill();
+    }
+  }
+}
+
 // Three intersecting cutouts per crown. Tiny sunlit leaf clusters are baked
 // into the shared texture so even a whole grove only needs one foliage draw.
 export function foliage(flowers = false) {
   const random = lcg(flowers ? 837 : 602);
   const map = canvasTexture(384,512,c => {
+    if (!flowers) return canopy(c,random);
     for (let j=0;j<180;j++) {
       const h = random();
-      const radius = Math.sqrt(1 - (2*h-1)**2) * (flowers ? 153 : 80 + h*88);
+      const radius = Math.sqrt(1 - (2*h-1)**2) * 153;
       const x = 192 + (random()*2-1)*radius;
       const y = 32 + h*438;
       const brightness = 10 + 18*(1-h) + 6*random() + (x-192)/22;
@@ -248,16 +294,22 @@ export function foliage(flowers = false) {
         c.ellipse(x+dx,y+dy,2+random()*3,5+random()*7,a,0,TAU);
         c.fill();
       }
-      if (flowers && h < 0.8 && random()<0.78) {
+      if (h < 0.8 && random()<0.78) {
         const color = random() < 0.72 ? '#f65360' : '#fff5d4';
         for (let k=0;k<8;k++) {
           const u=x+random()*42-21, v=y+random()*34-17;
           c.fillStyle=color;
+          const size=3+random()*3;
+          for(let petal=0;petal<5;petal++) {
+            const angle=petal*TAU/5+u;
+            c.beginPath();
+            c.ellipse(u+size*Math.cos(angle),v+size*Math.sin(angle),size,size*.66,angle,0,TAU);
+            c.fill();
+          }
+          c.fillStyle='#ffcc53';
           c.beginPath();
-          c.arc(u,v,5+random()*6,0,TAU);
+          c.arc(u,v,size*.58,0,TAU);
           c.fill();
-          c.fillStyle='#ffc35a';
-          c.fillRect(u-2,v-2,5,5);
         }
       }
     }
