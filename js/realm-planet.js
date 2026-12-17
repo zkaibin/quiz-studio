@@ -1,3 +1,4 @@
+import {buildIsle,radius as isleRadius} from './realm-isle.js?isle91';
 import {cargo} from './realm-crates.js';
 import {wildlife} from './realm-wildlife.js';
 import {plantWind} from './realm-wind.js?sky73';
@@ -170,6 +171,11 @@ function continentMask(x, z) {
 }
 
 export function sampleBiomes(x, z) {
+  const r=isleRadius(x,z);
+  if(r<28) {
+    const sea=smoothstep(15,20,r);
+    return {mountain:0,forest:0,desert:0,lake:0,river:0,city:0,sea,beach:1-sea};
+  }
   const { land, home, west, east } = continentMask(x, z);
   const n = fbm(x * 0.012, z * 0.012);
   const ridge = fbm(x * 0.018 + 40, z * 0.018 - 12, 4);
@@ -222,10 +228,12 @@ export function sampleHeight(x, z) {
   // Capital plaza flatten
   const plaza = 1 - smoothstep(0, 28, Math.hypot(x, z));
   h = lerp(h, 0.2, plaza * 0.95);
-  return h;
+  const r=isleRadius(x,z);
+  return lerp(.6-4.6*smoothstep(14,21,r),h,smoothstep(28,36,r));
 }
 
 export function dominantBiome(x, z) {
+  if(isleRadius(x,z)<18) return 'Coral';
   const b = sampleBiomes(x, z);
   let best = 'sea'; let score = -1;
   for (const [k, v] of Object.entries(b)) {
@@ -581,7 +589,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const treeSpots = [];
   const plant = (x,z,s,slim) => {
-    if (onPier(x,z)) return;
+    if (onPier(x,z) || isleRadius(x,z)<30) return;
     if (dojoDummy && court.contains(x,z)) return;
     const y = groundY(x,z);
     if (collision.overlaps(x,z,y,0.95) || lakeSurfaces.some(lake => Math.hypot(x-lake.x,z-lake.z)<lake.r && y<=lake.surface+0.15)) return;
@@ -780,6 +788,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   }
 
   function groundY(x, z) {
+    if(Math.abs(x)<1.9 && z>=-84 && z<=-73.7) return .66;
     if (onPier(x,z)) return lakeSurfaces[0].surface+.37;
     if (dojoDummy && court.contains(x,z)) return dojoFloor + .014;
     const fx = THREE.MathUtils.clamp(((x + HALF) / WORLD_SIZE) * SEG, 0, SEG);
@@ -873,7 +882,9 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     (court.contains(x,z) && y<dojoFloor+4.5) ||
     (Math.abs(x+32)<5 && Math.abs(z-60)<3 && y<pier.root.position.y+3.5),dominantBiome);
   const crowd=createTravellers(dojoDummy?outdoors:root,groundY);
+  const isle=buildIsle(dojoDummy?outdoors:root,collision,maps,residence);
   const api = {
+    isle,
     cargo:cargo(dojoDummy?outdoors:root,groundY), crowd, hollow, cave,
     weather,
     cycle,
@@ -954,6 +965,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       return { x: x * s, z: z * s };
     },
     update(t, focus) {
+      isle.visible=!focus || isleRadius(focus.x,focus.z)<88;
       if(focus) hollow.update(t,focus,hollow.opened);
       crowd.update(t,focus,cycle.hour);
       pier.update(t,focus);

@@ -1327,6 +1327,14 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   function syncCameraToFacing() {
     yaw = playerRoot.rotation.y + Math.PI;
   }
+  function travel(x,z,angle=0) {
+    releaseHeldInputs();
+    endPointSteer();
+    lastSafe={x,z,y:feetY(x,z)};
+    playerRoot.rotation.y=angle+Math.PI;
+    resetView();
+    setYaw(angle);
+  }
   function resetView() {
     syncCameraToFacing();
     applyZoomScale(0.78, { toastChange: false });
@@ -1425,7 +1433,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   applyZoomScale(zoomScale, { toastChange: false });
 
   return {
-    update, getWorld: () => activeWorld, setYaw, getYaw, requestFaceGoal, consumeFaceGoal, getFacing, syncCameraToFacing, resetView, setCharacter,
+    update, getWorld: () => activeWorld, setYaw, getYaw, requestFaceGoal, consumeFaceGoal, getFacing, syncCameraToFacing, resetView, travel, setCharacter,
     queueAttack, bindAttack, bumpShake, noteFrame,
     get hitStopFrameMs() { return frameMs; },
     getFlyStamina: () => flyStamina / FLY_STAMINA_MAX,
