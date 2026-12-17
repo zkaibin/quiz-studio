@@ -313,6 +313,57 @@ function buildAvatarCards() {
   }
 }
 
+// Avatar wardrobe
+function wardrobe() {
+  const fields=['hair','outfit','aura'];
+  const palette=$('palettes');
+  palette.replaceChildren();
+  for(const [name,...colors] of [
+    ['Lagoon','#19204b','#117a91','#4bf5cc'],
+    ['Ember','#6c192f','#d44625','#ffbd34'],
+    ['Orchid','#432773','#9442af','#ff93cb'],
+    ['Frost','#dbefff','#364983','#9ddfff']
+  ]) {
+    const btn=document.createElement('button');
+    btn.type='button';
+    const chips=document.createElement('i');
+    chips.style.background='linear-gradient(90deg,'+colors[0]+' 33%,'+colors[1]+' 33% 66%,'+colors[2]+' 66%)';
+    btn.append(chips,name);
+    btn.onclick=()=>{
+      fields.forEach((key,i)=>$(key+'-color').value=colors[i]);
+      $('look-note').textContent=name+' colors selected. Preview to see the result.';
+    };
+    palette.append(btn);
+  }
+  const list=$('looks');
+  list.replaceChildren();
+  for(let i=1;i<=3;i++) {
+    const key='look'+i, look=progress.flags[key];
+    const row=document.createElement('div');
+    row.className='look-slot';
+    const recall=document.createElement('button'),store=document.createElement('button');
+    recall.type=store.type='button';
+    recall.disabled=!look;
+    recall.textContent=i+' · '+(look?.name||'Empty');
+    recall.onclick=()=>{
+      selectPreset(look.presetId);
+      $('avatar-name').value=look.name;
+      for(const field of fields) $(field+'-color').value=colorToCssHex(look.visual[field]);
+      $('look-note').textContent='Look '+i+' loaded. Save avatar to apply.';
+    };
+    store.textContent=look?'Replace':'Store';
+    store.onclick=()=>{
+      if(look && !confirm('Replace saved look '+i+'?')) return;
+      const draft=readDraftFromForm();
+      progress.flags[key]={name:draft.name,presetId:draft.presetId,visual:{...draft.visual}};
+      progress=saveProgress(progress);
+      wardrobe();
+      $('look-note').textContent='Look '+i+' stored on this device.';
+    };
+    row.append(recall,store);
+    list.append(row);
+  }
+}
 function selectPreset(id) {
   const preset = getAvatarPreset(id);
   draftAvatar = {
@@ -1655,6 +1706,7 @@ function openAvatarOverlay({ fromExplore = false } = {}) {
     mode = 'avatar';
   }
   buildAvatarCards();
+  wardrobe();
   selectPreset(progress.customAvatar?.presetId || progress.avatarId || 'scout');
   if (progress.customAvatar) {
     draftAvatar = { ...progress.customAvatar, visual: { ...progress.customAvatar.visual } };
