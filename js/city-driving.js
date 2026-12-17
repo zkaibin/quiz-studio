@@ -1,3 +1,4 @@
+import { loadCar, disposeCar } from './city-model.js';
 import { chassisSpring, createResolutionController, pedalResponse, steeringResponse } from './city-drive-response.js';
 import * as THREE from './vendor/three/three.module.min.js';
 import { CARS, UPGRADES, MAX_UPGRADE_LEVEL, defaultUpgrades, upgradeCost, computeStats, maxSteerAngle, buildCarModel } from './city-cars.js';
@@ -422,11 +423,24 @@ import {
     stats = computeStats(car, upgrades);
     if (carModel) {
       player.remove(carModel);
-      carModel.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      disposeCar(carModel);
     }
     carModel = buildCarModel(THREE, car, colorHex);
     wheelbase = carModel.userData.halfLen * 2 - 1.85;
     player.add(carModel);
+    // Immediately playable fallback, including the dynamic jets on flying cars.
+    const shell = carModel;
+    loadCar(car.id, colorHex).then(model => {
+      if (shell !== carModel) return disposeCar(model);
+      model.userData.paint.color.copy(shell.userData.paint.color);
+      for (const part of [...shell.children]) {
+        if (part.userData.len) continue;
+        shell.remove(part);
+        disposeCar(part);
+      }
+      Object.assign(shell.userData, model.userData);
+      shell.add(model);
+    }).catch(error => console.warn('Using local car geometry', error));
     altitude = 0;
     climb = 0;
     nitro = 1;

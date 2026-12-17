@@ -102,7 +102,7 @@ export function buildCarModel(THREE, car, colorHex) {
   const b = car.build;
   const group = new THREE.Group();
   const paint = new THREE.MeshPhysicalMaterial({ color: colorHex, roughness: 0.28, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0f1c24, roughness: 0.05, metalness: 0.3, clearcoat: 1 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x233c4a, roughness: 0.05, metalness: 0.3, clearcoat: 1 });
   const black = new THREE.MeshStandardMaterial({ color: 0x0c0e10, roughness: 0.7 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xdadde0, roughness: 0.2, metalness: 0.95 });
   const head = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffe9a8, emissiveIntensity: 0.8 });
@@ -192,6 +192,14 @@ export function buildCarModel(THREE, car, colorHex) {
   loft(cabinStations, glass, b.suv ? { rounding: 4, tumble: 0.12 } : { rounding: 3, tumble: 0.3 });
   loft(cabinTop.filter((p) => p.x < b.rf - 0.04 && p.x > b.rr + 0.04).map((p) => ({ u: p.x, top: p.y + 0.025, bot: p.y - 0.05, w: (b.W / 2) * (b.suv ? 0.78 : 0.7) })), b.blackRoof ? black : paint, { rounding: 3, tumble: b.suv ? 0.1 : 0.2 });
 
+  // Narrow pillars follow the same curved sections as the glass.
+  for (const u of [b.rf, roofMid, b.rr]) {
+    const index = cabinStations.reduce((k,s,i) =>
+      Math.abs(s.u-u) < Math.abs(cabinStations[k].u-u) ? i : k, 0);
+    const st = cabinStations[index];
+    loft([0.046,-0.046].map(d => ({ ...st, u: st.u+d, top: st.top+0.009, w: st.w+0.012 })),
+      u === roofMid ? black : paint, b.suv ? { rounding:4, tumble:0.12 } : { rounding:3, tumble:0.3 });
+  }
   // Mirrors
   for (const s of [-1, 1]) box(0.16, 0.1, 0.12, paint, s * (b.W / 2 + 0.01), b.belt + 0.04, -(b.cowlU - 0.2));
   // Underbody and splitter
@@ -276,6 +284,26 @@ export function buildCarModel(THREE, car, colorHex) {
     box(b.W - 0.5, 0.06, 0.2, paint, 0, b.tailH + 0.02, rz - 0.25);
   }
 
+  // Recessed rear panel, plate, diffuser, sill lines and segmented LED signatures.
+  const satin = new THREE.MeshStandardMaterial({ color: 0x596670, metalness: 0.48, roughness: 0.32 });
+  const plate = new THREE.MeshStandardMaterial({ color: 0xffcf54 });
+  const waist = b.tailH * 0.68;
+  box(0.58, 0.19, 0.045, black, 0, waist, rz);
+  box(0.46, 0.115, 0.018, plate, 0, waist, rz + 0.03);
+  for (let i = -3; i <= 3; i++) box(0.026, 0.066, 0.01, black, i * 0.05, waist, rz + 0.044);
+  box(b.W * 0.8, 0.16, 0.24, black, 0, bodyBottom + 0.1, rz - 0.1);
+  for (let i = -2; i <= 2; i++) box(0.022, 0.14, 0.22, satin, i * 0.15, bodyBottom + 0.05, rz - 0.04);
+  for (const side of [-1, 1]) {
+    const x = side * b.W / 2;
+    box(0.06, 0.1, b.L - 2.7, black, x * 0.986, bodyBottom + 0.075, 0);
+    box(0.03, 0.023, b.L - 2.74, satin, x, bodyBottom + 0.11, 0);
+    box(0.044, 0.038, 0.19, chrome, x * 0.94, b.belt - 0.16, 0.12);
+    if (!b.suv) {
+      box(0.46, 0.114, 0.055, black, x * 0.61, b.tailH - 0.12, rz + 0.014);
+      for (let i=0; i<3; i++) box(0.114, 0.047, 0.04, tail, x * 0.61 + i * 0.14 - 0.14, b.tailH - 0.12, rz + 0.048);
+      add(new THREE.TorusGeometry(0.06,0.012,6,18), chrome, x * 0.56, bodyBottom + 0.1, rz + 0.04);
+    }
+  }
   // Wheels
   const wheels = [];
   const frontPivots = [];
@@ -304,7 +332,7 @@ export function buildCarModel(THREE, car, colorHex) {
   const wheelX = b.W / 2 - 0.12;
   for (const x of [-wheelX, wheelX]) {
     for (const z of [-(front - (b.wf ?? 0.95)), (-rear) - (b.wr ?? 0.9)]) {
-      const arch = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.07, radius + 0.07, 0.04, 24), black);
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.035, radius + 0.035, 0.035, 32, 1, false, 0, Math.PI), black);
       arch.rotation.z = Math.PI / 2;
       arch.position.set(Math.sign(x) * (b.W / 2 - 0.01), radius, z);
       group.add(arch);
@@ -314,26 +342,27 @@ export function buildCarModel(THREE, car, colorHex) {
       const sd = Math.sign(x);
       const tyre = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.28, 28), tire);
       tyre.rotation.z = Math.PI / 2;
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.7, radius * 0.7, 0.3, 24), rimMat);
-      rim.rotation.z = Math.PI / 2;
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.55, radius * 0.55, 0.24, 24), discMat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.69, 0.018, 6, 32), rimMat);
+      rim.rotation.y = Math.PI / 2;
+      rim.position.x = sd * 0.154;
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, 0.286, 24), discMat);
       disc.rotation.z = Math.PI / 2;
       spin.add(tyre, disc, rim);
       const n = wheelStyle.spokes;
       for (let i = 0; i < n; i++) {
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.02, wheelStyle.thick, radius * 1.3), spokeMat);
-        spoke.position.x = sd * 0.15;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.023, wheelStyle.thick * 0.62, radius * 1.35), spokeMat);
+        spoke.position.x = sd * 0.17;
         spoke.rotation.x = (i / n) * Math.PI * (n % 2 ? 1 : 2) * (n % 2 ? 1 : 0.5);
         spin.add(spoke);
       }
       if (wheelStyle.lugs) {
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 12), chrome);
         hub.rotation.z = Math.PI / 2;
-        hub.position.x = sd * 0.15;
+        hub.position.x = sd * 0.17;
         spin.add(hub);
       }
-      const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.08, radius * 0.55, 0.16), caliperMat);
-      caliper.position.set(sd * 0.09, radius * 0.3, -0.12);
+      const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.042, radius * 0.42, 0.085), caliperMat);
+      caliper.position.set(sd * 0.139, radius * 0.3, -0.12);
       pivot.add(caliper);
       pivot.add(spin);
       group.add(pivot);
