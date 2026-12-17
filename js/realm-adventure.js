@@ -8,7 +8,7 @@ import {loadModel} from './realm-cast.js?shade66';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?shade66';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?cave54';
-import { runRealmBattle } from './realm-battle.js?shade66';
+import { runRealmBattle } from './realm-battle.js?arena67';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?bell55';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,

@@ -450,63 +450,6 @@ export function createBattleFx(scene) {
   return { flash, spark, number, update, dispose };
 }
 
-export function createBattleStage(scene, biome = 'city') {
-  const root = new THREE.Group();
-  scene.add(root);
-  scene.background = new THREE.Color(
-    biome === 'forest' ? 0x87a878 : biome === 'mountain' ? 0x9aa7b5 : 0x87b7d9
-  );
-  scene.fog = new THREE.Fog(scene.background.getHex(), 24, 70);
-
-  root.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 1.1);
-  sun.position.set(8, 18, 10);
-  sun.castShadow = true;
-  root.add(sun);
-
-  const floorColor = biome === 'forest' ? 0x3f6b3a : biome === 'mountain' ? 0x6b7280 : 0xb8c0c8;
-  const floor = new THREE.Mesh(
-    new THREE.CylinderGeometry(10, 10, 0.4, 40),
-    new THREE.MeshStandardMaterial({ color: floorColor, roughness: 0.9 })
-  );
-  floor.position.y = -0.2;
-  floor.receiveShadow = true;
-  root.add(floor);
-
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(9.6, 0.08, 8, 48),
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x334155, emissiveIntensity: 0.2 })
-  );
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.02;
-  root.add(ring);
-
-  // Simple backdrop props
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const prop = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 2 + (i % 3), 1.4),
-      new THREE.MeshStandardMaterial({ color: biome === 'forest' ? 0x2f4f2f : 0x64748b, roughness: 0.85 })
-    );
-    prop.position.set(Math.cos(a) * 14, 1, Math.sin(a) * 14);
-    prop.castShadow = true;
-    root.add(prop);
-  }
-
-  return {
-    root,
-    bounds: { radius: 9, floorY: 0 },
-    dispose() {
-      scene.remove(root);
-      root.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) {
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-          else obj.material.dispose();
-        }
-      });
-    }
-  };
-}
+export {createBattleStage} from './realm-arena.js';
 
 export const REALM_MATCH = { ROUND_TIME: 90 };

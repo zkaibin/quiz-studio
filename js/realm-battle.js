@@ -6,7 +6,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?shade66';
+} from './realm-combat.js?arena67';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?cast2';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 
@@ -256,6 +256,7 @@ export async function runRealmBattle({
       shakePx = 0;
     }
     const distance = Math.max(8, (Math.abs(p1.x-p2.x)+2.4)/(camera.aspect*.72));
+    stage.update(realDt,distance);
     camera.position.set(midX + jx, midY + 2.2 + jy, distance);
     camera.lookAt(midX, midY, 0);
 
