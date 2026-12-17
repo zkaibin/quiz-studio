@@ -274,7 +274,10 @@ import {
 
   function setMode(next) {
     mode = resolveDriveMode(next, { planet: isPlanet() });
-    modeList.querySelectorAll('button').forEach((button) => button.classList.toggle('on', button.dataset.mode === mode));
+    modeList.querySelectorAll('button').forEach((button) => {
+      button.classList.toggle('on', button.dataset.mode === mode);
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    });
     if (mode !== 'real') menuRealPreview = false;
     renderRoutes();
     renderMissions();
@@ -342,6 +345,7 @@ import {
     dailyChallenge = dailyChallengeFor();
     dailyCard.hidden = false;
     dailyTitle.textContent = dailyChallenge.title;
+    acceptDaily.textContent = 'Drive in ' + cityName(dailyChallenge.cityId);
     dailyBlurb.textContent = dailyChallenge.blurb;
     dailyReward.textContent = `+${dailyChallenge.reward} pts`;
     const done = progress.dailyDone(dailyChallenge);

@@ -775,3 +775,67 @@ html:-webkit-full-screen body {
 .globe-close { position: absolute; top: 24px; right: clamp(16px, 5vw, 70px); padding: 10px 16px; border: 1px solid rgba(127,230,255,.4); border-radius: 999px; background: rgba(8,24,48,.7); color: #e8f2ff; font-weight: 700; cursor: pointer; }
 .globe-close:hover { background: rgba(127,230,255,.18); }
 @media (max-width: 760px) { .globe-card { right: 12px; left: 12px; bottom: 12px; width: auto; padding: 16px; } .globe-hud { top: 64px; } }
+
+/* Quick drive keeps the primary action outside the scrolling trip options. */
+#drive-loading {
+  position: fixed; inset: 0; z-index: 500; display: grid; place-content: center;
+  gap: 18px; padding: 24px; background: #0a2029; color: white; text-align: center;
+}
+#drive-loading button, #start-drive {
+  background: #ff794b; color: #101e26; border: 0; padding: 14px 20px;
+  border-radius: 12px; font-weight: 800; cursor: pointer;
+}
+#start-drive { flex: none; margin: 0; width: 100%; }
+#start-drive:hover { background: #ff946a; }
+.city-game:has(#welcome:not(.hidden)) :is(.hud, .location-tag, #hint) { display: none; }
+#welcome.overlay {
+  padding: max(54px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: linear-gradient(90deg, #031e3077, transparent 80%);
+}
+#welcome .welcome-card {
+  display: flex; flex-direction: column; gap: 12px; overflow: hidden;
+  margin: 0 auto 0 5vw; width: min(420px, 94%); max-height: 100%;
+  min-height: 0; padding: 18px; background: #0b212df5; border-color: #ffffff38;
+  box-shadow: 0 18px 45px #06162644;
+}
+#welcome { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.drive-options { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #59707c transparent; }
+#welcome h1 { color: white; font-size: clamp(30px, 4vw, 43px); margin-bottom: 18px; }
+#welcome h1 span, .drive-options > .eyebrow { color: #ff895e; }
+#welcome :is(.welcome-note, .streak-line) { color: #c1d5df; }
+#welcome :is(.mode-list, .route-list) { margin: 0 0 12px; }
+#welcome :is(.mode-list, .route-list) button, #open-garage, #open-globe {
+  color: #edf7fb; background: #193442; border: 1px solid #395360;
+  min-height: 38px; padding: 7px; min-width: 0;
+}
+#welcome :is(.route-list, .mode-list) button.on { background: #b5f4df; color: #0d302d; }
+#welcome button:hover { border-color: #ff895e; }
+#open-globe, #open-garage { display: flex; width: 100%; margin: 0 0 8px; align-items: center; padding: 9px 12px; }
+#open-globe em, #open-garage, #open-globe small { color: #acdacf; }
+#open-garage { justify-content: space-between; font-size: 13px; }
+#current-car { color: white; }
+#welcome .route-pill { display: flex; margin: 12px 0; padding: 0; background: none; color: white; }
+#welcome .route-pill span { color: #abc5d0; }
+#daily-card { margin: 8px 0; background: #eff6f7; }
+.city-game.is-playing .speed-cluster { background: #102934; border-radius: 9px; padding: 4px 7px; }
+.speed-cluster .speed-readout :is(strong, small) { color: white; font-variant-numeric: tabular-nums; }
+.speed-cluster .gear-badge.drive { background: #aff6dc; color: #123932; }
+.city-game.is-playing #hint { animation: fade-guide 1s 8s forwards; pointer-events: none; }
+@keyframes fade-guide { to { opacity: 0; } }
+@media (max-width: 600px) {
+  #welcome .welcome-card { width: 100%; margin: 0; padding: 14px; }
+}
+@media (max-height: 500px) {
+  #welcome .welcome-card { padding: 10px; gap: 6px; }
+  .drive-options > .eyebrow { display: none; }
+  #welcome h1 { font-size: 25px; margin-bottom: 8px; }
+  #welcome .mode-list { margin-bottom: 6px; }
+}
+@media (pointer: coarse) {
+  .touch-controls button { min-width: 44px; min-height: 44px; touch-action: none; }
+  .touch-controls [data-control="gas"] { background: #124c40eb; border-color: #aff6dc; }
+  .touch-controls [data-control="brake"] { background: #843c2bef; }
+  .touch-controls button.down { background: #ff794b; color: #142733; }
+}
+#hint { bottom: 68px; max-width: 90%; white-space: normal; text-align: center; background: #0b212de6; padding: 8px 14px; border-radius: 9px; }
