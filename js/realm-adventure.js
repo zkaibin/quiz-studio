@@ -1,3 +1,4 @@
+import {dayNumber,record,takeReward,renderDaily} from './realm-daily.js';
 import {companions} from './realm-pets.js';
 import {encounters} from './realm-events.js';
 import {region} from './realm-soundscape.js';
@@ -83,6 +84,7 @@ let draftAvatar = null;
 let runtime = null;
 let remoteRoots = new Map(); // net entity id -> THREE.Group
 let positionSaveAcc = 0;
+let lastDailyStop=null;
 let googleTiles = null;
 let minimap = null;
 let unlockBrowserZoom = null;
@@ -128,6 +130,10 @@ function lessonUsesTouch() {
   const touch = document.getElementById('touch-controls');
   if (touch && !touch.hidden && getComputedStyle(touch).display !== 'none') return true;
   return !!window.matchMedia?.('(pointer: coarse)')?.matches;
+}
+
+function countDaily(id) {
+  if(record(progress,id)) progress=saveProgress(progress);
 }
 
 function grantXp(amount) {
@@ -507,6 +513,7 @@ function attachRealmGuide() {
 function smashCargo(hit) {
   const pos=world.cargo.hit(hit);
   if(!pos) return false;
+  record(progress,'cargo');
   const reward=salvage(progress,pos.x < -20);
   progress=saveProgress(progress);
   toast(reward+' · Missions → Crafting');
@@ -630,6 +637,7 @@ async function startExplore() {
     });
     world.companions=companions(world);
     world.encounters=encounters(world,$('event-status'),toast,amount=>{
+      record(progress,'event');
       progress.flags.eventsWon=(progress.flags.eventsWon||0)+1;
       grantXp(amount);
       toast('Event complete · +'+amount+' XP');
@@ -670,9 +678,9 @@ async function startExplore() {
           playerModel?.setPower?.(dawnOn);
           toast(dawnOn ? (lessonUsesTouch() ? 'Tap DAWN again to rest.' : 'Dawn Form. Press G again to rest.') : 'Dawn Form faded.');
         },
-        onJump: () => sfx.jump(),
+        onJump: () => {sfx.jump();countDaily('jump');},
         onLand: () => sfx.land(),
-        onFlyStart: () => sfx.fly(),
+        onFlyStart: () => {sfx.fly();countDaily('fly');},
         onMelee: (hit) => {
           if(hit.id!=='special' && smashCargo(hit)) return;
           const dummy = world.practiceTarget(playerRoot.position);
@@ -1487,6 +1495,10 @@ function exploreFrame(now) {
   syncRemotePresence();
 
   if(!world.rooms.active && tutorialSkipped(progress) && !explorer.isFlying()) {
+    const {x,z}=playerRoot.position;
+    const visit=Math.hypot(x,z+99)<21?'quay':Math.hypot(x+32,z-53)<11?'pier':null;
+    if(visit && visit!==lastDailyStop) countDaily(visit);
+    lastDailyStop=visit;
     const stop=discover(progress,playerRoot.position);
     if(stop) {
       progress=saveProgress(progress);
@@ -1642,6 +1654,7 @@ async function beginBattle(bossId, spar = false, roaming = false) {
     return;
   }
 
+  if(outcome.result==='win') countDaily('duel');
   mode = 'result';
   runtime?.bus.emit(RealmEvents.BATTLE_END, outcome);
   runtime?.bus.emit(RealmEvents.MODE, { mode });
@@ -1695,7 +1708,15 @@ async function beginBattle(bossId, spar = false, roaming = false) {
   showOverlay('result');
 }
 
+function paintDaily() {
+  renderDaily($('daily-list'),progress,(id,day)=>{
+    const reward=takeReward(progress,id,day);
+    if(reward) grantXp(reward);
+    paintMissionList();
+  });
+}
 function paintMissionList() {
+  paintDaily();
   const pet=$("companion");
   pet.value=progress.flags.pet||"";
   pet.onchange=()=>{
@@ -1921,6 +1942,10 @@ function wireUi() {
     closeAvatarOverlay();
   });
 
+  // Refresh an open panel across midnight. A stale button cannot claim yesterday's XP.
+  setInterval(()=>{
+    if(!els.missionPanel.classList.contains('hidden') && progress.flags.daily?.day!==dayNumber()) paintDaily();
+  },10000);
   const openMissions = (e) => {
     if (e?.target?.closest?.('#tutorial, #tutorial-skip')) return;
     e?.preventDefault?.();
