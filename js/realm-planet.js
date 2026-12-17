@@ -1,3 +1,4 @@
+import {wildlife} from './realm-wildlife.js';
 import {plantWind} from './realm-wind.js';
 // Mini Terra — ~1/100 Earth-scale playable planet surface (continents, oceans, biomes).
 // Flat tangent map: 1 world unit ≈ 0.5 km → ~400 km span ≈ Earth circumference / 100.
@@ -864,6 +865,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     root.add(shadow);
   }
   const mirror=pierReflection(pier.root,dock,lakeSurfaces[0].surface-.05,lakeMat.uniforms);
+  const updateWildlife=wildlife(root,groundY,lakeSurfaces[0]);
   const cycle=createSkyCycle({root,scene,sky,sun,hemi,rim,lakeMat});
   const weather=createWeather(root,scene,sky,sun,({x,y,z})=>
     (cave.inside(x,z) && y<caveFloor+5) ||
@@ -982,6 +984,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
         trainingDummy.rotation.y = Math.sin(t * 1.4) * 0.08;
       }
       cycle.update(t,focus);
+      updateWildlife(t,focus,cycle.hour);
       weather.update(t,focus);
       lakeMat.uniforms.phase.value = t;
       ocean.material.opacity = 0.86 + Math.sin(t * 0.55) * 0.035;
