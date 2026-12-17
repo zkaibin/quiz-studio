@@ -1,3 +1,4 @@
+import {companions} from './realm-pets.js';
 import {encounters} from './realm-events.js';
 import {region} from './realm-soundscape.js';
 import {atlas} from './realm-atlas.js';
@@ -627,6 +628,7 @@ async function startExplore() {
         if (loadingLabel) loadingLabel.textContent = text || 'Building the realm';
       }
     });
+    world.companions=companions(world);
     world.encounters=encounters(world,$('event-status'),toast,amount=>{
       progress.flags.eventsWon=(progress.flags.eventsWon||0)+1;
       grantXp(amount);
@@ -1294,6 +1296,7 @@ function exploreFrame(now) {
   const dt = realDt;
   world.hollow.opened=!!progress.flags.echoJewel;
   world.update(now * 0.001, playerRoot.position);
+  world.companions.update(progress.flags.pet,playerRoot.position,explorer.getYaw(),dt);
   world.encounters.update(dt,playerRoot.position,!tutorialSkipped(progress) || progress.flags.noEvents);
   world.cargo.update(dt);
   world.relaxTrees(camera.position, playerRoot.position);
@@ -1693,6 +1696,12 @@ async function beginBattle(bossId, spar = false, roaming = false) {
 }
 
 function paintMissionList() {
+  const pet=$("companion");
+  pet.value=progress.flags.pet||"";
+  pet.onchange=()=>{
+    progress.flags.pet=pet.value;
+    progress=saveProgress(progress);
+  };
   const commit = () => {
     playerModel?.wear(equipped(progress));
     progress=saveProgress(progress);
