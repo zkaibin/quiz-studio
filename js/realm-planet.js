@@ -1,5 +1,5 @@
 import {wildlife} from './realm-wildlife.js';
-import {plantWind} from './realm-wind.js';
+import {plantWind} from './realm-wind.js?sky73';
 // Mini Terra — ~1/100 Earth-scale playable planet surface (continents, oceans, biomes).
 // Flat tangent map: 1 world unit ≈ 0.5 km → ~400 km span ≈ Earth circumference / 100.
 import * as THREE from './vendor/three/three.module.min.js';
@@ -15,9 +15,9 @@ import {
 import {terrainMaterial} from './realm-terrain.js';
 import {buildCave,cave} from './realm-cave.js';
 import {createTravellers} from './realm-travellers.js?shade66';
-import {createWeather} from './realm-weather.js';
+import {createWeather} from './realm-weather.js?sky73';
 import {pierReflection} from './realm-reflection.js';
-import {createSkyCycle} from './realm-sky.js?water64';
+import {createSkyCycle} from './realm-sky.js?sky73';
 import {buildPier,onPier} from './realm-pier.js?shade66';
 import { buildWorkshop } from './realm-workshop.js?shade66';
 import { buildDojo, court } from './realm-dojo.js';
@@ -953,7 +953,6 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       return { x: x * s, z: z * s };
     },
     update(t, focus) {
-      updateWind(t);
       if(focus) hollow.update(t,focus,hollow.opened);
       crowd.update(t,focus);
       pier.update(t,focus);
@@ -986,6 +985,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       cycle.update(t,focus);
       updateWildlife(t,focus,cycle.hour);
       weather.update(t,focus);
+      updateWind(t,weather.amount);
       lakeMat.uniforms.phase.value = t;
       ocean.material.opacity = 0.86 + Math.sin(t * 0.55) * 0.035;
       if (ocean.material.map) {

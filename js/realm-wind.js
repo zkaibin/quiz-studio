@@ -51,8 +51,8 @@ export function plantWind(root, trees, beds, crowns, groundY, random) {
   bend(crowns,'.5','.29');
   bend(beds,'.5','.11');
   bend(grass,'0.0','.14');
-  return t=>{
+  return (t,storm)=>{
     clock.value=t;
-    strength.value=reduced.matches?0:1;
+    strength.value=reduced.matches?0:1+.65*storm;
   };
 }

@@ -17,12 +17,21 @@ export function createSkyCycle({root,scene,sky,sun,hemi,rim,lakeMat}) {
   ];
   const palette=colors.map(([sky,key,fog,power])=>[sky,key,fog].map(x=>new T.Color(x)).concat(power));
   const fill=new T.Color(0x9eb0ff);
-  let previous=-1;
+  let previous=-1, mode, start=-10, from=12;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const cycle={
     mode:matchMedia('(prefers-reduced-motion: reduce)').matches?'day':'auto',
     hour:12,
     update(t,focus) {
-      const hour=({day:12,dusk:18,night:0})[cycle.mode] ?? (12+t/30)%24;
+      const target=({day:12,dusk:18,night:0})[cycle.mode] ?? (12+t/30)%24;
+      if(mode!==cycle.mode) {
+        if(mode) start=t;
+        from=cycle.hour;
+        mode=cycle.mode;
+      }
+      const mix=reduced.matches?1:T.MathUtils.smoothstep(t-start,0,1.6);
+      const distance=(target-from+36)%24-12;
+      const hour=mix===1?target:(from+distance*mix+24)%24;
       cycle.hour=hour;
       const elevation=Math.cos((hour-12)*Math.PI/12);
       const light=T.MathUtils.smoothstep(elevation,-.44,.44);
@@ -39,12 +48,13 @@ export function createSkyCycle({root,scene,sky,sun,hemi,rim,lakeMat}) {
       stars.material.opacity=Math.max(0,1-light/.45);
       if (focus) stars.position.copy(focus);
       const arc=Math.round(hour*4);
+      const angle=(hour-12)*Math.PI/12;
       if (arc!==previous) {
         previous=arc;
-        const angle=(arc/4-12)*Math.PI/12;
-        offset.set(-31*Math.cos(angle)+37*Math.sin(angle),22+26*Math.abs(Math.cos(angle)),-23);
+
         sun.shadow.needsUpdate=true;
       }
+      offset.set(-31*Math.cos(angle)+37*Math.sin(angle),22+26*Math.abs(Math.cos(angle)),-23);
       sun.position.copy(sun.target.position).add(offset);
     }
   };
