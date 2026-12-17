@@ -1,3 +1,4 @@
+import {stops,discover,travelList} from './realm-travel.js';
 import {solveSeal} from './realm-vault.js?vault93';
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
@@ -1392,6 +1393,13 @@ function exploreFrame(now) {
   );
   syncRemotePresence();
 
+  if(!world.rooms.active && tutorialSkipped(progress) && !explorer.isFlying()) {
+    const stop=discover(progress,playerRoot.position);
+    if(stop) {
+      progress=saveProgress(progress);
+      toast('Fast travel unlocked · '+stop.name);
+    }
+  }
   positionSaveAcc += dt;
   if (positionSaveAcc > 5 && tutorialSkipped(progress)) {
     positionSaveAcc = 0;
@@ -1805,6 +1813,9 @@ function wireUi() {
     const route = $('find-dojo');
     route.hidden = !(mode === 'explore' && world?.dojo && tutorialSkipped(progress) && world.practiceTarget(playerRoot.position) !== world.dojoDummy);
     const pier = $('pier-route');
+    const panel=$('travel-panel');
+    panel.hidden=route.hidden;
+    if(!panel.hidden) travelList(panel,progress,playerRoot.position,travelTo);
     $('ferry').hidden=route.hidden;
     $('ferry').textContent=playerRoot?.position.z < -65?'Ferry to Lantern Pier':'Ferry to Coral Quay';
     pier.hidden=route.hidden || !world?.pier;
@@ -1845,13 +1856,18 @@ function wireUi() {
     btn.addEventListener('click', openMissions);
     btn.addEventListener('pointerup', openMissions);
   }
-  $('ferry').onclick=()=>{
+  function travelTo(stop) {
+    if(mode!=='explore') return;
     findJun=findPier=findDojo=false;
     world.rooms.set(null);
-    if(playerRoot.position.z < -65) explorer.travel(-32,49,Math.PI);
-    else explorer.travel(0,-80);
+    explorer.travel(stop.x,stop.z,stop.angle??Math.PI);
+    const arrived=discover(progress,playerRoot.position);
+    progress=saveLastPosition(progress,{...playerRoot.position,yaw:playerRoot.rotation.y});
+    $('travel-panel').open=false;
     closeMissions();
-  };
+    toast(stop.name+(arrived?' · Fast travel unlocked':''));
+  }
+  $('ferry').onclick=()=>travelTo(stops.find(s=>s.id===(playerRoot.position.z < -65?'pier':'quay')));
   $('pier-route').addEventListener('click', () => {
     findJun=findDojo=false;
     findPier=!findPier;
