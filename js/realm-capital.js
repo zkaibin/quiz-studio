@@ -29,42 +29,126 @@ export async function loadSurfaces() {
   return maps;
 }
 
+// Four window bays share one atlas. Bake the small details at load time.
 function facadeTexture(stone) {
-  return canvasTexture(384, 384, c => {
-    c.fillStyle = '#d3b996';
-    c.fillRect(0, 0, 384, 384);
-    if (stone) c.drawImage(stone, 0, 0, 384, 384);
-    const arch = (r, color) => {
-      c.fillStyle = color;
-      c.beginPath();
-      c.arc(192, 150, r, Math.PI, TAU);
-      c.lineTo(192 + r, 306);
-      c.lineTo(192 - r, 306);
-      c.fill();
-    };
-    arch(99, '#72533a');
-    arch(96, '#eddbb8');
-    arch(85, '#583929');
-    const glass = c.createLinearGradient(0, 90, 0, 300);
-    glass.addColorStop(0, '#18212b');
-    glass.addColorStop(0.38, '#507184');
-    glass.addColorStop(1, '#142533');
-    arch(73, glass);
-    c.fillStyle = '#ead5ab';
-    for (const x of [164, 213]) c.fillRect(x, 82, 7, 220);
-    for (const y of [148, 225]) c.fillRect(118, y, 148, 6);
-    c.fillStyle = '#47332a66';
-    c.fillRect(82, 308, 233, 22);
-    c.fillStyle = '#ffedc9';
-    c.fillRect(78, 299, 228, 12);
-    c.fillStyle = '#986942';
-    c.fillRect(78, 311, 228, 6);
-    c.fillStyle = '#775539';
-    c.fillRect(0, 0, 384, 9);
-    c.fillStyle = '#eed5a9';
-    c.fillRect(0, 9, 384, 12);
-    c.fillRect(181, 43, 22, 32);
-  }, {anisotropy:2});
+  return canvasTexture(768,768,c=>{
+    const rand=lcg(6712);
+    for(let i=0;i<4;i++) {
+      c.save();
+      c.translate(i%2*384,Math.floor(i/2)*384);
+      c.fillStyle='#d3b996';
+      c.fillRect(0,0,384,384);
+      if(stone) c.drawImage(stone,0,0,384,384);
+      const shade=c.createLinearGradient(0,0,0,68);
+      shade.addColorStop(0,'#36211cd0');
+      shade.addColorStop(1,'#36211c00');
+      c.fillStyle=shade;
+      c.fillRect(0,0,384,68);
+      const arch=(r,color)=>{
+        c.fillStyle=color;
+        c.beginPath();
+        c.arc(192,150,r,Math.PI,TAU);
+        c.lineTo(192+r,307);
+        c.lineTo(192-r,307);
+        c.closePath();
+        c.fill();
+      };
+      arch(102,'#644636');
+      arch(98,'#efd7ad');
+      arch(83,'#73462e');
+      arch(78,'#281d1d');
+      const glass=c.createLinearGradient(0,90,0,300);
+      const tones=i===1?['#412928','#c8733c','#ffbe60']:['#112437','#6f99ad','#142431'];
+      tones.forEach((color,j)=>glass.addColorStop(j*.5,color));
+      arch(72,glass);
+      c.save();
+      c.clip();
+      c.fillStyle='#ffffff1f';
+      for(const x of [72,122]) {
+        c.beginPath();
+        c.moveTo(x,255); c.lineTo(x+142,80); c.lineTo(x+174,80); c.lineTo(x+32,255); c.fill();
+      }
+      c.fillStyle='#ecd5a7';
+      for(const x of [165,213]) c.fillRect(x,140,6,170);
+      for(const y of [141,222]) c.fillRect(118,y,150,6);
+      for(let j=1;j<6;j++){
+        c.save(); c.translate(192,145); c.rotate(j*Math.PI/6);
+        c.fillRect(-80,-2,80,4); c.restore();
+      }
+      c.restore();
+      for(let j=1;j<10;j++) {
+        c.save(); c.translate(192,150); c.rotate(j*Math.PI/10);
+        c.fillStyle='#956c4d'; c.fillRect(-99,-1,16,2); c.restore();
+      }
+      c.fillStyle='#ffe5b8';
+      c.fillRect(181,41,22,37);
+      for(const x of [24,296]) {
+        if (i===0 || i===3) {
+          c.fillStyle='#281f1e77'; c.fillRect(x-4,148,73,166);
+          c.fillStyle=i===0?'#195357':'#66372a'; c.fillRect(x,143,64,161);
+          c.fillStyle=i===0?'#397673':'#995338';
+          for(let y=152;y<300;y+=11) c.fillRect(x+6,y,52,7);
+          c.fillStyle='#272425';
+          for(const y of [167,272]) c.fillRect(x, y,64,6);
+        }
+      }
+      c.fillStyle='#482c2377'; c.fillRect(75,305,234,27);
+      c.fillStyle='#ffebc3'; c.fillRect(78,299,228,12);
+      if(i===2) {
+        for(let j=0;j<125;j++){
+          c.fillStyle=['#264832','#518242','#87a641','#e45348','#ffe1a3'][Math.floor(rand()*5)];
+          c.beginPath(); c.arc(100+184*rand(),264+rand()*28,3+rand()*7,0,TAU); c.fill();
+        }
+        c.fillStyle='#9c4530'; c.fillRect(97,286,190,17);
+        c.fillStyle='#da8754'; c.fillRect(93,282,198,7);
+      }
+      c.restore();
+    }
+  },{anisotropy:4});
+}
+
+// Merge all relief into the original cornice draw. Keep projections inside
+// the existing collision margin, including the workshop-facing wall.
+function houseTrim(w,d,h,eave,i) {
+  const parts=[];
+  const cream=0xffdfac, wood=0x613626, brass=0xe4a748;
+  const paint=i%3?0x713429:0x16444c;
+  function block(x,y,z,a,b,c,tint) {
+    const g=new T.BoxGeometry(a,b,c).translate(x,y,z);
+    const color=new T.Color(tint);
+    const data=new Float32Array(g.attributes.position.count*3);
+    for(let k=0;k<data.length;k+=3) color.toArray(data,k);
+    g.setAttribute('color',new T.BufferAttribute(data,3));
+    parts.push(g);
+  }
+  const floors=Math.round(eave/3.45);
+  block(0,.22,0,w+.36,.44,d+.36,wood);
+  for(let j=1;j<floors;j++) block(0,eave*j/floors,0,w+.16,.13,d+.16,cream);
+  for(const sx of [-1,1]) for(const sz of [-1,1]) {
+    block(sx*w/2,eave/2,sz*d/2,.34,eave,.34,paint);
+  }
+  block(0,eave-.38,0,w+.54,.27,d+.54,cream);
+  block(0,eave-.14,0,w+1.1,.26,d+1.1,wood);
+  block(0,eave,0,w+1.14,.075,d+1.14,brass);
+  const ridgeW=i%2?w*.44:w*.18, ridgeD=i%2?d*.13:d*.3;
+  block(0,h,0,ridgeW+.32,.24,ridgeD+.32,paint);
+  block(0,h+.15,0,ridgeW+.15,.09,ridgeD+.15,brass);
+  if (i%3) {
+    const x=w*.27,z=-d*.19;
+    block(x,(h+eave)/2,z,.76,h-eave+.54,.86,cream);
+    block(x,h+.25,z,.96,.23,1.04,wood);
+    block(x,h+.4,z,.65,.08,.72,0x332928);
+  } else {
+    block(0,h+.6,0,.16,1,.16,brass);
+    block(0,h+1,0,.4,.38,.4,brass);
+  }
+  const merged=mergeGeometries(parts);
+  parts.forEach(g=>g.dispose());
+  // The baked wall shading supplies contact shadows. Narrow ledges alias in
+  // the outdoor shadow map, so only the main roof and walls cast shadows.
+  const trim=new T.Mesh(merged,new T.MeshLambertMaterial({vertexColors:true}));
+  trim.receiveShadow=true;
+  return trim;
 }
 
 function solid(geometry, material) {
@@ -81,7 +165,7 @@ export function residence(w, d, h, maps, i) {
   const {uv, normal} = box.attributes;
   for (let j = 0; j < uv.count; j++) {
     const across = normal.getX(j) ? d : w;
-    uv.setXY(j, uv.getX(j) * Math.round(across / 3.2), uv.getY(j) * Math.round(eave / 3.45));
+    uv.setXY(j, (uv.getX(j)*Math.round(across/3.2)+i%2)/2, (uv.getY(j)*Math.round(eave/3.45)+Math.floor(i/2)%2)/2);
   }
   const walls = solid(box, new T.MeshLambertMaterial({
     color: [0xffeedf, 0xfac794, 0xfffcf3, 0xe8ad85, 0xffebba][i % 5],
@@ -91,6 +175,15 @@ export function residence(w, d, h, maps, i) {
   group.add(walls);
   const ridge = new T.CylinderGeometry(0.18, 1, h - eave, 4, 1, false, Math.PI / 4);
   ridge.scale((w + 1.1) / Math.SQRT2, 1, (d + 1.1) / Math.SQRT2);
+  // Stretch the crown along one axis to create alternating hip roof profiles.
+  const pos=ridge.attributes.position;
+  for(let j=0;j<pos.count;j++) {
+    if(pos.getY(j)>0) {
+      pos.setX(j,Math.sign(pos.getX(j))*w*(i%2 ? .22:.09));
+      pos.setZ(j,Math.sign(pos.getZ(j))*d*(i%2 ? .065:.15));
+    }
+  }
+  ridge.computeVertexNormals();
   const tile = ridge.attributes.uv;
   for (let j = 0; j < tile.count; j++) tile.setXY(j, tile.getX(j) * 12, tile.getY(j) * 2);
   const roof = solid(ridge, new T.MeshLambertMaterial({
@@ -98,9 +191,7 @@ export function residence(w, d, h, maps, i) {
   }));
   roof.position.y = (h + eave) / 2;
   group.add(roof);
-  const cornice = solid(new T.BoxGeometry(w + 0.8, 0.42, d + 0.8), new T.MeshLambertMaterial({color:0xffd698}));
-  cornice.position.y = eave - 0.2;
-  group.add(cornice);
+  group.add(houseTrim(w,d,h,eave,i));
   return group;
 }
 
