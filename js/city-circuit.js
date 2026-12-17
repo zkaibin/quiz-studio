@@ -684,6 +684,7 @@ export function createCircuitTrack({ scene, renderer, circuit }) {
 
   return {
     root,
+    roadSurface: roadMat,
     planet: false,
     get length() { return length; },
     get halfWidth() { return halfW; },

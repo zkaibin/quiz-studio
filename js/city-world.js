@@ -773,7 +773,50 @@ export function createWorld({ scene, renderer }) {
   }
 
   let currentRoute = null;
-  function setRoute(route) {
+  let planetSky = false;
+  const horizonTint = new THREE.Color(), zenithTint = new THREE.Color(), sunTint = new THREE.Color();
+  const blend = new THREE.Color();
+  function applySky({light,rain,dusk},keepRoute) {
+    if (!currentRoute) return;
+    const night = 1-light;
+    if (keepRoute) {
+      horizonTint.set(currentRoute.sky);
+      zenithTint.copy(horizonTint).lerp(blend.set(currentRoute.night ? 0x070b24 : 0x2f6fb8),0.58);
+      sunTint.set(currentRoute.sunColor);
+    } else {
+      horizonTint.set(0x172344).lerp(blend.set(0xc8e3f6),light).lerp(blend.set(0xff9861),dusk);
+      zenithTint.set(0x040924).lerp(blend.set(0x367ec3),light).lerp(blend.set(0x565687),dusk);
+      sunTint.set(0x91abfa).lerp(blend.set(0xfff1d9),light).lerp(blend.set(0xffac6a),dusk);
+    }
+    const overcast = blend.set(0x93a6b9).multiplyScalar(0.08+light*0.92);
+    horizonTint.lerp(overcast,rain*0.8);
+    zenithTint.lerp(overcast,rain*0.66);
+    skyUniforms.uHorizon.value.copy(horizonTint);
+    skyUniforms.uZenith.value.copy(zenithTint);
+    skyUniforms.uSunColor.value.copy(sunTint).multiplyScalar(1-0.9*rain);
+    skyUniforms.uGlow.value = (0.05+light*0.3)*(1-rain);
+    scene.background.copy(horizonTint);
+    scene.fog.color.copy(horizonTint);
+    sun.color.copy(sunTint);
+    sun.intensity = (keepRoute ? currentRoute.sun : 0.52+light*2.1)*(1-0.77*rain);
+    hemi.intensity = (keepRoute ? currentRoute.hemi*0.55 : 0.68+light*0.65)*(1-0.25*rain);
+    hemi.color.copy(zenithTint).lerp(blend.set(0xffffff),0.24+light*0.47);
+    scene.environmentIntensity = (0.28+0.66*light)*(1-0.32*rain);
+    stars.visible = night>0.8 && rain<0.2;
+    stars.material.opacity = night*(1-rain);
+    clouds.visible = true;
+    for (const m of cloudMaterials) {
+      m.color.copy(horizonTint).lerp(blend.set(0xffffff),light*0.6*(1-rain));
+      m.opacity = 0.32+0.4*light+0.2*rain;
+    }
+    nightGlow = night*0.95 + rain*0.2;
+    for (const mat of facadeMats.values()) mat.emissiveIntensity = nightGlow;
+    for (const mat of signMats) mat.emissiveIntensity = 0.12+0.58*nightGlow;
+    M.lampOn.emissiveIntensity = 1+2*nightGlow;
+    M.shopGlow.emissiveIntensity = 0.35+0.85*nightGlow;
+  }
+
+  function setRoute(route, bake = true) {
     currentRoute = route;
     const night = !!route.night;
     nightGlow = night ? 0.9 : 0;
@@ -806,7 +849,8 @@ export function createWorld({ scene, renderer }) {
       water.material.color.set(route.waterColor);
       water.position.set(route.water * (64 + 130 - 50), -0.08, CENTER_Z);
     }
-    refreshEnvironment(route.ground);
+    stars.material.opacity = 0.9;
+    if (bake) refreshEnvironment(route.ground);
   }
 
   function scroll(meters, dt) {
@@ -907,6 +951,7 @@ export function createWorld({ scene, renderer }) {
   }
 
   function setPlanetSky(on) {
+    planetSky = on;
     if (!on) {
       skyDome.visible = true;
       clouds.visible = true;
@@ -961,6 +1006,10 @@ export function createWorld({ scene, renderer }) {
   };
 
   return {
+    applySky, roadSurface: road.material,
+    get routeNight() { return !!currentRoute?.night; },
+    get planetSky() { return planetSky; },
+    restoreSky() { if (currentRoute) setRoute(currentRoute,false); },
     buildBlock, disposeBlock, setRoute, scroll, animatePedestrians, createFinishGate, setFreeMode,
     followPlayer, followPlanetPlayer, setPlanetSky, kit, sun, hemi
   };

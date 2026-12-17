@@ -917,6 +917,7 @@ export function createFreeCity({ scene, kit }) {
     stats,
     trafficHeights: () => cars.debugHeights(),
     root,
+    roadSurface: asphaltMat,
     get loaded() { return chunks.size; },
     get loadHorizon() { return lastLoad; },
     get isPlanet() { return planetMode; },

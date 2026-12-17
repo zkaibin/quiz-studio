@@ -845,3 +845,7 @@ html:-webkit-full-screen body {
   }
 }
 .city-game:has([data-cam="hood"]) #hint { display: none; }
+.drive-weather:not([hidden]) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 12px 0 16px; }
+.drive-weather label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; }
+#welcome .drive-weather { color: #acdacf; }
+.drive-weather select { min-width: 0; width: 100%; font: inherit; padding: 10px 6px; border-radius: 9px; border: 1px solid #527282; color: white; background: #193442; }

@@ -1,3 +1,4 @@
+import { createWeather } from './city-weather.js';
 import { createCockpit } from './city-cockpit.js';
 import { loadCar, disposeCar } from './city-model.js';
 import { chassisSpring, createResolutionController, pedalResponse, steeringResponse } from './city-drive-response.js';
@@ -102,6 +103,7 @@ import {
   const realCity = createRealCity({ scene });
   const circuitTrack = createCircuitTrack({ scene, renderer, circuit: circuitById('harbor-gp') });
   const planetOrbitTrack = createPlanetOrbitTrack();
+  const updateWeather = createWeather(scene,world,[world.roadSurface,freeCity.roadSurface,circuitTrack.roadSurface]);
   let raceTrack = circuitTrack;
   trafficSystem.bindCircuit(null);
   let circuitActive = false;
@@ -2779,6 +2781,7 @@ import {
 
   pauseButton.addEventListener('click', togglePause);
   window.addEventListener('keydown', (event) => {
+    if (event.target instanceof HTMLSelectElement) return;
     const key = event.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
     keys.add(key);
@@ -2873,7 +2876,13 @@ import {
     contact.position.copy(player.position);
     contact.position.y += 0.072 - altitude;
     contact.rotation.y = player.rotation.y;
+    const wet = updateWeather(camera, running ? frameDelta : 0, !isPlanet() && mode !== 'real', headlights);
+    const {near,far} = scene.fog;
+    scene.fog.near *= 1 - 0.65*wet;
+    scene.fog.far *= 1 - 0.45*wet;
     renderer.render(scene, camera);
+    scene.fog.near = near;
+    scene.fog.far = far;
     if (hasStarted && camMode === 'hood') {
       drawCockpit ??= createCockpit();
       drawCockpit(renderer, camera.aspect, steerInput, speedOutput.textContent, gearOutput.textContent, revs);
