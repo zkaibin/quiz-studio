@@ -21,6 +21,7 @@ with sync_playwright() as w:
     p.wait_for_function("window.__realmDebug?.hero?.kind==='glb'")
     p.click('#tutorial-skip')
     p.wait_for_timeout(2500)
+    p.set_default_timeout(25000)
     for value,hour in [('day',12),('dusk',18),('night',0)]:
         p.locator('#open-missions-hud').tap()
         if not p.locator('#realm-time').is_visible():
@@ -31,4 +32,14 @@ with sync_playwright() as w:
         p.wait_for_timeout(400)
         p.screenshot(path='/tmp/'+value+'.png')
         print(value,p.evaluate('__realmDebug.renderer.info.render.calls'))
+    assert not errors,errors
+    for value in ['rain','snow','clear']:
+        p.locator('#open-missions-hud').tap()
+        p.select_option('#realm-weather',value)
+        p.select_option('#realm-time','day')
+        p.locator('#close-missions').tap()
+        p.wait_for_timeout(550)
+        p.screenshot(path='/tmp/'+value+'.png')
+        print(value,p.evaluate('__realmDebug.renderer.info.render.calls'))
+        assert p.evaluate('__realmDebug.scene.fog.density>.012') == (value!='clear')
     assert not errors,errors

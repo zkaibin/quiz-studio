@@ -6,7 +6,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js';
 import {loadModel} from './realm-cast.js?motion1';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?sky51';
+import { createRealmWorld, dominantBiome } from './realm-world.js?rain52';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?dojo1';
 import { runRealmBattle } from './realm-battle.js?gear44';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?forest3';
@@ -551,6 +551,7 @@ async function startExplore() {
         if (loadingLabel) loadingLabel.textContent = text || 'Building the realm';
       }
     });
+    world.weather.mode=progress.flags.weather || world.weather.mode;
     world.cycle.mode=progress.flags.dayMode || world.cycle.mode;
     showLoading('Loading your avatar', 0.96);
 
@@ -1385,6 +1386,13 @@ function paintMissionList() {
   const commit = () => {
     progress=saveProgress(progress);
     paintMissionList();
+  };
+  const weather=$('realm-weather');
+  weather.value=progress.flags.weather || (matchMedia('(prefers-reduced-motion: reduce)').matches?'clear':'auto');
+  weather.onchange=()=>{
+    progress.flags.weather=weather.value;
+    if(world) world.weather.mode=weather.value;
+    progress=saveProgress(progress);
   };
   const time=$('realm-time');
   time.value=progress.flags.dayMode || (matchMedia('(prefers-reduced-motion: reduce)').matches?'day':'auto');
