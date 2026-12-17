@@ -1082,3 +1082,5 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 .growth button.owned { background:#ffda78; opacity:1; }
 #form-status { color:#10262e; background:#ffda78; border-radius:8px; font-weight:bold; }
 #mission-overlay button[hidden] { display:none; }
+.growth label { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:10px 0; flex-wrap:wrap; }
+.growth select { font:inherit; padding:10px; color:#103941; background:#e7faf6; border:none; border-radius:8px; }

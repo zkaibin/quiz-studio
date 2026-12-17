@@ -10,6 +10,7 @@ import {
   buildIndustrialYard,
   buildDockKit
 } from './realm-three-live.js';
+import {createSkyCycle} from './realm-sky.js';
 import {buildPier,onPier} from './realm-pier.js';
 import { buildWorkshop } from './realm-workshop.js';
 import { buildDojo, court } from './realm-dojo.js';
@@ -836,7 +837,9 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     shadow.position.y += .008;
     root.add(shadow);
   }
+  const cycle=createSkyCycle({root,scene,sky,sun,hemi,rim,lakeMat});
   const api = {
+    cycle,
     size: WORLD_SIZE,
     half: HALF,
     chunkSize,
@@ -940,6 +943,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
         trainingDummy.rotation.z = 0;
         trainingDummy.rotation.y = Math.sin(t * 1.4) * 0.08;
       }
+      cycle.update(t,focus);
       lakeMat.uniforms.phase.value = t;
       ocean.material.opacity = 0.86 + Math.sin(t * 0.55) * 0.035;
       if (ocean.material.map) {
