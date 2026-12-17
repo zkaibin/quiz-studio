@@ -65,3 +65,10 @@ const hero={maxHp:100};
 applyGear(hero,equipped(shopper));
 assert.equal(hero.hp,112);
 assert.equal(shopper.inventory.length,2);
+
+const dawn={skills:[],input:{dawn:true}};
+powerTick(dawn,.01);
+assert.equal(dawn.sunTime,4);
+assert.equal(damageFactor(dawn,'special'),1.15);
+powerTick(dawn,19);
+assert.equal(dawn.sunTime,0,'Holding Dawn cannot keep renewing it');

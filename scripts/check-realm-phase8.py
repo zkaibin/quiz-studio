@@ -36,4 +36,8 @@ with sync_playwright() as w:
     p.mouse.up()
     wait('__battleDebug.p1.y===0')
     print('Air pursuit and landing passed')
+    p.locator('#battle-dawn').tap()
+    wait("__battleDebug.scene.getObjectByName('Dawn aura').visible")
+    p.screenshot(path='/tmp/dawn82.png')
+    assert 0<p.evaluate('__battleDebug.p1.sunTime')<=4
     assert not errors,errors

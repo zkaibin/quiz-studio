@@ -39,12 +39,13 @@ export function powerTick(c,dt) {
   c.counterTime=Math.max(0,(c.counterTime||0)-dt);
   c.sunTime=Math.max(0,(c.sunTime||0)-dt);
   c.sunCooldown=Math.max(0,(c.sunCooldown||0)-dt);
-  if (c.skills?.includes('sun') && c.input.dawn && !c.sunCooldown) {
-    c.sunTime=6;
+  if (c.input.dawn && !c.dawnHeld && !c.sunCooldown && !c.stun) {
+    c.sunTime=c.skills?.includes('sun')?6:4;
     c.sunCooldown=18;
   }
+  c.dawnHeld=!!c.input.dawn;
 }
 export function damageFactor(c,id) {
   return (c.skills?.includes('strike') && ['punch','kick'].includes(id) ? 1.15 : 1)
-    * (c.sunTime ? 1.3 : 1) * (c.counterTime ? 1.5 : 1);
+    * (c.sunTime ? (c.skills?.includes('sun')?1.3:1.15) : 1) * (c.counterTime ? 1.5 : 1);
 }

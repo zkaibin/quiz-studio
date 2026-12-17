@@ -1,3 +1,4 @@
+import {createAura} from './realm-aura.js';
 // Embedded boss battles for Realm Quest — native characters + combat.
 import { applyGear } from './realm-shop.js';
 import { practice } from './realm-drills.js';
@@ -6,7 +7,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?air81';
+} from './realm-combat.js?dawn82';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?tide77';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 
@@ -50,6 +51,8 @@ export async function runRealmBattle({
   ]);
   resetCombatant(p1, 'p1');
   p1.skills=skills;
+  const solar=skills.includes('sun');
+  const aura=createAura(scene,solar);
   applyGear(p1,gear);
   resetCombatant(p2, 'p2');
 
@@ -188,8 +191,8 @@ export async function runRealmBattle({
     hud.p1HpVal.textContent = Math.ceil(p1.hp);
     hud.p2HpVal.textContent = Math.ceil(p2.hp);
     document.getElementById('form-status').textContent = p1.counterTime ? 'Reversal!' :
-      p1.sunTime ? 'Solar '+Math.ceil(p1.sunTime)+'s' :
-      p1.sunCooldown ? 'Wait '+Math.ceil(p1.sunCooldown)+'s' : skills.includes('sun') ? 'Dawn ready' : '';
+      p1.sunTime ? (solar?'Solar ':'Dawn ')+Math.ceil(p1.sunTime)+'s' :
+      p1.sunCooldown ? 'Wait '+Math.ceil(p1.sunCooldown)+'s' : solar?'Solar ready':'Dawn ready';
     hud.timer.textContent = String(Math.ceil(timeLeft));
   }
 
@@ -230,6 +233,7 @@ export async function runRealmBattle({
     }
     if (!drill) p2.input.up=p1.y>1.35 && !p2.guarding;
     updateCombatant(p1, dt, stage.bounds);
+    aura.update(p1);
     updateCombatant(p2, dt, stage.bounds);
     if (p1.attackId && p1.attackTimer > 0 && p1.attackId !== prevAttack) sfx.swing();
     prevAttack = p1.attackTimer > 0 ? p1.attackId : null;
@@ -307,6 +311,7 @@ export async function runRealmBattle({
   disposeCombatant(p2, scene);
   stage.dispose();
   fx.dispose();
+  aura.dispose();
   if (hud) hud.root.hidden = true;
   hostEl.replaceChildren();
   renderer.dispose();

@@ -1,5 +1,5 @@
 // Native Realm Quest combat — simple, readable, independent from Arena Clash.
-import {powerTick,damageFactor} from './realm-growth.js';
+import {powerTick,damageFactor} from './realm-growth.js?dawn82';
 import * as THREE from './vendor/three/three.module.min.js';
 import {loadModel} from './realm-cast.js?shade66';
 
@@ -256,7 +256,7 @@ export function updateCombatant(c, dt, bounds) {
     airborne: c.airborne, flying:c.flying,
     guarding: c.guarding
   });
-  c.model.setPower?.(!!(c.sunTime || c.input.dawn || (c.attackTimer>0 && c.attackId === 'special')));
+  c.model.setPower?.(!!(c.sunTime || (c.attackTimer>0 && c.attackId === 'special')));
   if (c.guarding) c.model.setAnim('guard');
   sync(c);
 }
