@@ -1,5 +1,7 @@
 // Streams the fixed free-roam city around the car: each block is built on demand from its grid coordinates and dropped when far away.
 import * as THREE from './vendor/three/three.module.min.js';
+import {createCoast} from './city-coast-view.js';
+import {exits} from './city-coast.js';
 import { lcg } from './city-gfx.js';
 import { buildLandmark, disposeLandmarks } from './city-routes.js';
 import {
@@ -457,9 +459,10 @@ export function createFreeCity({ scene, kit }) {
       seaWall(WALK_OUTER + 0.5, (z0 + zEnd) / 2, 1, zEnd - z0 + 1);
     }
     if (j === 0) {
-      const x1 = i < GRID ? P - ROAD_HALF : ROAD_HALF;
-      plane(g, walkMat, -ROAD_HALF, x1, -WALK_OUTER, -ROAD_HALF, SIDEWALK_Y, 2);
-      seaWall((x1 - ROAD_HALF) / 2, -(WALK_OUTER + 0.5), x1 + ROAD_HALF, 1);
+      const x0 = exits.includes(i) ? 16 : -ROAD_HALF;
+      const x1 = i < GRID ? P - (exits.includes(i+1)?16:ROAD_HALF) : ROAD_HALF;
+      plane(g, walkMat, x0, x1, -WALK_OUTER, -ROAD_HALF, SIDEWALK_Y, 2);
+      seaWall((x1 + x0) / 2, -(WALK_OUTER + 0.5), x1 - x0, 1);
     }
     if (j === GRID) {
       const x1 = i < GRID ? P - ROAD_HALF : ROAD_HALF;
@@ -681,7 +684,12 @@ export function createFreeCity({ scene, kit }) {
     if (chunk.g.parent) chunk.g.parent.remove(chunk.g);
   }
 
+  let updateCoast;
   function update(px, pz, time, budget = 1, alt = 0) {
+    if (!currentCity().wrap) {
+      updateCoast ??= createCoast(root,kit,currentCity(),asphaltMat);
+      updateCoast(px,pz,alt);
+    }
     const city = currentCity();
     const wrap = !!(city.planet || city.wrap);
     if (city.planet) ensurePlanetShell();
@@ -784,6 +792,7 @@ export function createFreeCity({ scene, kit }) {
   }
 
   function clear() {
+    updateCoast=null;
     for (const key of [...chunks.keys()]) dropChunk(key);
     for (const entry of planetPeds) {
       if (entry.ped.parent) entry.ped.parent.remove(entry.ped);

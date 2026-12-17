@@ -1,3 +1,4 @@
+import {coastRoad} from './city-coast.js';
 // Organic Earth-city roads and gentle hills. Planet / wrap cities stay on a regular grid.
 // Kept free of imports from city-map.js to avoid a circular dependency.
 // Most roads stay straight (~70%); only selected lines take a gentle bend for variety.
@@ -140,6 +141,10 @@ function bestStreetAt(x, z, city) {
 // Pure metric — correct for isDrivable (plus-shaped asphalt). Do NOT use for chase/steer
 // assist: at lane offset, every cross-street wins for ~8 m and heading jumps by π/2.
 export function nearestRoad(x, z, city) {
+  if (city && !city.wrap && z < -13) {
+    const road = coastRoad(x,z);
+    if (road) return road;
+  }
   const ns = bestAvenueAt(x, z, city);
   const ew = bestStreetAt(x, z, city);
   return ns.dist <= ew.dist ? ns : ew;
@@ -151,6 +156,10 @@ export function nearestRoad(x, z, city) {
  * assist fight / chase sway source). Falls back to metric nearest when turning.
  */
 export function nearestRoadAlongHeading(x, z, heading, city, alignLimit = 0.65) {
+  if (city && !city.wrap && z < -13) {
+    const road = coastRoad(x,z);
+    if (road) return road;
+  }
   const ns = bestAvenueAt(x, z, city);
   const ew = bestStreetAt(x, z, city);
   const nsAlign = roadAlignError(heading, ns.heading);
@@ -175,6 +184,7 @@ export function softKerbClamp(x, z, city, heading = null) {
     : nearestRoadAlongHeading(x, z, heading, city);
   const lim = TERRAIN_DRIVE_LIMIT - 0.4;
   if (road.dist <= lim) return { x, z, road };
+  if (road.axis === 'coast') return {x:road.centerX+(x-road.centerX)*lim/road.dist,z:road.centerZ+(z-road.centerZ)*lim/road.dist,road};
   if (road.axis === 'ns') {
     return { x: Math.max(road.centerX - lim, Math.min(road.centerX + lim, x)), z, road };
   }

@@ -47,6 +47,7 @@ import {
 } from './city-driving-rules.js';
 import { createJitterTelemetry } from './city-driving-telemetry.js';
 import { createCircuitTrack, createPlanetOrbitTrack, circuitById, circuitsFor } from './city-circuit.js';
+import {coastalStart,coastPath,harbourPath,coastRoad,inPlaza,coastPose} from './city-coast.js';
 import {
   PITCH, GRID, SIZE, DRIVE_LIMIT, setCity, currentCity, cellInfo, infoAt, isDrivable, isFreeDrivable,
   kerbOffset, spawnFor, DISTRICT_COLORS, wrapCoord, wraps, groundHeight, usesOrganicLayout, avenueX, streetZ
@@ -337,7 +338,13 @@ import {
     if (isPlanet() && mode === 'district') setMode('open');
   }
 
+  const startPicker=document.getElementById('open-start');
+  function openSpawn(){
+    return (isOpenMode() && !isPlanet() && coastalStart(startPicker.value,currentCity())) || spawnFor(route.id);
+  }
+  startPicker.addEventListener('change',showOpenMenu);
   function renderMissions() {
+    document.getElementById('open-start-label').hidden=!isOpenMode()||!!currentCity().wrap;
     if (!missionList) return;
     const show = mode === 'open';
     missionList.hidden = !show;
@@ -1396,7 +1403,7 @@ import {
     finishGate.visible = false;
     smashStat.hidden = false;
     minimap.hidden = false;
-    const spawn = spawnFor(route.id);
+    const spawn = openSpawn();
     mapX = spawn.x;
     mapZ = spawn.z;
     heading = spawn.heading;
@@ -1817,9 +1824,21 @@ import {
       minimapCtx.restore();
       return;
     }
-    const k = size / (realActive ? realCity.half * 2 : SIZE);
+    const k = size / (realActive ? realCity.half * 2 : SIZE+600);
     const offset = realActive ? realCity.half : 0;
-    minimapCtx.drawImage(realActive ? realCity.mapLayer(size) : mapLayer, 0, 0);
+    if(realActive) minimapCtx.drawImage(realCity.mapLayer(size),0,0);
+    else {
+      minimapCtx.fillStyle='#17435c';
+      minimapCtx.fillRect(0,0,size,size);
+      minimapCtx.drawImage(mapLayer,300*k,600*k,SIZE*k,SIZE*k);
+      minimapCtx.strokeStyle='#ffe8a5';
+      minimapCtx.beginPath();
+      for(const path of [coastPath,harbourPath]){
+        minimapCtx.moveTo((path[0].x+300)*k,600*k);
+        for(const p of path) minimapCtx.lineTo((p.x+300)*k,(600+p.z)*k);
+      }
+      minimapCtx.stroke();
+    }
     minimapCtx.save();
     const mapDrawX = realActive
       ? player.position.x
@@ -1827,7 +1846,7 @@ import {
     const mapDrawZ = realActive
       ? player.position.z
       : (wraps() ? wrapCoord(player.position.z) : player.position.z);
-    minimapCtx.translate((mapDrawX + offset) * k, (mapDrawZ + offset) * k);
+    minimapCtx.translate((mapDrawX + (realActive?offset:300)) * k, (mapDrawZ + (realActive?offset:600)) * k);
     minimapCtx.rotate(heading);
     minimapCtx.fillStyle = '#d9482b';
     minimapCtx.strokeStyle = '#fff';
@@ -1944,7 +1963,7 @@ import {
     realCity.setVisible(realActive);
     smashStat.hidden = realActive;
     impactShake = 0;
-    const spawn = realActive ? realCity.spawnAt(selectedRealStartId) : spawnFor(route.id);
+    const spawn = realActive ? realCity.spawnAt(selectedRealStartId) : openSpawn();
     if (realActive && spawn.name) {
       areaLabel = spawn.name;
       locationName.textContent = spawn.name.toUpperCase();
@@ -2889,7 +2908,7 @@ import {
     scene.fog.near *= 1 - 0.65*wet;
     scene.fog.far *= 1 - 0.45*wet;
     streetReflection.update(renderer,scene,camera,
-      resolution.reflections && !isRace() && !isPlanet() && !realActive ? wet : 0);
+      resolution.reflections && !isRace() && !isPlanet() && !realActive && (!freeActive || player.position.z>=-14) ? wet : 0);
     renderer.render(scene, camera);
     scene.fog.near = near;
     scene.fog.far = far;
@@ -3002,7 +3021,11 @@ import {
       const hx = isPlanet() ? mapX : player.position.x;
       const hz = isPlanet() ? mapZ : player.position.z;
       const road = nearestRoadAlongHeading(hx, hz, heading, currentCity());
-      if (road.dist < DRIVE_LIMIT + 6) {
+      if(road.axis==='coast'&&!road.spur){
+        const dir=Math.sign(speed*Math.cos(heading-road.heading));
+        road.heading=coastPose(road.s+dir*Math.abs(speed)*0.5).heading;
+      }
+      if (road.dist < DRIVE_LIMIT + 6 && !inPlaza(hx,hz)) {
         const alignA = Math.atan2(Math.sin(road.heading - heading), Math.cos(road.heading - heading));
         const alignB = Math.atan2(
           Math.sin(road.heading + Math.PI - heading),
@@ -3295,7 +3318,7 @@ import {
         const road = nearestRoadAlongHeading(cx, cz, heading, currentCity());
         const lim = DRIVE_LIMIT - 0.4;
         const over = road.dist - lim;
-        if (over > -0.35) {
+        if (over > -0.35 && !inPlaza(cx,cz)) {
           const alignA = Math.atan2(Math.sin(road.heading - heading), Math.cos(road.heading - heading));
           const alignB = Math.atan2(
             Math.sin(road.heading + Math.PI - heading),
@@ -3348,7 +3371,7 @@ import {
         const hit = raceTrack.project(cx, cz);
         const half = raceTrack.halfWidth || 17;
         const over = hit.dist - half;
-        if (over > -0.35) {
+        if (over > -0.35 && !inPlaza(cx,cz)) {
           // Point the nose along the racing line and inward so a curb scrape re-enters the circuit.
           // Fade once the car is clearly on grass so intentional runoff stays drivable.
           const sideSign = Math.sign(hit.lateral) || 1;
@@ -3455,7 +3478,7 @@ import {
         }
         roadYSmooth = THREE.MathUtils.lerp(roadYSmooth, targetLift, Math.min(1, delta * yRate));
       }
-      const lift = openEarth ? 0 : roadYSmooth;
+      const lift = openEarth ? (groundZ < -14 ? coastRoad(groundX,groundZ)?.height || 0 : 0) : roadYSmooth;
       if (openEarth) roadYSmooth = THREE.MathUtils.lerp(roadYSmooth, 0, Math.min(1, delta * 12));
       if (currentCar.fly && flyingAllowedInMode(mode)) {
         const maxAlt = currentCar.maxAlt || 30;
@@ -3480,14 +3503,14 @@ import {
       } else if (!isPlanet()) {
         // Open city: snap to flat deck like district. Elsewhere follow filtered lift.
         const yFollow = openEarth ? 22 : 16;
-        player.position.y = THREE.MathUtils.lerp(player.position.y, openEarth ? altitude : lift, Math.min(1, delta * yFollow));
+        player.position.y = THREE.MathUtils.lerp(player.position.y, openEarth ? altitude+lift : lift, Math.min(1, delta * yFollow));
       } else {
         altitude = THREE.MathUtils.lerp(altitude, lift, Math.min(1, delta * 16));
       }
       if (isPlanet()) {
         placeObjectOnSphere(player, mapX, Math.max(altitude, lift), mapZ, heading);
       } else if (currentCar.fly) {
-        player.position.y = Math.max(altitude, lift);
+        player.position.y = openEarth ? altitude+lift : Math.max(altitude, lift);
       }
       forward = speed;
     } else {
@@ -3561,6 +3584,13 @@ import {
       if (carModel) { carModel.rotation.z = 0; carModel.rotation.x = 0; }
     } else {
       if (carModel) { carModel.rotation.z = 0; carModel.rotation.x = 0; }
+      if(openStreetRide && player.position.z < -14 && altitude<1){
+        const deck=coastRoad(player.position.x,player.position.z);
+        if(deck){
+          player.position.y=deck.height+altitude;
+          carModel.rotation.x=Math.atan(deck.grade*Math.cos(heading-deck.heading));
+        }
+      }
       player.rotation.y = -heading;
       if (hyperFree) {
         // Snap flat like the race chassis — lingering pitch lerp still reads as bounce at 230+.

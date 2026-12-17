@@ -852,3 +852,22 @@ html:-webkit-full-screen body {
 .graphics-choice { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; font-weight:700; margin:8px 0 14px; }
 #welcome .graphics-choice { color:#acdacf; }
 .graphics-choice select { width:55%; border:1px solid #527282; border-radius:9px; padding:10px 6px; font:inherit; color:#fff; background:#193442; }
+
+#open-start-label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #41565e;
+  font-size: 12px;
+  font-weight: 700;
+}
+#open-start-label select {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 6px;
+  border: 1px solid #b9cacf;
+  background: white;
+  border-radius: 9px;
+  color: #143841;
+  font: inherit;
+}

@@ -1,3 +1,4 @@
+import {coastDrive,coastArea} from './city-coast.js';
 import { CITY_BY_ID, DEFAULT_CITY_ID } from './city-cities.js';
 import {
   usesOrganicLayout, nearestRoad, avenueX, streetZ, groundHeight as terrainHeight
@@ -71,6 +72,7 @@ export function cellInfo(i, j) {
 }
 
 export function infoAt(x, z) {
+  if (!city.wrap && z < -13) return coastArea(x,z,city);
   const i = Math.floor(x / PITCH); const j = Math.floor(z / PITCH);
   const cell = cellInfo(i, j);
   if (usesOrganicLayout(city)) {
@@ -89,6 +91,7 @@ export function infoAt(x, z) {
 }
 
 export function isDrivable(x, z) {
+  if (!city.wrap && z < -13) return coastDrive(x,z);
   if (!city.wrap && (x < -DRIVE_LIMIT || z < -DRIVE_LIMIT || x > SIZE + DRIVE_LIMIT || z > SIZE + DRIVE_LIMIT)) return false;
   // Wrap cities: normalize into the map so seam / pole-adjacent coords stay consistent.
   if (city.wrap) { x = wrapCoord(x); z = wrapCoord(z); }
@@ -102,6 +105,7 @@ const faceLimit = () => (usesOrganicLayout(city) ? FACE_ORGANIC : FACE);
 
 // Free roam: roads, the pavement strip in front of buildings and the open park blocks are drivable; building interiors are not.
 export function isFreeDrivable(x, z) {
+  if (!city.wrap && z < -13) return coastDrive(x,z);
   if (!city.wrap) {
     const sea = 13;
     if (x < -sea || z < -sea || x > SIZE + sea || z > SIZE + sea) return false;
