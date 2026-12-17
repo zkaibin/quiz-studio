@@ -8,7 +8,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?craft103';
+} from './realm-combat.js?paths105';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?quay95';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 
@@ -56,6 +56,7 @@ export async function runRealmBattle({
   const solar=skills.includes('sun');
   const aura=createAura(scene,solar);
   applyGear(p1,gear);
+  if(skills.includes('wind')) p1.stamina=p1.maxStamina+=20;
   resetCombatant(p2, 'p2');
 
   if (drill) { p1.x=-.85; p2.x=.85; }

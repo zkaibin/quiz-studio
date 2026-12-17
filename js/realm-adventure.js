@@ -5,14 +5,14 @@ import {solveSeal} from './realm-vault.js?vault93';
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
 import {equipped,renderShop} from './realm-shop.js?awards104';
-import {learned,renderSkills} from './realm-growth.js?dawn82';
+import {learned,renderSkills} from './realm-growth.js?paths105';
 import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?craft103';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?quay95';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
-import { runRealmBattle } from './realm-battle.js?craft103';
+import { runRealmBattle } from './realm-battle.js?paths105';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?quay95';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,

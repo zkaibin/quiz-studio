@@ -1,5 +1,5 @@
 // Native Realm Quest combat — simple, readable, independent from Arena Clash.
-import {powerTick,damageFactor} from './realm-growth.js?dawn82';
+import {powerTick,damageFactor} from './realm-growth.js?paths105';
 import * as THREE from './vendor/three/three.module.min.js';
 import {loadModel} from './realm-cast.js?craft103';
 
@@ -141,7 +141,8 @@ function startAttack(c, id) {
     punch: { duration: 0.28, cooldown: 0.32, stamina: 0 },
     kick: { duration: 0.36, cooldown: 0.48, stamina: 8 },
     dash: { duration: 0.3, cooldown: 0.85, stamina: 12 },
-    special: { duration: 0.55, cooldown: 1.8, stamina: 28 }
+    special: { duration: 0.55, cooldown: c.skills?.includes('pulse')?1.4:1.8,
+      stamina:c.skills?.includes('focus')?20:28 }
   };
   const skill = table[id];
   if (!skill) return false;
@@ -172,7 +173,7 @@ function applyHit(attacker, defender, dmg, knock, lift = 0) {
   if (defender.guarding) {
     damage *= defender.skills?.includes('shield') ? .14 : .28;
     if (defender.skills?.includes('counter')) defender.counterTime=2;
-    knock *= 0.35;
+    knock *= defender.skills?.includes('anchor') ? .175:.35;
   }
   defender.hp = Math.max(0, defender.hp - damage);
   defender.vx += Math.sign(defender.x - attacker.x || attacker.facing) * knock;
@@ -235,7 +236,7 @@ export function updateCombatant(c, dt, bounds) {
   if (c.flying) {
     const height=c.control==='cpu'?Math.min(3.4,c.assistTarget.y):3.4;
     c.vy=THREE.MathUtils.damp(c.vy,(height-c.y)*4,10,dt);
-    c.stamina=Math.max(0,c.stamina-dt*((c.recovery??12)+12));
+    c.stamina=Math.max(0,c.stamina-dt*((c.recovery??12)+(c.skills?.includes('glide')?8:12)));
     if(!c.stamina) c.exhausted=true;
   } else c.vy=diving?-10:c.vy-22*dt;
   c.x += c.vx * dt;

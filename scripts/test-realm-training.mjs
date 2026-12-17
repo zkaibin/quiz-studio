@@ -105,3 +105,15 @@ assert.ok(claim(veteran,'guide'));
 assert.equal(claim(veteran,'guide'),false);
 assert.equal(collected(veteran),1);
 assert.equal(coins(veteran),8);
+
+const paths={xp:300,flags:{skills:['strike','sun','shield','counter']}};
+assert.equal(points(paths),8);
+assert.ok(!unlock(paths,'flare') && !unlock(paths,'wind'));
+for(const id of ['focus','pulse','flare','glide','talon','wind','anchor','solstice']) assert.ok(unlock(paths,id));
+assert.equal(points(paths),0);
+const master={skills:learned(paths),input:{dawn:true},airborne:true};
+assert.equal(damageFactor(master,'kick'),1.15*1.2);
+assert.equal(damageFactor(master,'special'),1.15);
+powerTick(master,.01);
+assert.equal(master.sunCooldown,14);
+assert.deepEqual(learned({flags:{skills:['pulse','flare']}}),[]);
