@@ -83,6 +83,12 @@ export function createFreeCity({ scene, kit }) {
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: freeTexture(kit.asphalt), color: 0xc2c5c6, roughness: 0.92, metalness: 0
   });
+  // Share the junction material so newly streamed and existing intersections
+  // receive the same weather, reflection and quality changes.
+  const crossMat = asphaltMat.clone();
+  crossMat.polygonOffset = true;
+  crossMat.polygonOffsetFactor = 1;
+  crossMat.polygonOffsetUnits = 1;
   const walkMat = new THREE.MeshStandardMaterial({ map: freeTexture(kit.pavers), color: 0xd9d3c3, roughness: 0.9 });
   const parkMat = new THREE.MeshStandardMaterial({ map: freeTexture(kit.grass), color: 0x86a97d, roughness: 0.95 });
   const pondMat = new THREE.MeshStandardMaterial({ map: freeTexture(kit.waterTex), color: 0x4c93b5, roughness: 0.18, metalness: 0.25 });
@@ -487,10 +493,6 @@ export function createFreeCity({ scene, kit }) {
       const toLocal = (pts) => pts.map((p) => ({ x: p.x - i * P, y: p.y, z: p.z - j * P }));
       // Slightly under the ribbons + polygon offset so intersection disks don't z-fight
       // (periodic shimmer ~every block at mid speed).
-      const crossMat = asphaltMat.clone();
-      crossMat.polygonOffset = true;
-      crossMat.polygonOffsetFactor = 1;
-      crossMat.polygonOffsetUnits = 1;
       const cross = new THREE.Mesh(new THREE.CircleGeometry(ROAD_HALF + 1.4, 24), crossMat);
       cross.rotation.x = -Math.PI / 2;
       cross.position.set(avenueX(i, j * P, city) - i * P, crossY + 0.015, streetZ(j, i * P, city) - j * P);
@@ -918,6 +920,7 @@ export function createFreeCity({ scene, kit }) {
     trafficHeights: () => cars.debugHeights(),
     root,
     roadSurface: asphaltMat,
+    junctionSurface: crossMat,
     get loaded() { return chunks.size; },
     get loadHorizon() { return lastLoad; },
     get isPlanet() { return planetMode; },

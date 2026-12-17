@@ -113,7 +113,7 @@ export function buildCarModel(THREE, car, colorHex) {
 
   // Lofts smooth rounded-rectangle cross sections along the car length (u: front +, converted to world -z).
   const loft = (stations, material, { rounding = 3.2, tumble = 0.1, capShrink = 0.9 } = {}) => {
-    const M = 28;
+    const M = 40;
     const positions = [];
     const indices = [];
     stations.forEach((st) => {
@@ -200,8 +200,13 @@ export function buildCarModel(THREE, car, colorHex) {
     loft([0.046,-0.046].map(d => ({ ...st, u: st.u+d, top: st.top+0.009, w: st.w+0.012 })),
       u === roofMid ? black : paint, b.suv ? { rounding:4, tumble:0.12 } : { rounding:3, tumble:0.3 });
   }
-  // Mirrors
-  for (const s of [-1, 1]) box(0.16, 0.1, 0.12, paint, s * (b.W / 2 + 0.01), b.belt + 0.04, -(b.cowlU - 0.2));
+  // Swept mirror caps, stalks and silver backing.
+  for (const sign of [-1,1]) {
+    const x = sign * b.W / 2, z = 0.19-b.cowlU;
+    box(0.25,0.035,0.065,black,x*0.92,b.belt+0.04,z).rotation.z = sign*0.23;
+    add(new THREE.SphereGeometry(1,16,8),paint,x*1.06,b.belt+0.09,z).scale.set(0.137,0.066,0.094);
+    add(new THREE.SphereGeometry(1,12,6),chrome,x*1.06,b.belt+0.09,z+0.058).scale.set(0.109,0.05,0.04);
+  }
   // Underbody and splitter
   box(b.W * 0.72, 0.08, b.L - 0.7, black, 0, bodyBottom, 0);
   if (!b.suv) box(b.W * 0.8, 0.05, 0.2, black, 0, 0.3, -(front - 0.08));
@@ -271,7 +276,6 @@ export function buildCarModel(THREE, car, colorHex) {
   }
   if (!b.suv) {
     box(b.W * 0.6, 0.18, 0.06, black, 0, 0.5, rz + 0.01);
-    for (const s of [-0.5, -0.32, 0.32, 0.5]) add(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 10), chrome, s, 0.42, rz + 0.06).rotation.x = Math.PI / 2;
   }
 
   // Wings and spoilers
@@ -290,7 +294,15 @@ export function buildCarModel(THREE, car, colorHex) {
   const waist = b.tailH * 0.68;
   box(0.58, 0.19, 0.045, black, 0, waist, rz);
   box(0.46, 0.115, 0.018, plate, 0, waist, rz + 0.03);
-  for (let i = -3; i <= 3; i++) box(0.026, 0.066, 0.01, black, i * 0.05, waist, rz + 0.044);
+  // Raised seven-segment registration digits, baked into the black trim mesh.
+  const digits = ['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+  const serial = String(6100 + CARS.indexOf(car)*13);
+  [...serial].forEach((digit,i) => {
+    for (const segment of digits[digit]) {
+      const [dx,dy] = {a:[0,1],b:[1,0.5],c:[1,-0.5],d:[0,-1],e:[-1,-0.5],f:[-1,0.5],g:[0,0]}[segment];
+      box(dx?0.008:0.045,dx?0.034:0.008,0.006,black,(i-1.5)*0.075+dx*0.023,waist+dy*0.035,rz+0.041);
+    }
+  });
   box(b.W * 0.8, 0.16, 0.24, black, 0, bodyBottom + 0.1, rz - 0.1);
   for (let i = -2; i <= 2; i++) box(0.022, 0.14, 0.22, satin, i * 0.15, bodyBottom + 0.05, rz - 0.04);
   for (const side of [-1, 1]) {
@@ -301,8 +313,45 @@ export function buildCarModel(THREE, car, colorHex) {
     if (!b.suv) {
       box(0.46, 0.114, 0.055, black, x * 0.61, b.tailH - 0.12, rz + 0.014);
       for (let i=0; i<3; i++) box(0.114, 0.047, 0.04, tail, x * 0.61 + i * 0.14 - 0.14, b.tailH - 0.12, rz + 0.048);
-      add(new THREE.TorusGeometry(0.06,0.012,6,18), chrome, x * 0.56, bodyBottom + 0.1, rz + 0.04);
+      if (car.id !== 'civic' && !car.fly) {
+        add(new THREE.TorusGeometry(0.06,0.012,6,18), chrome, x * 0.56, bodyBottom + 0.1, rz + 0.04);
+        add(new THREE.CircleGeometry(0.052,18),black,x * 0.56,bodyBottom + 0.1,rz + 0.04);
+      }
     }
+  }
+  // Sculpted rocker panels and door shut lines on the body loft.
+  const sport = car.id === 'civic';
+  const detail = sport ? new THREE.MeshStandardMaterial({ color: 0xc61e29, roughness:0.36 }) : satin;
+  for (const sign of [-1,1]) {
+    const x = sign * b.W/2;
+    const length = b.L-(b.wf??0.95)-(b.wr??0.9)-0.64;
+    box(0.115,0.115,length,black,x*0.955,bodyBottom+0.074,0);
+    box(0.04,0.026,length,detail,x*1.012,bodyBottom+0.047,0);
+    for (const z of [-length*0.34, b.suv?0.02:0.47, ...(b.suv?[length*0.38]:[])]) {
+      const top = bodyTop.reduce((a,p)=>Math.abs(p.x+z)<Math.abs(a.x+z)?p:a).y;
+      const power = 2/(b.rounding ?? 3.4);
+      const points = [];
+      for (let i=-5;i<=8;i++) {
+        const theta = i * Math.PI/20;
+        const v = Math.sign(i)*Math.abs(Math.sin(theta))**power;
+        const w = Math.cos(theta)**power*(1-(b.tumble??0.08)*Math.max(0,v));
+        points.push(new THREE.Vector3(x*w,bodyBottom+(top-bodyBottom)*(1+v)/2,z));
+      }
+      add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),28,0.007,5,false),satin,0,0,0);
+    }
+    if (sport) {
+      box(0.046,0.12,0.42,black,sign*0.89,b.tailH+0.28,rz-0.12);
+      box(0.015,0.05,0.4,detail,sign*0.915,b.tailH+0.28,rz-0.12);
+    }
+  }
+  if (sport) {
+    box(1.38,0.16,0.16,black,0,0.39,rz-0.025);
+    for (let n=-1;n<=1;n++) {
+      const tip = add(new THREE.CylinderGeometry(0.075,0.075,0.2,20),chrome,n*0.164,0.353,rz+0.026);
+      tip.rotation.x=Math.PI/2;
+      add(new THREE.CircleGeometry(0.061,20),black,n*0.164,0.353,rz+0.128);
+    }
+    box(1.48,0.034,0.07,detail,0,0.28,-front-0.02);
   }
   // Wheels
   const wheels = [];
@@ -326,7 +375,7 @@ export function buildCarModel(THREE, car, colorHex) {
   const wheelStyle = WHEEL_STYLES[car.id] || WHEEL_STYLES.civic;
   const rimMat = new THREE.MeshStandardMaterial({ color: wheelStyle.rim, roughness: 0.25, metalness: 0.9 });
   const spokeMat = rimMat;
-  const discMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.4, metalness: 0.9 });
+  const discMat = new THREE.MeshStandardMaterial({ color: 0xa9adae, roughness: 0.4, metalness: 0.58 });
   const caliperMat = new THREE.MeshStandardMaterial({ color: wheelStyle.caliper, roughness: 0.4 });
   const radius = b.radius ?? (b.W > 1.95 ? 0.37 : 0.35);
   const wheelX = b.W / 2 - 0.12;
@@ -336,33 +385,49 @@ export function buildCarModel(THREE, car, colorHex) {
       arch.rotation.z = Math.PI / 2;
       arch.position.set(Math.sign(x) * (b.W / 2 - 0.01), radius, z);
       group.add(arch);
+      const fender = add(new THREE.TorusGeometry(radius+0.041,0.024,7,32,Math.PI),
+        b.suv ? black : paint, Math.sign(x)*(b.W/2-0.005),radius,z);
+      fender.rotation.y = Math.PI/2;
       const pivot = new THREE.Group();
       pivot.position.set(x, radius, z);
       const spin = new THREE.Group();
       const sd = Math.sign(x);
-      const tyre = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.28, 28), tire);
-      tyre.rotation.z = Math.PI / 2;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.69, 0.018, 6, 32), rimMat);
-      rim.rotation.y = Math.PI / 2;
-      rim.position.x = sd * 0.154;
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, 0.286, 24), discMat);
-      disc.rotation.z = Math.PI / 2;
-      spin.add(tyre, disc, rim);
+      // Revolved shoulders and four tread channels leave the spoke openings clear.
+      const section = [[0.69,-0.14],[0.89,-0.14],[0.99,-0.117],[1,-0.095]];
+      for (const y of [-0.072,-0.024,0.024,0.072]) section.push([1,y-0.005],[0.976,y],[1,y+0.005]);
+      section.push([1,0.095],[0.99,0.117],[0.89,0.14],[0.69,0.14],[0.69,-0.14]);
+      const tyre = new THREE.Mesh(new THREE.LatheGeometry(section.map(([r,y]) => new THREE.Vector2(radius*r,y)),40),tire);
+      tyre.rotation.z = Math.PI/2;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius*0.698,0.016,8,40),rimMat);
+      rim.rotation.y = Math.PI/2;
+      rim.position.x = sd*0.144;
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius*0.55,radius*0.55,0.018,32),discMat);
+      disc.rotation.z = Math.PI/2;
+      disc.position.x = sd*0.086;
+      spin.add(tyre,disc,rim);
       const n = wheelStyle.spokes;
-      for (let i = 0; i < n; i++) {
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.023, wheelStyle.thick * 0.62, radius * 1.35), spokeMat);
-        spoke.position.x = sd * 0.17;
-        spoke.rotation.x = (i / n) * Math.PI * (n % 2 ? 1 : 2) * (n % 2 ? 1 : 0.5);
-        spin.add(spoke);
+      for (let i=0; i<n; i++) {
+        const angle = 2*Math.PI*i/n;
+        for (const split of n>7?[0]:[-1,1]) {
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.031,0.028,radius*0.66),spokeMat);
+          const a = angle + split*0.13;
+          spoke.rotation.x = a + split*0.095;
+          spoke.position.set(sd*0.147,-Math.sin(a)*radius*0.365,Math.cos(a)*radius*0.365);
+          spin.add(spoke);
+        }
       }
-      if (wheelStyle.lugs) {
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 12), chrome);
-        hub.rotation.z = Math.PI / 2;
-        hub.position.x = sd * 0.17;
-        spin.add(hub);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.062,0.065,0.04,16),rimMat);
+      hub.rotation.z = Math.PI/2;
+      hub.position.x = sd*0.148;
+      spin.add(hub);
+      for (let i=0;i<5;i++) {
+        const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.009,0.011,6),chrome);
+        lug.rotation.z = Math.PI/2;
+        lug.position.set(sd*0.17,0.044*Math.cos(i*1.257),0.044*Math.sin(i*1.257));
+        spin.add(lug);
       }
       const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.042, radius * 0.42, 0.085), caliperMat);
-      caliper.position.set(sd * 0.139, radius * 0.3, -0.12);
+      caliper.position.set(sd * 0.116, radius * 0.3, -0.12);
       pivot.add(caliper);
       pivot.add(spin);
       group.add(pivot);

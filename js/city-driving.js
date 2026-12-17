@@ -1,7 +1,10 @@
+import { createStreetReflection } from './city-reflections.js';
+import { setupQuality } from './city-quality.js';
+import { surfaceDetail } from './city-surroundings.js';
 import { createWeather } from './city-weather.js';
 import { createCockpit } from './city-cockpit.js';
 import { loadCar, disposeCar } from './city-model.js';
-import { chassisSpring, createResolutionController, pedalResponse, steeringResponse } from './city-drive-response.js';
+import { chassisSpring, pedalResponse, steeringResponse } from './city-drive-response.js';
 import * as THREE from './vendor/three/three.module.min.js';
 import { CARS, UPGRADES, MAX_UPGRADE_LEVEL, defaultUpgrades, upgradeCost, computeStats, maxSteerAngle, buildCarModel } from './city-cars.js';
 import { createGarageStore } from './city-garage.js';
@@ -70,8 +73,7 @@ import {
 (() => {
   const mount = document.getElementById('city-scene');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  const resolution = createResolutionController(window.devicePixelRatio, matchMedia('(pointer: coarse)').matches);
-  renderer.setPixelRatio(resolution.ratio);
+
   renderer.setSize(mount.clientWidth, mount.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -103,7 +105,12 @@ import {
   const realCity = createRealCity({ scene });
   const circuitTrack = createCircuitTrack({ scene, renderer, circuit: circuitById('harbor-gp') });
   const planetOrbitTrack = createPlanetOrbitTrack();
-  const updateWeather = createWeather(scene,world,[world.roadSurface,freeCity.roadSurface,circuitTrack.roadSurface]);
+  const roads = [world.roadSurface, freeCity.roadSurface, freeCity.junctionSurface, circuitTrack.roadSurface];
+  const resolution = setupQuality(renderer,world,roads);
+  const streetReflection=createStreetReflection();
+  const wetRoad = {value:0};
+  for (const road of roads) surfaceDetail(road,wetRoad,world.detail,streetReflection);
+  const updateWeather = createWeather(scene,world,roads);
   let raceTrack = circuitTrack;
   trafficSystem.bindCircuit(null);
   let circuitActive = false;
@@ -2859,8 +2866,7 @@ import {
     lastPad = gamepad.sample();
     if (!globeOverlay.classList.contains('hidden')) return;
     if (running) {
-      const newRatio = resolution.sample(elapsed);
-      if (newRatio !== null) renderer.setPixelRatio(newRatio);
+      resolution.sample(elapsed);
       // Clear per-frame project caches before the sim burst.
       if (typeof raceTrack?.beginFrame === 'function') raceTrack.beginFrame();
       // Fixed 60Hz physics; camera/HUD present once on the render clock.
@@ -2877,15 +2883,19 @@ import {
     contact.position.y += 0.072 - altitude;
     contact.rotation.y = player.rotation.y;
     const wet = updateWeather(camera, running ? frameDelta : 0, !isPlanet() && mode !== 'real', headlights);
+    wetRoad.value = wet;
+    world.atmosphere(running ? frameDelta : 0,wet);
     const {near,far} = scene.fog;
     scene.fog.near *= 1 - 0.65*wet;
     scene.fog.far *= 1 - 0.45*wet;
+    streetReflection.update(renderer,scene,camera,
+      resolution.reflections && !isRace() && !isPlanet() && !realActive ? wet : 0);
     renderer.render(scene, camera);
     scene.fog.near = near;
     scene.fog.far = far;
     if (hasStarted && camMode === 'hood') {
       drawCockpit ??= createCockpit();
-      drawCockpit(renderer, camera.aspect, steerInput, speedOutput.textContent, gearOutput.textContent, revs);
+      drawCockpit(renderer, camera.aspect, steerInput, speedOutput.textContent, gearOutput.textContent, revs, currentCar, wet, running ? frameDelta : 0);
     }
   }
 

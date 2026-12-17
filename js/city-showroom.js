@@ -10,6 +10,22 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 document.body.append(renderer.domElement);
 scene.background = new T.Color(0x102330);
 scene.fog = new T.Fog(0x102330, 8, 22);
+// Off-camera softboxes create continuous highlights on the lacquer and glass.
+const studio = new T.Scene();
+studio.background = new T.Color(0x263949);
+for (const [x,y,z,w,h,intensity] of [[0,6,0,10,3,3],[-6,3,-3,8,2,5],[6,2,1,10,1.1,4],[0,4,7,9,2,2]]) {
+  const panel = new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({
+    color:new T.Color(intensity,intensity,intensity)
+  }));
+  panel.position.set(x,y,z);
+  panel.lookAt(0,0,0);
+  studio.add(panel);
+}
+const pmrem = new T.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(studio,0.03,0.1,30).texture;
+pmrem.dispose();
+studio.children.forEach(o => { o.geometry.dispose(); o.material.dispose(); });
+scene.environmentIntensity = 0.72;
 const floor = new T.Mesh(new T.PlaneGeometry(60,60), new T.MeshStandardMaterial({color:0x253747}));
 floor.rotation.x = -Math.PI/2;
 floor.receiveShadow = true;
@@ -34,7 +50,7 @@ function resize() {
   renderer.setSize(innerWidth,innerHeight);
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
-  camera.position.set(6,3.2,6).multiplyScalar(Math.max(1,1/camera.aspect));
+  camera.position.set(5.1,2.55,5.4).multiplyScalar(Math.max(1,1/camera.aspect));
   controls.update();
   render();
 }

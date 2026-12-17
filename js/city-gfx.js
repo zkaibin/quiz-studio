@@ -33,7 +33,7 @@ function speckle(ctx, w, h, rand, count, colors, size = 1.6) {
 export function asphaltTexture() {
   const rand = lcg(11);
   return canvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#464c4e';
+    ctx.fillStyle = '#484e51';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 14; i++) {
       ctx.fillStyle = `rgba(${rand() > 0.5 ? '255,255,255' : '0,0,0'},${0.02 + rand() * 0.035})`;
@@ -42,6 +42,16 @@ export function asphaltTexture() {
       ctx.fill();
     }
     speckle(ctx, w, h, rand, 5200, ['rgba(255,255,255,.10)', 'rgba(0,0,0,.18)', 'rgba(150,150,150,.14)', 'rgba(20,20,20,.2)']);
+    // Tyre wear and stone chips. Keep long wear bands seamless at tile boundaries.
+    for (const x of [32,96,160,224]) {
+      const wear=ctx.createLinearGradient(x-18,0,x+18,0);
+      wear.addColorStop(0,'#080f1800');
+      wear.addColorStop(0.5,'#080f1838');
+      wear.addColorStop(1,'#080f1800');
+      ctx.fillStyle=wear;
+      ctx.fillRect(x-18,0,36,h);
+    }
+    speckle(ctx,w,h,rand,19000,['#bcbab346','#1e202460','#6b71777a'],1.3);
     // Faint repair seams and aggregate in the worn top coat.
     ctx.fillStyle = 'rgba(9,19,28,.14)';
     ctx.fillRect(40, 102, 70, 44);
@@ -97,6 +107,7 @@ export function paverTexture() {
         ctx.fillRect(c * s, r * s, s, s);
       }
     }
+    speckle(ctx,w,h,rand,13000,['#4c525225','#b6977844','#ffffff82'],1.6);
     ctx.strokeStyle = 'rgba(95,90,80,.55)';
     ctx.lineWidth = 2.5;
     for (let i = 0; i <= n; i++) {

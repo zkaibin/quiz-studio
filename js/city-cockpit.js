@@ -1,8 +1,16 @@
+import { createWindscreen } from './city-windscreen.js';
 import * as T from './vendor/three/three.module.min.js';
 
 // A separate near-field pass keeps the instruments legible as the road FOV changes.
 export function createCockpit() {
   const scene = new T.Scene();
+  const windscreen = createWindscreen(scene);
+  const themes = {
+    civic: '#ff493e', audi: '#e88460', bmw: '#53b7ff', porsche: '#ffce45',
+    q7: '#add8ef', x5: '#62a3f2', gls: '#d2b68c', rrs: '#99ce97',
+    lambo: '#f3fa54', g63: '#ff9358', urus: '#ffc333', volt: '#47ffe6',
+    amalfi: '#ffdd45', aether: '#ba94ff'
+  };
   const camera = new T.OrthographicCamera(-1,1,1,-1,0.01,10);
   camera.position.z = 3;
   const leather = new T.MeshStandardMaterial({color:0x202631,roughness:0.78});
@@ -52,8 +60,46 @@ export function createCockpit() {
   }
   mesh(wheel,new T.CylinderGeometry(0.119,0.15,0.09,32),leather,0,0,0.06).rotation.x = Math.PI/2;
   box(wheel,trim,0,0.035,0.114,0.09,0.015,0.01);
-  let last = '';
-  return function draw(renderer,aspect,steer,speed,gear,rpm) {
+  const pillars = [-1,1].map(side=>{
+    const post=box(scene,leather,0,0,-0.1,0.115,2.6,0.09);
+    post.rotation.z=side*0.14;
+    return post;
+  });
+  const stripe=box(scene,accent,0,-0.814,0.26,12,0.007,0.01);
+  const badge=document.createElement('canvas');
+  badge.width=768; badge.height=96;
+  const badgeTexture=new T.CanvasTexture(badge);
+  badgeTexture.colorSpace=T.SRGBColorSpace;
+  const nameplate=mesh(group,new T.PlaneGeometry(0.58,0.072),
+    new T.MeshBasicMaterial({map:badgeTexture,toneMapped:false}),0.94,-0.734,0.24);
+  const paddles=[];
+  for(const side of [-1,1]) {
+    paddles.push(box(group,trim,side*0.4,-0.866,0.38,0.052,0.23,0.035));
+    box(wheel,inset,side*0.29,0.01,0.061,0.111,0.07,0.018);
+    for(const k of [-1,1]) box(wheel,trim,side*0.29+k*0.023,0.012,0.075,0.022,0.021,0.008);
+  }
+  let last = '', model;
+  return function draw(renderer,aspect,steer,speed,gear,rpm,car,wet,dt) {
+    windscreen(aspect,wet,dt,renderer.domElement.height);
+    pillars.forEach((p,i)=>{p.visible=aspect>1; p.position.x=(i?1:-1)*(aspect-0.014);});
+    nameplate.visible=aspect>1.28;
+    if (model!==car.id) {
+      model=car.id;
+      last='';
+      const hue=themes[model] || '#62f2cd';
+      accent.color.set(hue);
+      leather.color.set(car.build.suv ? 0x302926 : car.fly ? 0x15142a : 0x202631);
+      stripe.scale.y=car.fly?2:1;
+      shroud.scale.z=car.build.suv?0.63:0.59;
+      wheel.scale.y=car.fly?0.89:1;
+      for(const paddle of paddles) paddle.visible=!car.build.suv;
+      const label=badge.getContext('2d');
+      label.fillStyle='#101721'; label.fillRect(0,0,768,96);
+      label.fillStyle=hue; label.fillRect(0,0,9,96);
+      label.font='italic 700 50px system-ui';
+      label.fillText(car.name.toUpperCase(),26,65,720);
+      badgeTexture.needsUpdate=true;
+    }
     camera.left = -aspect;
     camera.right = aspect;
     camera.updateProjectionMatrix();
@@ -68,7 +114,7 @@ export function createCockpit() {
       ctx.fillStyle = '#07131d';
       ctx.fillRect(0,0,768,256);
       for (let i=0;i<32;i++) {
-        ctx.fillStyle = i>=bars ? '#263943' : i>26 ? '#ff6936' : '#62f2cd';
+        ctx.fillStyle = i>=bars ? '#263943' : i>26 ? '#ff6936' : themes[model];
         ctx.fillRect(38+i*22,24,17,28);
       }
       ctx.textAlign='center';

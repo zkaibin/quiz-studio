@@ -11,8 +11,8 @@ export function steeringResponse(current, target, speed, delta) {
 
 // Measure frame intervals, not the clamped simulation clock. Require sustained
 // headroom before raising resolution. CSS and HUD stay at native resolution.
-export function createResolutionController(deviceRatio, mobile) {
-  const ceiling = Math.min(deviceRatio || 1, 1.6);
+export function createResolutionController(deviceRatio, mobile, cap = 1.6) {
+  const ceiling = Math.min(deviceRatio || 1, cap);
   const floor = Math.min(ceiling, 0.7);
   const budget = mobile ? 1000 / 30 : 1000 / 60;
   let ratio = ceiling;

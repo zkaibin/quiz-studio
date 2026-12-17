@@ -12,7 +12,7 @@ export function skyState(time, weather, seconds, night) {
 
 // One draw call. Positions stay camera-relative so high speed and teleporting
 // cannot outrun a fixed rain volume. Both endpoints share the same wrap time.
-function makeRain(scene) {
+function makeRain(scene,detail) {
   const geo = new T.BufferGeometry();
   const data = new Float32Array(700 * 6);
   for (let i=0; i<data.length; i+=6) {
@@ -43,6 +43,7 @@ function makeRain(scene) {
   rain.frustumCulled = false;
   scene.add(rain);
   return (camera,time,amount) => {
+    geo.setDrawRange(0,detail.value ? 1400 : 560);
     rain.visible = amount > 0.01;
     rain.position.copy(camera.position);
     uniforms.seconds.value = time;
@@ -92,7 +93,7 @@ export function createWeather(scene,world,roads) {
     seconds += delta;
     const state = skyState(settings.time,settings.weather,seconds,world.routeNight);
     const wet = custom ? state.rain : 0;
-    if (wet && !rainEffect) rainEffect = makeRain(scene);
+    if (wet && !rainEffect) rainEffect = makeRain(scene,world.detail);
     rainEffect?.(camera,seconds,wet);
     for (const [surface,rough,metal] of surfaces) {
       surface.roughness = T.MathUtils.lerp(rough,0.26,wet);

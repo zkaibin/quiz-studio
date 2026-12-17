@@ -26,6 +26,14 @@ for (const car of CARS) {
     if (o.geometry.index && o.geometry.attributes.position.count < 65535)
       o.geometry.setIndex(new THREE.Uint16BufferAttribute(o.geometry.index.array,1));
   });
+  // Front and rear wheels on each side have identical local geometry.
+  for (const [a,b] of [[0,1],[2,3]]) {
+    wheels[b].children.forEach((part,i) => {
+      const source = wheels[a].children[i];
+      if (source.material !== part.material) throw Error('Unexpected wheel layout');
+      part.geometry = source.geometry;
+    });
+  }
   const binary = await new GLTFExporter().parseAsync(model, { binary: true, trs: true });
   await writeFile(new URL('../assets/city-cars/'+car.id+'.glb', import.meta.url), new Uint8Array(binary));
 }
