@@ -6,8 +6,8 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?shade66';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?isle91';
-import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?isle91';
+import { createRealmWorld, dominantBiome } from './realm-world.js?rooms92';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
 import { runRealmBattle } from './realm-battle.js?finish84';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?tide77';
 import {
@@ -778,6 +778,7 @@ function advanceMission(mission) {
 }
 
 function currentDestination() {
+  if(world?.rooms.active) return {x:0,z:-95,label:'Exit'};
   const mission = getMission(progress.activeMissionId);
   if (!tutorialSkipped(progress)) {
     const step = tutorialStep(progress);
@@ -1044,9 +1045,34 @@ function claimJewel() {
   grantXp(25);
 }
 
+function roomAction(action) {
+  const rooms=world.rooms;
+  if(action.door) {
+    rooms.set(action.door);
+    explorer.travel(0,-97);
+    toast(action.door.name+' · Counter ahead, exit behind');
+  } else if(action.exit) {
+    const door=rooms.active;
+    rooms.set(null);
+    explorer.travel(door.x,door.z,Math.sign(door.x)*Math.PI/2);
+  } else if(rooms.active.type==='shop') {
+    $('open-missions-hud').click();
+    const panel=$('shop').parentElement;
+    panel.open=true;
+    panel.scrollIntoView({block:'start'});
+  } else {
+    roadTalk(rooms.active.name,'Journal',rooms.active.z===-94?
+      'At first light the keeper follows the tide marks to the striped tower. Look below the lantern.' :
+      'I carved three signs into the tower stones. The sun rises, the wave crests, the moon follows.');
+  }
+}
+
 function tryInteract() {
   if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
+  const room=world.rooms.near(playerRoot.position);
+  if(room) return roomAction(room);
+  if(world.rooms.active) return;
   if (storyPrompt()) return playChapter();
   if (nearChest()) {
     if (progress.flags.echoJewel) return toast('You already found the Echo Jewel');
@@ -1350,7 +1376,9 @@ function exploreFrame(now) {
   positionSaveAcc += dt;
   if (positionSaveAcc > 5 && tutorialSkipped(progress)) {
     positionSaveAcc = 0;
-    progress = saveLastPosition(progress, {
+    progress = saveLastPosition(progress, world.rooms.active ? {
+      x:world.rooms.active.x,z:world.rooms.active.z,y:.66,yaw:0
+    } : {
       x: playerRoot.position.x,
       y: playerRoot.position.y,
       z: playerRoot.position.z,
@@ -1376,7 +1404,7 @@ function exploreFrame(now) {
         : progress.flags.targetTest === 'testing' ? 'Test Jun’s target · 3 hits' : 'Practice at the dummy';
     } else paintProgressHud();
   }
-  els.biomeTag.textContent = inDojo ? 'DOJO' : biome.toUpperCase();
+  els.biomeTag.textContent = world.rooms.active?.name || (inDojo ? 'DOJO' : biome.toUpperCase());
   const alt = Math.max(0, playerRoot.position.y - world.sampleHeight(playerRoot.position.x, playerRoot.position.z));
   if (explorer.isFlying?.() && alt > 2) {
     els.biomeTag.title = `Altitude ${alt.toFixed(0)} u`;
@@ -1386,7 +1414,11 @@ function exploreFrame(now) {
 
   const near = tutorialSkipped(progress) &&
     explorer.nearestMarker(explorer.getWorld().markers, 12);
-  if (inDojo && tutorialSkipped(progress)) {
+  const room=world.rooms.near(playerRoot.position);
+  if(room || world.rooms.active) {
+    els.prompt.hidden=!room;
+    els.prompt.textContent=room?'E · '+room.label:'';
+  } else if (inDojo && tutorialSkipped(progress)) {
     els.prompt.hidden = false;
     const distance = playerRoot.position.distanceTo(world.dojoDummy.position);
     els.prompt.textContent = hits === 3 ? 'Nice work! Resetting…' : distance > 3.4
@@ -1796,6 +1828,7 @@ function wireUi() {
   }
   $('ferry').onclick=()=>{
     findJun=findPier=findDojo=false;
+    world.rooms.set(null);
     if(playerRoot.position.z < -65) explorer.travel(-32,49,Math.PI);
     else explorer.travel(0,-80);
     closeMissions();

@@ -857,7 +857,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   function enterFly(groundY) {
     if (flying) return;
-    if ((activeWorld.dojo?.contains(playerRoot.position.x, playerRoot.position.z) || activeWorld.cave?.inside(playerRoot.position.x,playerRoot.position.z))) {
+    if ((activeWorld.rooms?.active || activeWorld.dojo?.contains(playerRoot.position.x, playerRoot.position.z) || activeWorld.cave?.inside(playerRoot.position.x,playerRoot.position.z))) {
       jumpPressConsumed = true;
       return;
     }
@@ -1245,7 +1245,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     }
 
     const zoom = currentZoom();
-    const indoors = !flying && (activeWorld.dojo?.contains(playerRoot.position.x, playerRoot.position.z) || activeWorld.cave?.inside(playerRoot.position.x,playerRoot.position.z));
+    const indoors = !flying && (activeWorld.rooms?.active || activeWorld.dojo?.contains(playerRoot.position.x, playerRoot.position.z) || activeWorld.cave?.inside(playerRoot.position.x,playerRoot.position.z));
     const camDist = (flying ? FLY_CAM_DIST * (0.72 + zoomScale * 0.28) : indoors ? Math.min(zoom.dist,3.8) : zoom.dist);
     const camH = (flying ? FLY_CAM_HEIGHT * (0.7 + zoomScale * 0.25) : zoom.height);
     const headX = playerRoot.position.x;

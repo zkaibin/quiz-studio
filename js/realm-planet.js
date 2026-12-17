@@ -1,4 +1,5 @@
-import {buildIsle,radius as isleRadius} from './realm-isle.js?isle91';
+import {interiors} from './realm-rooms.js?rooms92';
+import {buildIsle,radius as isleRadius} from './realm-isle.js?rooms92';
 import {cargo} from './realm-crates.js';
 import {wildlife} from './realm-wildlife.js';
 import {plantWind} from './realm-wind.js?sky73';
@@ -339,6 +340,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const chunkSize = worldConfig?.chunkSize || 96;
 
   const root = new THREE.Group();
+  const rooms=interiors(root);
   root.name = 'miniTerra';
   scene.add(root);
   const collision = createCollisionWorld();
@@ -788,6 +790,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   }
 
   function groundY(x, z) {
+    if(rooms.active) return 65;
     if(Math.abs(x)<1.9 && z>=-84 && z<=-73.7) return .66;
     if (onPier(x,z)) return lakeSurfaces[0].surface+.37;
     if (dojoDummy && court.contains(x,z)) return dojoFloor + .014;
@@ -878,13 +881,13 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const updateWildlife=wildlife(root,groundY,lakeSurfaces[0]);
   const cycle=createSkyCycle({root,scene,sky,sun,hemi,rim,lakeMat});
   const weather=createWeather(root,scene,sky,sun,({x,y,z})=>
-    (cave.inside(x,z) && y<caveFloor+5) ||
+    rooms.active || (cave.inside(x,z) && y<caveFloor+5) ||
     (court.contains(x,z) && y<dojoFloor+4.5) ||
     (Math.abs(x+32)<5 && Math.abs(z-60)<3 && y<pier.root.position.y+3.5),dominantBiome);
   const crowd=createTravellers(dojoDummy?outdoors:root,groundY);
   const isle=buildIsle(dojoDummy?outdoors:root,collision,maps,residence);
   const api = {
-    isle,
+    isle,rooms,
     cargo:cargo(dojoDummy?outdoors:root,groundY), crowd, hollow, cave,
     weather,
     cycle,
@@ -958,6 +961,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       }
     },
     clampToWorld(x, z) {
+      if(rooms.active) return {x:THREE.MathUtils.clamp(x,-3.1,3.1),z:THREE.MathUtils.clamp(z,-101.6,-94)};
       const limit = Math.min(HALF - 6, PLAY_RADIUS);
       const d = Math.hypot(x, z);
       if (d <= limit || d < 1e-6) return { x, z };
