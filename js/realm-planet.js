@@ -1,3 +1,4 @@
+import {plantWind} from './realm-wind.js';
 // Mini Terra — ~1/100 Earth-scale playable planet surface (continents, oceans, biomes).
 // Flat tangent map: 1 world unit ≈ 0.5 km → ~400 km span ≈ Earth circumference / 100.
 import * as THREE from './vendor/three/three.module.min.js';
@@ -541,7 +542,8 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   const seal = compassRose();
   seal.position.set(0, plazaY + 0.006, 0);
   cityGroup.add(seal, gateway(maps, collision, plazaY));
-  cityGroup.add(avenue(paver,groundY), flowerBeds(groundY));
+  const beds=flowerBeds(groundY);
+  cityGroup.add(avenue(paver,groundY), beds);
   root.add(cityGroup);
 
   // Industrial yards + dock from three-live Industrial / Architecture kits
@@ -640,6 +642,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
   trunkMesh.count = treeSpots.length;
   leafMesh.count = treeSpots.length;
   if (treeSpots.length) root.add(trunkMesh, leafMesh);
+  const updateWind=plantWind(root,treeSpots,beds,leafMesh,groundY,lcg(714));
 
   // Mountain rocks, one instanced mesh
   const rockSpots = [];
@@ -948,6 +951,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
       return { x: x * s, z: z * s };
     },
     update(t, focus) {
+      updateWind(t);
       if(focus) hollow.update(t,focus,hollow.opened);
       crowd.update(t,focus);
       pier.update(t,focus);
