@@ -15,25 +15,6 @@ html, body {
   zoom: 1;
 }
 button { font: inherit; cursor: pointer; touch-action: manipulation; }
-#realm-zoom-reset {
-  position: fixed;
-  z-index: 10000;
-  top: 10px;
-  left: 10px;
-  padding: 10px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.45);
-  background: rgba(185, 28, 28, .92);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: .02em;
-  box-shadow: 0 8px 24px rgba(0,0,0,.35);
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-}
-#realm-zoom-reset[hidden] { display: none !important; }
 .realm-game {
   position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden;
   touch-action: none; overscroll-behavior: none;
@@ -1084,3 +1065,10 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 #mission-overlay button[hidden] { display:none; }
 .growth label { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:10px 0; flex-wrap:wrap; }
 .growth select { font:inherit; padding:10px; color:#103941; background:#e7faf6; border:none; border-radius:8px; }
+
+#turn-left, #turn-right { touch-action:none; font-size:21px; padding:0; }
+#turn-left:active, #turn-right:active { background:#edbf60; color:#103941; }
+@media(max-width:560px) {
+  .zoom-controls:not([hidden]) { display:grid; grid-template-columns:repeat(2,1fr); gap:3px; border-radius:18px; padding:3px; }
+  .zoom-controls #zoom-label { display:none; }
+}

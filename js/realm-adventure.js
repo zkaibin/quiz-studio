@@ -7,7 +7,7 @@ import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?shade66';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?shade66';
-import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?cave54';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?turn1';
 import { runRealmBattle } from './realm-battle.js?arena67';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?bell55';
 import {
@@ -20,7 +20,7 @@ import {
 import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
-import { lockBrowserZoom } from './realm-browser-zoom.js';
+import { lockBrowserZoom, resetLayoutScale } from './realm-browser-zoom.js?turn1';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 import {
   tutorialSkipped, tutorialStep, tutorialInfo, tutorialCopy, nextTutorialStep, markTutorial, exploreStart,
@@ -647,6 +647,7 @@ async function startExplore() {
     });
     explorer.bindDescend?.($('touch-descend'));
     explorer.bindZoomControls?.({
+      leftBtn: $('turn-left'), rightBtn: $('turn-right'),
       zoomInBtn: $('zoom-in'),
       zoomOutBtn: $('zoom-out'),
       labelEl: $('zoom-label')
@@ -1624,6 +1625,7 @@ function wireUi() {
   $('reset-view')?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    resetLayoutScale({force:true});
     explorer?.resetView?.();
     toast('View reset. Camera and zoom are back to normal.');
   });
@@ -1703,6 +1705,7 @@ function wireUi() {
       els.missionPanel.hidden = false;
     }
     if (mode === 'explore') {
+      explorer.releaseHeldInputs();
       explorePaused = true;
       const lesson = $('tutorial');
       if (lesson) lesson.hidden = true;

@@ -332,7 +332,10 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
 
   const onKeyDown = (e) => onKey(e, true);
   const onKeyUp = (e) => onKey(e, false);
+  const turns = new Map();
+  const controlEvents = new AbortController();
   function releaseHeldInputs() {
+    turns.clear();
     for (const code of Object.keys(keys)) keys[code] = false;
     jumpHeld = false;
     jumpHoldStart = 0;
@@ -706,7 +709,20 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   window.addEventListener('selectstart', onNavSelectStart);
   window.addEventListener('wheel', onWheel, { passive: false });
 
-  function bindZoomControls({ zoomInBtn, zoomOutBtn, labelEl } = {}) {
+  function bindZoomControls({ zoomInBtn, zoomOutBtn, labelEl, leftBtn, rightBtn } = {}) {
+    const options = {signal:controlEvents.signal};
+    for (const [btn,dir] of [[leftBtn,1],[rightBtn,-1]]) {
+      if (!btn) continue;
+      btn.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        turns.set(e.pointerId,dir);
+      },options);
+      for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+        btn.addEventListener(event,e=>turns.delete(e.pointerId),options);
+      }
+    }
     zoomLabelEl = labelEl || null;
     zoomInBtn?.addEventListener('click', (e) => { e.preventDefault(); zoomIn(); });
     zoomOutBtn?.addEventListener('click', (e) => { e.preventDefault(); zoomOut(); });
@@ -946,12 +962,10 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
       stickState.dy = 0;
     }
     readInput();
-    if (keys.KeyQ) {
-      yaw += 1.8 * dt;
-      yawGoal = null;
-    }
-    if (keys.KeyR) {
-      yaw -= 1.8 * dt;
+    let turn=(keys.KeyQ ? 1 : 0)-(keys.KeyR ? 1 : 0);
+    for (const direction of turns.values()) turn+=direction;
+    if (turn) {
+      yaw += Math.sign(turn)*1.8*dt;
       yawGoal = null;
     }
     if (yawGoal != null) {
@@ -1380,6 +1394,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   }
 
   function dispose() {
+    controlEvents.abort();
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);

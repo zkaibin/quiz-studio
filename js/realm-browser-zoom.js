@@ -36,72 +36,29 @@ function isPageZoomed() {
   return Math.abs(layoutViewportScale() - 1) > 0.02;
 }
 
-/**
- * Aggressively unwind Safari/Chrome page zoom so the full UI is reachable again.
- * Combines viewport-meta toggling, scroll reset, and a temporary counter-scale.
- */
-export function resetLayoutScale({ force = false } = {}) {
-  const root = document.documentElement;
-  const body = document.body;
-  if (!root || !body) return false;
+// A browser may retain its pinch scale despite the viewport meta. Fit the
+// original game rectangle into the visible portion without enlarging the page.
+function fitGame() {
+  const game=document.querySelector('.realm-game');
+  if (!game) return;
+  const vv=window.visualViewport;
+  game.style.transformOrigin='0 0';
+  game.style.transform=vv && isPageZoomed()
+    ? `translate(${vv.offsetLeft}px,${vv.offsetTop}px) scale(${1/vv.scale})`
+    : '';
+}
 
-  const vv = window.visualViewport;
-  const scale = layoutViewportScale();
-  const zoomed = Math.abs(scale - 1) > 0.02;
-
-  root.style.zoom = '1';
-  body.style.zoom = '1';
-
-  if (!zoomed && !force) {
-    root.style.transform = '';
-    body.style.transform = '';
-    root.style.transformOrigin = '';
-    ensureViewportMeta();
-    return false;
+export function resetLayoutScale({force=false}={}) {
+  fitGame();
+  if (!isPageZoomed()) return false;
+  if (force) {
+    ensureViewportMeta(VIEWPORT_RESET_CONTENT);
+    window.scrollTo(0,0);
+    window.setTimeout(()=>{
+      ensureViewportMeta();
+      fitGame();
+    },60);
   }
-
-  // 1) Nudge WebKit by briefly allowing then re-locking scale
-  ensureViewportMeta(VIEWPORT_RESET_CONTENT);
-  try {
-    window.scrollTo(0, 0);
-    if (vv) {
-      // Scroll layout so the visual viewport's top-left aligns
-      window.scrollTo(vv.offsetLeft || 0, vv.offsetTop || 0);
-      window.scrollTo(0, 0);
-    }
-  } catch {
-    /* ignore */
-  }
-
-  // 2) While Safari still reports scale≠1, counter-scale so buttons stay on-screen
-  if (Math.abs(scale - 1) > 0.02) {
-    const inv = 1 / scale;
-    root.style.transformOrigin = '0 0';
-    root.style.transform = `scale(${inv})`;
-    // Expand hit area so scaled-down layout still fills the visual viewport
-    root.style.width = `${scale * 100}%`;
-    root.style.height = `${scale * 100}%`;
-  } else {
-    root.style.transform = '';
-    root.style.transformOrigin = '';
-    root.style.width = '';
-    root.style.height = '';
-  }
-
-  // 3) Re-lock viewport after the browser processes the reset content
-  window.setTimeout(() => {
-    ensureViewportMeta(VIEWPORT_CONTENT);
-    const still = Math.abs(layoutViewportScale() - 1) > 0.02;
-    if (!still) {
-      root.style.transform = '';
-      root.style.transformOrigin = '';
-      root.style.width = '';
-      root.style.height = '';
-      body.style.transform = '';
-      try { window.scrollTo(0, 0); } catch { /* ignore */ }
-    }
-  }, 60);
-
   return true;
 }
 
@@ -126,35 +83,6 @@ function hardenDocumentStyles() {
   }
 }
 
-function ensureZoomResetChip() {
-  let chip = document.getElementById('realm-zoom-reset');
-  if (chip) return chip;
-  chip = document.createElement('button');
-  chip.id = 'realm-zoom-reset';
-  chip.type = 'button';
-  chip.textContent = 'Reset view';
-  chip.setAttribute('aria-label', 'Reset browser zoom to full view');
-  chip.hidden = true;
-  document.body.appendChild(chip);
-  chip.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    resetLayoutScale({ force: true });
-    // Second pass after WebKit settles
-    window.setTimeout(() => resetLayoutScale({ force: true }), 120);
-  }, { passive: false });
-  return chip;
-}
-
-function placeZoomResetChip(chip) {
-  if (!chip) return;
-  const vv = window.visualViewport;
-  const top = (vv?.offsetTop || 0) + 10;
-  const left = (vv?.offsetLeft || 0) + 10;
-  chip.style.top = `${top}px`;
-  chip.style.left = `${left}px`;
-  chip.style.right = 'auto';
-}
 
 /**
  * Install page-level zoom + long-press blockers. Returns a dispose() cleanup.
@@ -164,19 +92,12 @@ export function lockBrowserZoom() {
   ensureViewportMeta();
   resetLayoutScale({ force: true });
   hardenDocumentStyles();
-  const chip = ensureZoomResetChip();
 
-  const syncChip = () => {
-    const zoomed = isPageZoomed()
-      || !!document.documentElement.style.transform;
-    chip.hidden = !zoomed;
-    if (zoomed) placeZoomResetChip(chip);
+  // Trackpad pinch often arrives as Ctrl+wheel. Keep browser keyboard
+  // shortcuts available, including Ctrl/Cmd+0 to restore desktop page zoom.
+  const onWheel = e => {
+    if ((e.ctrlKey || e.metaKey) && !isEditableTarget(e.target)) e.preventDefault();
   };
-
-  // Ctrl/Cmd + wheel and Ctrl/Cmd + +/- belong to the browser. Camera zoom
-  // uses a plain wheel, the +/- keys without a modifier, and pinch.
-  const onWheel = () => {};
-  const onKey = () => {};
 
   // iOS Safari double-tap zoom (never block UI controls)
   let lastTouchEnd = 0;
@@ -187,7 +108,7 @@ export function lockBrowserZoom() {
       // Pinch just ended — force page zoom back even if camera pinch handled it
       resetLayoutScale({ force: true });
       window.setTimeout(() => resetLayoutScale({ force: true }), 80);
-      syncChip();
+      fitGame();
     }
     if (isUiSafeTarget(e.target)) {
       lastTouchEnd = 0;
@@ -228,7 +149,7 @@ export function lockBrowserZoom() {
   };
 
   const onVvChange = () => {
-    syncChip();
+    fitGame();
   };
 
   document.addEventListener('gesturestart', onGesture, { passive: false, capture: true });
@@ -242,7 +163,6 @@ export function lockBrowserZoom() {
   document.addEventListener('selectstart', onSelectStart, { capture: true });
   document.addEventListener('dragstart', onDragStart, { capture: true });
   window.addEventListener('wheel', onWheel, { passive: false, capture: true });
-  window.addEventListener('keydown', onKey, { capture: true });
   window.visualViewport?.addEventListener('resize', onVvChange);
   window.visualViewport?.addEventListener('scroll', onVvChange);
   window.addEventListener('orientationchange', onVvChange);
@@ -250,10 +170,10 @@ export function lockBrowserZoom() {
   // Do not undo Ctrl+Plus / Ctrl+wheel. Only keep iOS callout hardening fresh.
   const timer = setInterval(() => {
     hardenDocumentStyles();
-    syncChip();
+    fitGame();
   }, 1500);
 
-  syncChip();
+  fitGame();
 
   return function dispose() {
     clearInterval(timer);
@@ -268,14 +188,10 @@ export function lockBrowserZoom() {
     document.removeEventListener('selectstart', onSelectStart, { capture: true });
     document.removeEventListener('dragstart', onDragStart, { capture: true });
     window.removeEventListener('wheel', onWheel, { capture: true });
-    window.removeEventListener('keydown', onKey, { capture: true });
     window.visualViewport?.removeEventListener('resize', onVvChange);
     window.visualViewport?.removeEventListener('scroll', onVvChange);
     window.removeEventListener('orientationchange', onVvChange);
-    chip.remove();
-    document.documentElement.style.transform = '';
-    document.documentElement.style.width = '';
-    document.documentElement.style.height = '';
+    document.querySelector('.realm-game')?.style.removeProperty('transform');
   };
 }
 
