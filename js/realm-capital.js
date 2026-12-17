@@ -288,18 +288,66 @@ export function flowerBeds(groundY) {
   return beds;
 }
 
+// Bake the cut stone and compass inlays once. The entire street shares one mesh.
+function avenueStone(paver) {
+  if (!paver.image) return paver;
+  return canvasTexture(768,768,c=>{
+    c.drawImage(paver.image,0,0,768,768);
+    for (const side of [0,1]) {
+      c.save();
+      if (side) { c.translate(768,0); c.scale(-1,1); }
+      const shade=c.createLinearGradient(0,0,130,0);
+      shade.addColorStop(0,'#24180c9e');
+      shade.addColorStop(.5,'#24180c50');
+      shade.addColorStop(1,'#24180c00');
+      c.fillStyle=shade;
+      c.fillRect(0,0,130,768);
+      c.fillStyle='#151914';
+      c.fillRect(0,0,66,768);
+      for (let j=0;j<6;j++) {
+        const y=j*128;
+        const scale=paver.image.width/768;
+        c.drawImage(paver.image,j*98*scale,(100+j*60)*scale,62*scale,124*scale,1,y+2,61,124);
+        c.fillStyle='#ffe7aa70';
+        c.fillRect(1,y+2,60,3);
+        c.fillRect(57,y+2,4,123);
+      }
+      c.globalAlpha=.86;
+      c.fillStyle='#154951';
+      c.fillRect(75,0,20,768);
+      c.fillStyle='#dca95d';
+      for (const x of [73,94]) c.fillRect(x,0,3,768);
+      for (const y of [192,576]) {
+        c.save();
+        c.translate(85,y);
+        c.rotate(Math.PI/4);
+        for(const [r,color] of [[16,'#e5bb77'],[13,'#153c47'],[6,'#ffdb8a']]){
+          c.fillStyle=color;
+          c.fillRect(-r,-r,2*r,2*r);
+        }
+        c.restore();
+      }
+      c.restore();
+    }
+  },{anisotropy:4});
+}
+
 export function avenue(paver, groundY) {
-  const geo = new T.PlaneGeometry(4.4,26,6,52);
+  // Narrow beveled shoulders catch grazing light outside the walking lane.
+  const section = [[0,.018],[.045,.095],[.32,.095],[.37,.06],[.38,0],[.68,0],[1.45,0]];
+  const profile = [...section.map(([d,h])=>[d-2.2,h]),[0,0],
+    ...section.slice().reverse().map(([d,h])=>[2.2-d,h])];
+  const geo = new T.PlaneGeometry(4.4,26,profile.length-1,52);
   geo.rotateX(-Math.PI/2);
   geo.translate(0,0,26);
   const {position,uv} = geo.attributes;
   for (let i=0;i<position.count;i++) {
-    const x=position.getX(i), z=position.getZ(i);
-    position.setY(i,groundY(x,z) - 0.025);
-    uv.setXY(i,x/28,z/28);
+    const [x,rise]=profile[i%profile.length], z=position.getZ(i);
+    position.setXYZ(i,x,groundY(x,z)-.025+rise,z);
+    uv.setXY(i,x/4.4+.5,z/4.4);
   }
   geo.computeVertexNormals();
-  const path = new T.Mesh(geo,new T.MeshLambertMaterial({map:paver,color:0xffe9c0}));
+  const path = new T.Mesh(geo,new T.MeshLambertMaterial({map:avenueStone(paver),color:0xfff6e3}));
   path.receiveShadow = true;
   return path;
 }

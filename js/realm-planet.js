@@ -17,7 +17,7 @@ import {createSkyCycle} from './realm-sky.js';
 import {buildPier,onPier} from './realm-pier.js';
 import { buildWorkshop } from './realm-workshop.js';
 import { buildDojo, court } from './realm-dojo.js';
-import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?dojo1';
+import { loadSurfaces, residence, compassRose, gateway, foliage, flowerBeds, avenue } from './realm-capital.js?stone61';
 import { terrainWindow, lakeMaterial } from './realm-graphics.js';
 import { createCollisionWorld } from './realm-collision.js?phase2';
 
