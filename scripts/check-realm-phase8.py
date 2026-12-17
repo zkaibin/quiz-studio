@@ -24,7 +24,7 @@ with sync_playwright() as w:
       for (const panel of document.querySelectorAll('.overlay')) panel.classList.add('hidden');
       const hostEl=document.querySelector('#battle-scene');
       hostEl.hidden=false;
-      runRealmBattle({hostEl,bossId:'city_echo',avatar:{presetId:'ren_kai'}});
+      window.result=runRealmBattle({hostEl,bossId:'city_echo',avatar:{presetId:'ren_kai'}});
     }""")
     p.set_default_timeout(35000)
     wait=p.wait_for_function
@@ -48,4 +48,23 @@ with sync_playwright() as w:
     p.screenshot(path="/tmp/bolt83.png")
     wait("__battleDebug.p2.hp<__battleDebug.p2.maxHp")
     print("Ranged hit passed")
+    p.evaluate('''()=>{
+      const {p1,p2}=__battleDebug;
+      __battleDebug.scene.onAfterRender=(renderer,scene,camera)=>{
+        if(scene.getObjectByName('Knockout') && camera.position.z<5.5 && !window.finalShot)
+          window.finalShot=renderer.domElement.toDataURL();
+      };
+      Object.assign(p1,{x:-1,attackTimer:0,stun:0,vx:0});
+      Object.assign(p2,{x:1,hp:1,invuln:0,stun:2,vx:0});
+    }''')
+    p.locator('#battle-punch').tap()
+    wait('!window.__battleDebug')
+
+    assert p.evaluate('(async()=> (await window.result).result)()')=='win'
+    assert p.locator('#battle-scene canvas').count()==0
+    import base64
+    shot=p.evaluate('window.finalShot')
+    assert shot,'Missing closeup'
+    open('/tmp/finish84.png','wb').write(base64.b64decode(shot.split(',')[1]))
+    print('Knockout and cleanup passed')
     assert not errors,errors

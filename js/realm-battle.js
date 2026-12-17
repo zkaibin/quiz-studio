@@ -1,3 +1,4 @@
+import {knockout} from './realm-finish.js';
 import {createAura} from './realm-aura.js';
 // Embedded boss battles for Realm Quest — native characters + combat.
 import { applyGear } from './realm-shop.js';
@@ -7,7 +8,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?bolt83';
+} from './realm-combat.js?finish84';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?tide77';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 
@@ -307,6 +308,14 @@ export async function runRealmBattle({
   window.removeEventListener('resize', resize);
   touchCleanups.forEach((fn) => fn());
   if (battleTouch) battleTouch.hidden = true;
+  if(!drill && ended==='win' && !p2.alive && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if(hud) hud.root.hidden=true;
+    const hint=document.getElementById('battle-hint');
+    if(hint) hint.hidden=true;
+    p1.sunTime=0;
+    aura.update(p1);
+    await knockout({winner:p1,loser:p2,scene,camera,renderer,stage,fx});
+  }
   disposeCombatant(p1, scene);
   disposeCombatant(p2, scene);
   stage.dispose();
