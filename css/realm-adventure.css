@@ -1084,3 +1084,4 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 #palettes i {display:block;height:15px;border-radius:6px;margin-bottom:4px}
 .look-slot button:first-child {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .look-slot button:last-child {width:88px;flex-shrink:0;background:#ffe29d}
+#palettes {flex-wrap:wrap} #palettes button {flex:1 0 20%}

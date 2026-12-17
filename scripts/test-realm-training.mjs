@@ -97,3 +97,11 @@ assert.deepEqual(equipped(tailor),['sunset']);
 assert.ok(craft(tailor,'sunset'));
 assert.deepEqual(tailor.flags.supplies,{cloth:0,brass:1});
 assert.deepEqual(equipped(tailor),[]);
+
+import {claim,collected} from '../js/realm-awards.js';
+const veteran={completedMissions:['plaza_briefing'],inventory:[],flags:{},xp:25};
+assert.equal(claim(veteran,'fleet'),false);
+assert.ok(claim(veteran,'guide'));
+assert.equal(claim(veteran,'guide'),false);
+assert.equal(collected(veteran),1);
+assert.equal(coins(veteran),8);

@@ -1,9 +1,10 @@
+import {collected,renderAwards} from './realm-awards.js';
 import {salvage,renderCraft} from './realm-craft.js';
 import {stops,discover,travelList} from './realm-travel.js';
 import {solveSeal} from './realm-vault.js?vault93';
 // Realm Quest — open-world adventure with avatar creation + mission boss fights.
 // Presentation layer on top of js/realm runtime (entities, chunks, net, content).
-import {equipped,renderShop} from './realm-shop.js?craft103';
+import {equipped,renderShop} from './realm-shop.js?awards104';
 import {learned,renderSkills} from './realm-growth.js?dawn82';
 import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
@@ -323,7 +324,8 @@ function wardrobe() {
     ['Lagoon','#19204b','#117a91','#4bf5cc'],
     ['Ember','#6c192f','#d44625','#ffbd34'],
     ['Orchid','#432773','#9442af','#ff93cb'],
-    ['Frost','#dbefff','#364983','#9ddfff']
+    ['Frost','#dbefff','#364983','#9ddfff'],
+    ...(collected(progress)>=3?[['Aurora','#8ef9c3','#4e268f','#ff58c1']]:[])
   ]) {
     const btn=document.createElement('button');
     btn.type='button';
@@ -1690,6 +1692,7 @@ function paintMissionList() {
     if(world) world.cycle.mode=time.value;
     progress=saveProgress(progress);
   };
+  renderAwards($('awards'),progress,commit);
   renderCraft($('craft'),progress,commit);
   renderSkills($('skills'),progress,commit);
   renderShop($('shop'),progress,commit);

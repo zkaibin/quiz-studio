@@ -1,3 +1,4 @@
+import {collected} from './realm-awards.js';
 import {recipes} from './realm-craft.js';
 export const goods = [
   {id:'sash', name:'Cedar sash',slot:'belt',price:5, effect:'+12 starting and maximum HP'},
@@ -5,7 +6,7 @@ export const goods = [
   {id:'bead', name:'Jade bead',slot:'charm',price:10, effect:'+5 stamina recovery per second'},
   {id:'seal', name:'Sun seal',slot:'charm',price:15, effect:'+10% damage on blasts'}
 ];
-export const coins = p=>Math.max(0,Math.floor(p.xp/5)-(p.flags.spentCoins||0));
+export const coins = p=>Math.max(0,Math.floor(p.xp/5)+3*collected(p)-(p.flags.spentCoins||0));
 export const equipped = p=>[...goods,...recipes].filter(g=>p.inventory.includes(g.id) && p.flags.gear?.[g.slot]===g.id).map(g=>g.id);
 
 export function trade(p,id) {
