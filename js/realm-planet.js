@@ -14,7 +14,7 @@ import {
 } from './realm-three-live.js';
 import {terrainMaterial} from './realm-terrain.js';
 import {buildCave,cave} from './realm-cave.js';
-import {createTravellers} from './realm-travellers.js?shade66';
+import {createTravellers} from './realm-travellers.js?town74';
 import {createWeather} from './realm-weather.js?sky73';
 import {pierReflection} from './realm-reflection.js';
 import {createSkyCycle} from './realm-sky.js?sky73';
@@ -954,7 +954,7 @@ export async function createRealmWorld({ scene, worldConfig = null, onProgress =
     },
     update(t, focus) {
       if(focus) hollow.update(t,focus,hollow.opened);
-      crowd.update(t,focus);
+      crowd.update(t,focus,cycle.hour);
       pier.update(t,focus);
       if (focus) {
         const floor = groundY(focus.x, focus.z);

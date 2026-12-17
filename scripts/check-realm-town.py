@@ -33,6 +33,9 @@ with sync_playwright() as w:
     p.locator('#touch-interact').tap()
     p.locator('#road-talk').wait_for()
     assert p.locator('#road-name').inner_text()=='Sora'
+    p.locator("#road-topic").tap()
+    assert "mountain bell" in p.locator("#road-line").inner_text()
+    p.screenshot(path="/tmp/topic.png")
     p.locator('#road-talk [value=next]').tap()
     assert p.evaluate('JSON.parse(localStorage.realmQuestProgress).xp')==0
     assert not errors,errors

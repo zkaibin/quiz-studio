@@ -6,7 +6,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?shade66';
 
-import { createRealmWorld, dominantBiome } from './realm-world.js?sky73';
+import { createRealmWorld, dominantBiome } from './realm-world.js?town74';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?turn1';
 import { runRealmBattle } from './realm-battle.js?arena67';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?bell55';
@@ -941,6 +941,7 @@ function talkToJun() {
 }
 
 function roadTalk(name,role,line,action='Thanks',accept=()=>{}) {
+  $('road-topic').hidden=true;
   $('road-name').textContent=name;
   $('road-role').textContent=role;
   $('road-line').textContent=line;
@@ -1027,7 +1028,18 @@ function tryInteract() {
   }
   if (nearLian()) return talkToLian();
   const traveller=world.crowd.near;
-  if (tutorialSkipped(progress) && traveller) return roadTalk(traveller.name,'Traveller',traveller.line);
+  if (tutorialSkipped(progress) && traveller) {
+    roadTalk(traveller.name,traveller.activity,traveller.line);
+    const topic=$('road-topic');
+    topic.hidden=false;
+    topic.textContent=traveller.question;
+    topic.onclick=()=>{
+      $('road-line').textContent=traveller.answer;
+      topic.hidden=true;
+      $('road-talk').querySelector('[value=next]').focus();
+    };
+    return;
+  }
   if (world.dojoDummy && world.practiceTarget(playerRoot.position) === world.dojoDummy) {
     if (tutorialSkipped(progress)) beginBattle('city_echo', true);
     return;
