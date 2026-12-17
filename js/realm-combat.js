@@ -1,7 +1,7 @@
 // Native Realm Quest combat — simple, readable, independent from Arena Clash.
 import {powerTick,damageFactor} from './realm-growth.js?dawn82';
 import * as THREE from './vendor/three/three.module.min.js';
-import {loadModel} from './realm-cast.js?shade66';
+import {loadModel} from './realm-cast.js?wear102';
 
 const MAX_HP = 100;
 const MAX_STAMINA = 100;

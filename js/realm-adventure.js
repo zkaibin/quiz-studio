@@ -6,11 +6,11 @@ import {equipped,renderShop} from './realm-shop.js';
 import {learned,renderSkills} from './realm-growth.js?dawn82';
 import * as THREE from './vendor/three/three.module.min.js';
 import { resolutionBudget } from './realm-graphics.js?water64';
-import {loadModel} from './realm-cast.js?shade66';
+import {loadModel} from './realm-cast.js?wear102';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?quay95';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
-import { runRealmBattle } from './realm-battle.js?quay95';
+import { runRealmBattle } from './realm-battle.js?wear102';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?quay95';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
@@ -539,6 +539,7 @@ function publishHeroDebug() {
 async function spawnPlayerModel() {
   const generation = ++heroGeneration;
   const def = buildPlayerDef(currentAvatar());
+  def.gear=equipped(progress);
   const next = await loadModel(def);
   if (generation !== heroGeneration) {
     next.dispose();
@@ -1667,6 +1668,7 @@ async function beginBattle(bossId, spar = false, roaming = false) {
 
 function paintMissionList() {
   const commit = () => {
+    playerModel?.wear(equipped(progress));
     progress=saveProgress(progress);
     paintMissionList();
   };
@@ -1826,11 +1828,11 @@ function wireUi() {
     const button = $('preview-avatar');
     button.disabled = true;
     try {
-      const { previewAvatar } = await import('./realm-preview.js?shade66');
+      const { previewAvatar } = await import('./realm-preview.js?wear102');
       button.disabled = false;
       if (!$('avatar-overlay').hidden && !$('avatar-overlay').classList.contains('hidden')) {
         button.focus();
-        previewAvatar(buildPlayerDef(readDraftFromForm()));
+        previewAvatar({...buildPlayerDef(readDraftFromForm()),gear:equipped(progress)});
       }
     } catch (error) {
       console.error(error);

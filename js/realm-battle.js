@@ -8,7 +8,7 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?quay95';
+} from './realm-combat.js?wear102';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?quay95';
 import { sfx, unlockAudio } from './realm-audio.js?bell55';
 
@@ -43,6 +43,7 @@ export async function runRealmBattle({
   const fx = createBattleFx(scene);
 
   const playerDef = buildPlayerDef(avatar);
+  playerDef.gear=gear;
   const drill = drillRank == null ? null : practice(drillRank);
   const foeDef = drill ? {...getBossDef(boss), name:'Coach', blurb:'Sun Court', castId:'lotus'} : getBossDef(boss);
 

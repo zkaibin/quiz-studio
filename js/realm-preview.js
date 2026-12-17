@@ -1,6 +1,6 @@
 import * as T from './vendor/three/three.module.min.js';
 import { OrbitControls } from './vendor/three/OrbitControls.js';
-import { loadModel } from './realm-cast.js?shade66';
+import { loadModel } from './realm-cast.js?wear102';
 
 const dialog = document.getElementById('avatar-preview');
 const stage = dialog.querySelector('#preview-stage');

@@ -1,3 +1,4 @@
+import {wardrobeRig} from './realm-wear.js';
 // The GLB owns joint placement, movement and timing. World travel and damage
 // stay in the simulation, so a clip can never move a player's collision body.
 import * as T from './vendor/three/three.module.min.js';
@@ -104,6 +105,8 @@ export async function loadModel(def) {
   }
   dye('outfit',visual.outfit);
   dye('hair',visual.hair);
+  const gear=wardrobeRig(root);
+  gear.wear(def.gear);
   let current, powered=false, repeat=false;
   function setAnim(name) {
     const next = actions.get(name);
@@ -147,6 +150,7 @@ export async function loadModel(def) {
     if (on && current.getClip().name==='idle') setAnim('dawn');
   }
   return {
+    wear:gear.wear,
     root,height,mixer,animations,kind:'glb',url,setAnim,animate,setPower,
     get anim(){return current.getClip().name;},
     get power(){return powered;},
@@ -154,6 +158,7 @@ export async function loadModel(def) {
     setFacing(dir){root.rotation.y=dir>=0 ? 0 : Math.PI;},
     dispose(){
       mixer.stopAllAction();
+      gear.clear();
       mixer.uncacheRoot(root);
       for (const mesh of meshes) mesh.geometry.dispose();
       for (const material of new Set(meshes.map(m=>m.material))) material.dispose();
