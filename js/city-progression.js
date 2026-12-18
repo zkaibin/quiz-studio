@@ -27,6 +27,12 @@ const MILESTONES = [
 ];
 
 const MISSIONS = [
+  { id: 'first_run', name: 'First run', stage: 1, kind: 'road', target: 500,
+    timeLimit: 0, reward: 8, blurb: 'Drive 500 m on the ground.' },
+  { id: 'steady', name: 'Steady hand', stage: 2, kind: 'pace', target: 25,
+    timeLimit: 0, reward: 14, blurb: 'Spend 25 seconds between 35 and 75 km/h on the ground.' },
+  { id: 'city_sprint', name: 'City sprint', stage: 3, kind: 'road', target: 1500,
+    timeLimit: 90, reward: 22, blurb: 'Drive 1.5 km on the ground in 90 seconds.' },
   {
     id: 'smash_rush',
     name: 'Smash rush',
@@ -214,7 +220,14 @@ export function createMissionTracker(missionId) {
   function tick(dt, ctx) {
     if (complete || failed || mission.kind === 'none') return status();
     elapsed += dt;
-    if (mission.kind === 'smash') {
+    if (mission.stage) {
+      if (ctx.grounded) {
+        if (mission.kind === 'road') progress += ctx.travel;
+        else if (ctx.kmh >= 35 && ctx.kmh <= 75) progress += dt;
+      }
+      complete = progress + 1e-8 >= mission.target;
+      if (complete) progress = mission.target;
+    } else if (mission.kind === 'smash') {
       progress = ctx.smashHits | 0;
       if (progress >= mission.target) complete = true;
     } else if (mission.kind === 'landmarks') {
@@ -253,6 +266,11 @@ export function createMissionTracker(missionId) {
     if (mission.kind === 'none') return 'Free explore';
     if (failed) return `${mission.name} · failed`;
     if (complete) return `${mission.name} · done!`;
+    if (mission.kind === 'pace') return '35–75 km/h · ' + Math.floor(progress) + ' / 25 s';
+    if (mission.kind === 'road') {
+      const timer = mission.timeLimit ? ' · ' + Math.ceil(mission.timeLimit - elapsed) + ' s' : '';
+      return Math.floor(progress) + ' / ' + mission.target + ' m' + timer;
+    }
     if (mission.kind === 'smash') {
       const left = Math.max(0, Math.ceil(mission.timeLimit - elapsed));
       return `${mission.name} · ${progress}/${mission.target} · ${left}s`;

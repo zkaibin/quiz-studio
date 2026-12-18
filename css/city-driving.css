@@ -892,3 +892,6 @@ html:-webkit-full-screen body {
 .driver-card progress { width: 100%; height: 9px; accent-color: #007365; }
 .driver-card p { margin: 6px 0; line-height: 1.45; }
 #driver-result { color: #007365; }
+#career-track { color: #aff6dc; font-size: 12px; margin-bottom: 12px; line-height: 1.6; }
+#career-goal { color: #edf7fb; }
+#career-next { float: right; background: #aff6dc; color: #123940; padding: 6px 10px; border: none; border-radius: 8px; cursor: pointer; }

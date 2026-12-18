@@ -190,7 +190,7 @@ import {
   let lastDailyBonus = 0;
   try {
     const savedMission = localStorage.getItem('cityDrivingMission');
-    if (savedMission && missionById(savedMission)) selectedMissionId = savedMission;
+    if (savedMission && !missionById(savedMission).stage) selectedMissionId = missionById(savedMission).id;
   } catch (error) { /* storage unavailable */ }
 
   function applyRoute(next) {
@@ -351,16 +351,30 @@ import {
     if (!missionList) return;
     const show = mode === 'open';
     missionList.hidden = !show;
+    document.getElementById('career-track').hidden = !show;
     if (!show) return;
-    missionList.innerHTML = listMissions().map((m) => {
+    const next = listMissions().find(m => m.stage === career.stage + 1);
+    const chosen = missionById(selectedMissionId);
+    document.getElementById('career-title').textContent = next
+      ? 'Career ' + next.stage + '/3 · ' + next.name + ' · +75 XP bonus'
+      : 'Career · All 3 stages cleared';
+    document.getElementById('career-goal').textContent = chosen.blurb;
+    document.getElementById('career-next').hidden = !next || chosen === next;
+    missionList.innerHTML = listMissions().filter(m => !m.stage || m.stage <= career.stage + 1).map((m) => {
       const on = m.id === selectedMissionId ? ' on' : '';
       const tag = m.reward ? ` · +${m.reward}` : '';
       return `<button type="button" data-mission="${m.id}" class="${on.trim()}" title="${m.blurb}">${m.name}${tag}</button>`;
     }).join('');
   }
 
+  document.getElementById('career-next').addEventListener('click', () => {
+    const next = listMissions().find(m => m.stage === career.stage + 1);
+    if (next) selectMission(next.id);
+  });
+
   function selectMission(id) {
     selectedMissionId = missionById(id).id;
+    welcomeNote.textContent = missionById(id).blurb;
     try { localStorage.setItem('cityDrivingMission', selectedMissionId); } catch (error) { /* storage unavailable */ }
     renderMissions();
     updateRouteLabel();
@@ -2199,7 +2213,7 @@ import {
     minimapCtx.restore();
   }
 
-  function updateFree(delta) {
+  function updateFree(delta, travel) {
     const px = isPlanet() ? mapX : player.position.x;
     const pz = isPlanet() ? mapZ : player.position.z;
     impactShake = Math.max(0, impactShake - delta * 1.2);
@@ -2279,13 +2293,14 @@ import {
       }
       if (mode === 'open' && phase === 'drive') {
         const m = missionTracker.tick(delta, {
+          travel, grounded: altitude < 0.5, kmh: 3.6 * travel / delta,
           smashHits: smashHit.totalHits,
           distance,
           landmarkId
         });
         // Mission HUD is updated in presentFree; finish checks stay on the sim clock.
         if (m.complete && !tripDone) finishOpenSession({ reason: 'mission' });
-        else if (m.failed && missionById(selectedMissionId).kind === 'smash' && !tripDone) {
+        else if (m.failed && m.mission.timeLimit && !tripDone) {
           finishOpenSession({ reason: 'time up' });
         }
       }
@@ -2597,7 +2612,8 @@ import {
     setPlayChrome(false);
     const snap = smashScorer.snapshot();
     const missionState = missionTracker.status();
-    career.record({metres: distance, peak, mission: missionState.complete});
+    career.record({metres: distance, peak, mission: missionState.complete, stage: missionState.mission.stage});
+    renderMissions();
     let earned = snap.payout;
     if (missionState.complete && !missionState.failed) {
       earned += missionState.mission.reward | 0;
@@ -2703,6 +2719,7 @@ import {
     rewardsSettled = false;
     peak = 0;
     career.select(store.user?.uid);
+    if (missionById(selectedMissionId).stage > career.stage + 1) selectMission("free_explore");
     payoutInFlight = false;
     pendingResults = null;
     lastDailyBonus = 0;
@@ -3172,7 +3189,7 @@ import {
       tyreState.yawRate = turnRate;
       tyreState.latVel *= 0.4;
     }
-    let forward;
+    let forward, travel = 0;
     if (free) {
       // Open city: the heading is unbounded and the car moves in world x/z; leaving the road surface scrapes and slides.
       const airborne = altitude > 1.5 && !circuitActive;
@@ -3501,7 +3518,7 @@ import {
         const moved = Math.hypot(wrapD(endX, originX), wrapD(endZ, originZ));
         const intended = Math.abs(speed) * delta;
         const maxSp = stats.top * (altitude > 1 ? 1.08 : 1) * 1.05;
-        const travel = measuredTravel(moved, delta, speed, maxSp);
+        travel = measuredTravel(moved, delta, speed, maxSp);
         if (!circuitActive) distance += travel;
         const ground = Math.sign(speed || 1) * travel / delta;
         // Mid+ open: never rewrite throttle from ground truth (circuit/district don't) — meter only.
@@ -3688,7 +3705,7 @@ import {
     lastBraking = braking;
     if (freeActive) {
       if (circuitActive) updateCircuitDrive(delta);
-      else updateFree(delta);
+      else updateFree(delta, travel);
       return;
     }
     wrapBlocks(forward * delta);
@@ -4162,7 +4179,7 @@ import {
     startPanel.classList.remove('hidden');
   });
   store.ready.then(() => {
-    if (!hasStarted) career.select(store.user?.uid);
+    if (!hasStarted) { career.select(store.user?.uid); renderMissions(); }
     if (demoFlyer) applyDriveCar(demoFlyer);
     else if (signedIn()) applyDriveCar(CARS.find((c) => c.id === store.garage.selected) || CARS[0]);
     if (signedIn() && store.garage.meta) progress.mergeCloud(store.garage.meta);

@@ -1,5 +1,5 @@
 // Device-local XP has no exchange value in the points garage.
-const fields = ['xp','metres','drives','missions','wins','peak'];
+const fields = ['xp','metres','drives','missions','wins','peak','stage'];
 export const driverLevel = xp => 1 + Math.floor(xp / 250);
 
 export function readDriver(raw = {}) {
@@ -7,10 +7,12 @@ export function readDriver(raw = {}) {
     Number.isFinite(raw?.[k]) ? Math.max(0, raw[k]) : 0]));
 }
 
-export function scoreDrive(driver, { metres, peak, mission, win, finish }) {
+export function scoreDrive(driver, { metres, peak, mission, win, finish, stage }) {
   if (!(metres >= 1) && !mission && !finish) return driver;
-  const xp = Math.floor(metres / 50) + (mission ? 50 : 0) + (finish ? 25 : 0) + (win ? 50 : 0);
+  const advance = mission && stage === driver.stage + 1;
+  const xp = (advance ? 75 : 0) + Math.floor(metres / 50) + (mission ? 50 : 0) + (finish ? 25 : 0) + (win ? 50 : 0);
   return {
+    stage: driver.stage + Number(!!advance),
     xp: driver.xp + xp, metres: driver.metres + metres,
     peak: Math.max(driver.peak, peak), drives: driver.drives + 1,
     missions: driver.missions + Number(!!mission), wins: driver.wins + Number(!!win)
@@ -49,8 +51,9 @@ export function createCareer() {
     render();
     const promoted = driverLevel(driver.xp) > driverLevel(before.xp);
     document.getElementById('driver-result').textContent =
-      '+' + (driver.xp-before.xp) + ' XP · ' + (promoted?'Level up! ':'Level ') + driverLevel(driver.xp);
+      '+' + (driver.xp-before.xp) + ' XP · ' + (promoted?'Level up! ':'Level ') + driverLevel(driver.xp) +
+      (driver.stage > before.stage ? ' · Stage ' + driver.stage + ' cleared (+75 XP included)' : '');
   }
   select();
-  return {select, record};
+  return {select, record, get stage() { return driver.stage; }};
 }
