@@ -895,3 +895,9 @@ html:-webkit-full-screen body {
 #career-track { color: #aff6dc; font-size: 12px; margin-bottom: 12px; line-height: 1.6; }
 #career-goal { color: #edf7fb; }
 #career-next { float: right; background: #aff6dc; color: #123940; padding: 6px 10px; border: none; border-radius: 8px; cursor: pointer; }
+#mission-list .job-heading {
+  flex-basis: 100%;
+  color: #aff6dc;
+  margin-top: 6px;
+  font-size: 12px;
+}

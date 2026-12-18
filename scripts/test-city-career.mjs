@@ -21,3 +21,27 @@ const first=scoreDrive(empty,result);
 assert.equal(first.xp,135);
 assert.equal(scoreDrive(first,result).xp,195);
 assert.equal(scoreDrive(empty,{...result,stage:2}).stage,0);
+import {listMissions, jobPose} from '../js/city-progression.js';
+import {coastDrive} from '../js/city-coast.js';
+const jobs=listMissions().filter(m=>m.kind==='job');
+assert.equal(jobs.length,3);
+for(const job of jobs) for(const drive of ['left','right']){
+  const tracker=createMissionTracker(job.id,drive);
+  const spawn=jobPose(job,drive);
+  assert(coastDrive(spawn.x,spawn.z));
+  for(let i=0;i<job.target;i++){
+    const stop=tracker.status().stop;
+    assert(coastDrive(stop.x,stop.z));
+    assert.equal(stop.x,job.stops[i][0]);
+    const ctx={...stop,grounded:true,kmh:0};
+    assert.equal(tracker.tick(2,{...ctx,kmh:20}).progress,i);
+    assert.equal(tracker.tick(2,{...ctx,grounded:false}).progress,i);
+    assert.equal(tracker.tick(0.7,ctx).progress,i);
+    tracker.tick(0.1,{...ctx,z:0});
+    assert.equal(tracker.tick(0.5,ctx).progress,i);
+    assert.equal(tracker.tick(0.5,ctx).progress,i+1);
+  }
+  assert(tracker.status().complete);
+  assert.equal(tracker.status().stop,null);
+  if(job.timeLimit) assert(createMissionTracker(job.id,drive).tick(job.timeLimit,spawn).failed);
+}

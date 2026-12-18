@@ -1,6 +1,7 @@
 // Progression for City Driving: smash scoring, free-roam missions, daily challenge,
 // personal bests / ghosts, streaks and milestones. Local-first; optional cloud merge.
 
+import { coastPath, coastPose } from './city-coast.js';
 import { CARS } from './city-cars.js';
 import { CITIES, CITY_BY_ID } from './city-cities.js';
 import { circuitById, circuitsFor } from './city-circuit.js';
@@ -26,7 +27,30 @@ const MILESTONES = [
   { id: 'streak_7', label: 'Week on the road', blurb: 'Drive seven days in a row' }
 ];
 
+// The first coordinate is the depot. Subsequent coordinates are ordered
+// stops on the coastal road, expressed in metres along the city's east axis.
+const jobs = [
+  { id: 'taxi', name: 'Taxi', reward: 16, timeLimit: 0,
+    blurb: 'Pick up a passenger and drive across Skybridge to the beach.',
+    depot: 800, stops: [[920, 'Pick up'], [1700, 'Beach drop-off']] },
+  { id: 'delivery', name: 'Delivery', reward: 24, timeLimit: 120,
+    blurb: 'Collect parcels and make two westbound deliveries in 2 minutes.',
+    depot: 2510, stops: [[2400, 'Collect'], [2020, 'Hotel'], [1780, 'Harbour']] },
+  { id: 'emergency', name: 'Medical run', reward: 28, timeLimit: 60,
+    blurb: 'Collect emergency supplies and reach the aid post through Cape Tunnel in 60 seconds.',
+    depot: 1900, stops: [[2050, 'Supplies'], [2510, 'Aid post']] }
+].map(job => ({...job, kind: 'job', target: job.stops.length}));
+
+export function jobPose(job, drive, index = -1) {
+  const x = index < 0 ? job.depot : job.stops[index][0];
+  const direction = job.stops[0][0] > job.depot ? 1 : -1;
+  const point = coastPath.find(p => p.x === x);
+  const pose = coastPose(point.s, (drive === 'left' ? -1 : 1) * direction * 4);
+  return {...pose, heading: pose.heading + (direction < 0 ? Math.PI : 0)};
+}
+
 const MISSIONS = [
+  ...jobs,
   { id: 'first_run', name: 'First run', stage: 1, kind: 'road', target: 500,
     timeLimit: 0, reward: 8, blurb: 'Drive 500 m on the ground.' },
   { id: 'steady', name: 'Steady hand', stage: 2, kind: 'pace', target: 25,
@@ -209,18 +233,37 @@ export function listMissions() {
   return MISSIONS.slice();
 }
 
-export function createMissionTracker(missionId) {
+export function createMissionTracker(missionId, drive = 'left') {
   const mission = missionById(missionId);
   const visited = new Set();
   let progress = 0;
   let elapsed = 0;
   let failed = false;
   let complete = false;
+  let stop = mission.kind === 'job' ? jobPose(mission, drive, 0) : null;
+  let hold = 0;
+  let metres = stop ? Math.abs(mission.depot - stop.x) : 0;
+  let behind = false;
 
   function tick(dt, ctx) {
     if (complete || failed || mission.kind === 'none') return status();
     elapsed += dt;
-    if (mission.stage) {
+    if (stop) {
+      const dx = stop.x - ctx.x, dz = stop.z - ctx.z;
+      metres = Math.hypot(dx, dz);
+      behind = dx * Math.sin(ctx.heading) - dz * Math.cos(ctx.heading) < 0;
+      hold = metres <= 9 && ctx.grounded && ctx.kmh < 4 ? hold + dt : 0;
+      if (hold >= 1 - 1e-8) {
+        progress++;
+        hold = 0;
+        complete = progress === mission.target;
+        stop = complete ? null : jobPose(mission, drive, progress);
+        if (stop) {
+          metres = Math.hypot(stop.x - ctx.x, stop.z - ctx.z);
+          behind = false;
+        }
+      }
+    } else if (mission.stage) {
       if (ctx.grounded) {
         if (mission.kind === 'road') progress += ctx.travel;
         else if (ctx.kmh >= 35 && ctx.kmh <= 75) progress += dt;
@@ -252,7 +295,7 @@ export function createMissionTracker(missionId) {
 
   function status() {
     return {
-      mission,
+      mission, stop: failed ? null : stop,
       progress,
       elapsed,
       complete,
@@ -266,6 +309,11 @@ export function createMissionTracker(missionId) {
     if (mission.kind === 'none') return 'Free explore';
     if (failed) return `${mission.name} · failed`;
     if (complete) return `${mission.name} · done!`;
+    if (stop) {
+      const action = metres <= 9 ? (hold ? 'Hold' : 'Stop') : (behind ? 'Behind ' : '') + Math.ceil(metres) + ' m';
+      const timer = mission.timeLimit ? ' · ' + Math.ceil(mission.timeLimit - elapsed) + 's' : '';
+      return mission.stops[progress][1] + ' · ' + action + timer;
+    }
     if (mission.kind === 'pace') return '35–75 km/h · ' + Math.floor(progress) + ' / 25 s';
     if (mission.kind === 'road') {
       const timer = mission.timeLimit ? ' · ' + Math.ceil(mission.timeLimit - elapsed) + ' s' : '';
