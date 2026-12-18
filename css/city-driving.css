@@ -905,3 +905,7 @@ html:-webkit-full-screen body {
 .dealer-row select { border:1px solid #afc9c4; color:#173d45; background:white; border-radius:8px; padding:7px; }
 #dealer-note { color:#49615d; font-size:12px; line-height:1.45; }
 #car-list { max-height: 28vh; overflow-y:auto; }
+.tune-row { margin-top:5px; }
+.tune-row span { margin-right:auto; }
+.tune-row button { width:40px; height:34px; color:white; background:#174a47; border:0; border-radius:8px; font-size:18px; }
+.tune-row button:disabled { opacity:0.38; }

@@ -1,4 +1,4 @@
-import {createDealer, unlockLevel} from './city-dealer.js';
+import {createDealer, unlockLevel, applyFinish, tune, finishes, alloys} from './city-dealer.js';
 import { buildVehicle } from './city-vehicles.js';
 import { createCareer } from './city-career.js';
 import { createStreetReflection } from './city-reflections.js';
@@ -513,7 +513,7 @@ import {
   let currentCar = CARS[0];
   let stats = computeStats(currentCar);
   let wheelbase = 2.7;
-  function showCar(car, colorHex, upgrades) {
+  function showCar(car, colorHex, upgrades, spec = {}) {
     currentCar = car;
     stats = computeStats(car, upgrades);
     if (carModel) {
@@ -521,6 +521,7 @@ import {
       disposeCar(carModel);
     }
     carModel = buildCarModel(THREE, car, colorHex);
+    applyFinish(carModel,spec);
     wheelbase = carModel.userData.halfLen * 2 - 1.85;
     player.add(carModel);
     contact.scale.set(car.build.W*1.55,car.build.L*1.34,1);
@@ -528,6 +529,7 @@ import {
     const shell = carModel;
     loadCar(car.id, colorHex).then(model => {
       if (shell !== carModel) return disposeCar(model);
+      applyFinish(model,spec);
       model.userData.paint.color.copy(shell.userData.paint.color);
       for (const part of [...shell.children]) {
         if (part.userData.len) continue;
@@ -4003,11 +4005,16 @@ import {
     const id = isOwned(dealer.selected) ? dealer.selected : store.garage?.selected;
     return CARS.find(c => c.id === id && isOwned(id)) || CARS[0];
   }
-  const upgradesOf = (id) => (signedIn() && store.garage.upgrades[id]) || defaultUpgrades();
-  const colorOf = (car) => (signedIn() && store.garage.colors[car.id]) || car.colors[0];
+  const baseUpgrades = id => (accountOwns(id) && store.garage.upgrades[id]) || defaultUpgrades();
+  const tuning = id => tune(dealer.spec(id),career.level,baseUpgrades(id));
+  const upgradesOf = id => tuning(id).upgrades;
+  const colorOf = car => {
+    const local = dealer.spec(car.id).color;
+    return car.colors.includes(local) ? local : (accountOwns(car.id) && store.garage.colors[car.id]) || car.colors[0];
+  };
 
   function applyDriveCar(car) {
-    showCar(car, colorOf(car), upgradesOf(car.id));
+    showCar(car, colorOf(car), upgradesOf(car.id), dealer.spec(car.id));
     currentCarLabel.textContent = car.name;
   }
   window.__cityDriveDebug = {
@@ -4185,10 +4192,24 @@ import {
     html += statLine('Accel 0-100', st.accel, 14, `<span>${(27.8 / (st.accel * 0.85)).toFixed(1)} s</span>`);
     html += statLine('Handling', st.handling, 1.8, `<span>${Math.round(st.handling * 60)}</span>`);
     html += statLine('Braking', st.brake, 50, `<span>${Math.round(st.brake * 2)}</span>`);
+    if (owned) {
+      const spec = dealer.spec(car.id);
+      const {left} = tuning(car.id);
+      const options = (list,selected) => list.map(v=>`<option ${selected===v?'selected':''}>${v}</option>`).join('');
+      html += `<div class="dealer-row"><label>Finish <select data-style="finish">${options(finishes,spec.finish)}</select></label>
+        <label>Rims <select data-style="alloy">${options(Object.keys(alloys),spec.alloy)}</select></label></div>
+        <p class="upgrade-title">Tuning · ${left} available · 1 per driver level per car</p>`;
+      for (const {id,label,blurb} of UPGRADES) {
+        const extra = up[id] - baseUpgrades(car.id)[id];
+        html += `<div class="dealer-row tune-row"><span title="${blurb}">${label} · ${up[id]}/5</span>
+          <button type="button" aria-label="Reduce ${label}" data-less="${id}" ${extra?'':'disabled'}>−</button>
+          <button type="button" aria-label="Improve ${label}" data-more="${id}" ${left && up[id]<5?'':'disabled'}>+</button></div>`;
+      }
+    }
     if (accountOwns(car.id)) {
-      html += '<p class="upgrade-title">UPGRADES</p>';
+      html += '<p class="upgrade-title">Permanent account upgrades</p>';
       for (const u of UPGRADES) {
-        const level = up[u.id];
+        const level = baseUpgrades(car.id)[u.id];
         const max = level >= MAX_UPGRADE_LEVEL;
         const cost = max ? 0 : upgradeCost(u.id, level);
         html += `<div class="stat-line"><span>${u.label} ${level}/${MAX_UPGRADE_LEVEL}</span><div class="stat-bar"><i style="width:${(level / MAX_UPGRADE_LEVEL) * 100}%"></i></div><button type="button" data-upgrade="${u.id}" title="${u.blurb}" ${max || store.points < cost ? 'disabled' : ''}>${max ? 'MAX' : `+ ${cost} pts`}</button></div>`;
@@ -4216,7 +4237,7 @@ import {
 
   function previewCar(car) {
     viewingId = car.id;
-    showCar(car, colorOf(car), upgradesOf(car.id));
+    showCar(car, colorOf(car), upgradesOf(car.id), dealer.spec(car.id));
   }
 
   carList.addEventListener('click', (event) => {
@@ -4231,8 +4252,26 @@ import {
     }
     renderGarage();
   });
+  carDetail.addEventListener('change', event => {
+    const field = event.target.dataset.style;
+    if (!field || !isOwned(viewingId)) return;
+    dealer.customize(viewingId,{[field]:event.target.value});
+    previewCar(currentCar);
+  });
   carDetail.addEventListener('click', (event) => {
     const car = CARS.find((c) => c.id === viewingId);
+    const {more,less} = event.target.dataset;
+    if ((more || less) && isOwned(car.id)) {
+      const id = more || less;
+      const {upgrades,left} = tuning(car.id);
+      const extra = upgrades[id] - baseUpgrades(car.id)[id];
+      if (more ? left && upgrades[id]<5 : extra>0) {
+        dealer.customize(car.id,{[id]:extra+(more?1:-1)});
+        previewCar(car);
+        renderGarage();
+      }
+      return;
+    }
     const color = event.target.closest('[data-color]');
     const buy = event.target.closest('[data-buy]');
     const upgrade = event.target.closest('[data-upgrade]');
@@ -4247,6 +4286,7 @@ import {
     if (color) {
       const value = Number(color.dataset.color);
       carModel.userData.paint.color.setHex(value);
+      if (isOwned(car.id)) dealer.customize(car.id,{color:value});
       if (accountOwns(car.id)) {
         store.garage.colors[car.id] = value;
         guarded(() => store.save());
