@@ -2,6 +2,20 @@
 
 export const DEFAULT_SIM_DT = 1 / 60;
 export const DEFAULT_MAX_STEPS = 4;
+// Keep normal road travel in real time down to 5 FPS. Still bound work
+// after a long stall and never simulate time spent in a hidden tab.
+export const ROAD_MAX_STEPS = 12;
+
+export function roadFrame(elapsedMs, dt, maxSteps) {
+  const elapsed = Math.max(0, elapsedMs / 1000);
+  const delta = Math.min(elapsed, dt * maxSteps);
+  return { delta, rate: elapsed > 0 ? delta / elapsed : 1 };
+}
+
+export function measuredTravel(moved, delta, speed, limit) {
+  // A respawn or position correction must not add a teleport to the trip.
+  return moved > limit * 1.25 * delta ? Math.abs(speed) * delta : moved;
+}
 
 /**
  * Accumulate render frame time and consume fixed simulation steps.
@@ -25,13 +39,14 @@ export function createFixedTimestep({
       const add = Math.max(0, Number(frameDelta) || 0);
       acc += add;
       let steps = 0;
-      while (acc >= dt && steps < maxSteps) {
+      while (acc + 1e-12 >= dt && steps < maxSteps) {
         onStep(dt);
         acc -= dt;
         steps += 1;
       }
       // Avoid spiral-of-death leftovers after a capped burst.
       if (steps >= maxSteps) acc = Math.min(acc, dt);
+      acc = Math.max(0, acc);
       return { steps, alpha: acc / dt };
     }
   };

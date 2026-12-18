@@ -23,8 +23,8 @@ import {
 const BASE_LOAD = 850;
 const LOAD_CAP = 1250;
 const UNLOAD_PAD = 200;
-const loadRadius = (alt = 0) => Math.min(LOAD_CAP, Math.max(BASE_LOAD, 520 + Math.max(0, alt) * 2.8));
-const unloadRadius = (alt = 0) => loadRadius(alt) + UNLOAD_PAD;
+const loadRadius = (alt = 0) => Math.min(LOAD_CAP, 480 + Math.max(0, alt) * 2.8);
+
 // Planet: near the surface stream a wide city ring. Climbing used to grow LOAD forever
 // (600+alt*3.2 → ~16k bent meshes) and crash the tab around 300–500 m. Above ~80 m the
 // globe shell owns the horizon — shrink the city stream so orbit stays light.
@@ -594,6 +594,11 @@ export function createFreeCity({ scene, kit }) {
       .map(mesh=>({mesh,...mesh.material.userData.signal}));
     syncSignals(chunk);
     g.updateMatrixWorld(true);
+    if (!wrap) {
+      for (const mesh of g.children) {
+        if (mesh.userData.merged) mesh.matrixAutoUpdate = false;
+      }
+    }
     root.add(g);
     return chunk;
   }
@@ -748,7 +753,7 @@ export function createFreeCity({ scene, kit }) {
         budget,
         city.planet
           ? (alt > 180 ? 1 : alt > 80 ? 2 : 4)
-          : (alt > 40 ? 8 : 2)
+          : (alt > 40 ? 4 : 1)
       );
     for (let n = 0; n < wanted.length && n < buildN; n++) {
       if (city.planet && chunks.size >= PLANET_CHUNK_CAP) break;
@@ -756,8 +761,13 @@ export function createFreeCity({ scene, kit }) {
       chunks.set(wanted[n].key, chunk);
       if (city.planet) bendChunk(chunk);
     }
-    for (const [key, chunk] of [...chunks]) {
-      if (distanceTo(chunk.i, chunk.j, px, pz) > UNLOAD) dropChunk(key);
+    // Fog ends at 320 m on the street. Allow for the chase camera,
+    // overhanging geometry and the extra sight distance from bridges.
+    const visibleRange = Math.min(LOAD, 390 + 2.8 * (alt + (pz < -14 ? 26 : 0)));
+    for (const [key, chunk] of chunks) {
+      const d = distanceTo(chunk.i, chunk.j, px, pz);
+      if (d > UNLOAD) dropChunk(key);
+      else if (!wrap) chunk.g.visible = d < visibleRange;
     }
     // Safety: if climb left us over budget, drop the farthest bent tiles first.
     if (city.planet && chunks.size > PLANET_CHUNK_CAP) {
@@ -797,7 +807,12 @@ export function createFreeCity({ scene, kit }) {
       return;
     }
     for (const chunk of chunks.values()) {
-      if (distanceTo(chunk.i, chunk.j, px, pz) > 150) continue;
+      const d = distanceTo(chunk.i, chunk.j, px, pz);
+      if (chunk.nearby !== (d < 110)) {
+        chunk.nearby = d < 110;
+        for (const ped of chunk.peds) ped.visible = chunk.nearby;
+      }
+      if (d > 150) continue;
       syncSignals(chunk);
       for (const ped of chunk.peds) {
         const p = ped.userData.ped;

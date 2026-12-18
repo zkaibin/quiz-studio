@@ -37,7 +37,7 @@ import {
   describeClaimOutcome,
   describeClaimFailure
 } from './city-driving-results.js';
-import { createFixedTimestep, DEFAULT_MAX_STEPS } from './city-driving-sim.js';
+import { createFixedTimestep, DEFAULT_MAX_STEPS, ROAD_MAX_STEPS, roadFrame, measuredTravel } from './city-driving-sim.js';
 import {
   normalizeDriveMode,
   resolveDriveMode,
@@ -1140,7 +1140,19 @@ import {
   let steerInput = 0;
   let wheelAngle = 0;
   let lastTime = 0;
-  const simClock = createFixedTimestep();
+  const simClock = createFixedTimestep({ maxSteps: ROAD_MAX_STEPS });
+  let roadClockRate = 1;
+  const priorPosition = new THREE.Vector3();
+  const physicsPosition = new THREE.Vector3();
+  const priorRotation = new THREE.Quaternion();
+  const physicsRotation = new THREE.Quaternion();
+  let priorHeading = 0;
+  let hasPriorPose = false;
+  document.addEventListener('visibilitychange', () => {
+    lastTime = performance.now();
+    simClock.reset();
+    hasPriorPose = false;
+  });
   const driveTelemetry = createJitterTelemetry();
   const driveDebug = (() => {
     try { return new URLSearchParams(location.search).has('driveDebug'); } catch (error) { return false; }
@@ -2131,7 +2143,7 @@ import {
     updateCamera(delta, {
       px, py: onPlanet ? altitude : player.position.y, pz, heading, speedRatio, free: true
     });
-    speedOutput.textContent = String(Math.round(Math.abs(displaySpeed) * 3.6));
+    speedOutput.textContent = String(Math.round(Math.abs(displaySpeed) * roadClockRate * 3.6));
     distanceOutput.textContent = (distance / 1000).toFixed(1);
     updateTrip();
     boardTimer -= delta;
@@ -2184,10 +2196,9 @@ import {
     minimapCtx.restore();
   }
 
-  function updateFree(delta, forward) {
+  function updateFree(delta) {
     const px = isPlanet() ? mapX : player.position.x;
     const pz = isPlanet() ? mapZ : player.position.z;
-    distance += Math.abs(forward) * delta;
     impactShake = Math.max(0, impactShake - delta * 1.2);
     if (signalController) signalController.setTime(clock);
     if (cityFlow.ready && phase === 'drive' && altitude < 1.5) {
@@ -2251,8 +2262,6 @@ import {
       }
     }
     if (!realActive) {
-      // Stream once per sim step so smash/mission see current props; animate stays on present.
-      freeCity.update(px, pz, Date.now() / 1000, 1, altitude);
       const { props, peds, cars } = freeCity.stats;
       const smashHit = smashScorer.observe({ props, peds, cars }, delta);
       const info = infoAt(px, pz);
@@ -2292,6 +2301,7 @@ import {
     if (realActive) {
       if (locationName.textContent !== 'REAL MAP') locationName.textContent = 'REAL MAP';
     } else {
+      freeCity.update(px, pz, Date.now() / 1000, 1, altitude);
       freeCity.animate(delta, { x: px, z: pz, heading, speed });
       const { props, peds, cars } = freeCity.stats;
       const smashHit = smashScorer.snapshot();
@@ -2362,7 +2372,7 @@ import {
       free: true
     });
     if (!(freeActive && !circuitActive)) displaySpeed = Math.abs(speed);
-    speedOutput.textContent = String(Math.round(Math.abs(displaySpeed) * 3.6));
+    speedOutput.textContent = String(Math.round(Math.abs(displaySpeed) * roadClockRate * 3.6));
     distanceOutput.textContent = (distance / 1000).toFixed(1);
     presentRulesHud();
     if (violationToastT > 0) {
@@ -2699,6 +2709,7 @@ import {
     tyreSlip = 0;
     surfaceMu = 1;
     simClock.reset();
+    hasPriorPose = false;
     throttle = brakePressure = accelSmooth = 0;
     rollSpring.reset();
     pitchSpring.reset();
@@ -2901,7 +2912,11 @@ import {
     requestAnimationFrame(animate);
     const elapsed = now - lastTime;
     if (!running && elapsed < (hasStarted ? 100 : 1000 / 24)) return;
-    const frameDelta = THREE.MathUtils.clamp(elapsed / 1000, 0, simClock.dt * DEFAULT_MAX_STEPS);
+    if (document.hidden) return;
+    const street = running && (isDistrict() || (isOpenMode() && !isPlanet()));
+    const {delta: frameDelta, rate} = roadFrame(elapsed, simClock.dt,
+      street ? ROAD_MAX_STEPS : DEFAULT_MAX_STEPS);
+    roadClockRate = street ? rate : 1;
     lastTime = now;
     lastPad = gamepad.sample();
     if (!globeOverlay.classList.contains('hidden')) return;
@@ -2910,7 +2925,35 @@ import {
       // Clear per-frame project caches before the sim burst.
       if (typeof raceTrack?.beginFrame === 'function') raceTrack.beginFrame();
       // Fixed 60Hz physics; camera/HUD present once on the render clock.
-      simClock.consume(frameDelta, (dt) => update(dt));
+      const interpolate = street && isOpenMode();
+      const { alpha } = simClock.consume(frameDelta, (dt) => {
+        if (interpolate) {
+          priorPosition.copy(player.position);
+          priorRotation.copy(player.quaternion);
+          priorHeading = heading;
+          hasPriorPose = true;
+        }
+        update(dt);
+      });
+      // Interpolate car and chase camera together between fixed physics ticks.
+      // Leave collisions, missions and distance on the authoritative pose.
+      if (interpolate && hasPriorPose && priorPosition.distanceToSquared(player.position) < 16) {
+        physicsPosition.copy(player.position);
+        physicsRotation.copy(player.quaternion);
+        const physicsHeading = heading;
+        player.position.lerp(priorPosition, 1 - alpha);
+        player.quaternion.slerp(priorRotation, 1 - alpha);
+        heading += (priorHeading - heading) * (1 - alpha);
+        try {
+          presentFrame(frameDelta);
+          renderDrive(frameDelta);
+        } finally {
+          heading = physicsHeading;
+          player.position.copy(physicsPosition);
+          player.quaternion.copy(physicsRotation);
+        }
+        return;
+      }
       presentFrame(frameDelta);
     } else {
       idle(frameDelta);
@@ -2918,6 +2961,10 @@ import {
       overlay.update({ speedRatio: 0, nitro: 0, flying: false });
       if (!hasStarted) setGear('P');
     }
+    renderDrive(frameDelta);
+  }
+
+  function renderDrive(frameDelta) {
     contact.visible = !isPlanet() && altitude < 0.18 && player.visible;
     contact.position.copy(player.position);
     contact.position.y += 0.072 - altitude;
@@ -3448,11 +3495,9 @@ import {
         const moved = Math.hypot(wrapD(endX, originX), wrapD(endZ, originZ));
         const intended = Math.abs(speed) * delta;
         const maxSp = stats.top * (altitude > 1 ? 1.08 : 1) * 1.05;
-        let ground = (Math.abs(speed) < 1e-6 && moved < 1e-4)
-          ? 0
-          : Math.sign(speed || 1) * (moved / Math.max(delta, 1e-4));
-        // Reject teleport-sized samples (wrap/snap) — keep last throttle speed for that frame.
-        if (Math.abs(ground) > maxSp * 1.25) ground = speed;
+        const travel = measuredTravel(moved, delta, speed, maxSp);
+        if (!circuitActive) distance += travel;
+        const ground = Math.sign(speed || 1) * travel / delta;
         // Mid+ open: never rewrite throttle from ground truth (circuit/district don't) — meter only.
         if (!circuitActive && intended > 0.02 && moved < intended * 0.5 && Math.abs(ground) <= maxSp * 1.25) {
           if (Math.abs(speed) <= 18) {
@@ -3627,14 +3672,14 @@ import {
     if (carModel.userData.tail) carModel.userData.tail.emissiveIntensity = (driving ? (isPressed('brake') || (isPressed('reverse') && speed > 0.4)) : true) ? 3.2 : (route.night ? 1.3 : 0.8);
     if (tiltNeedle) tiltNeedle.style.left = `${50 + steerInput * 45}%`;
 
-    if (!circuitActive) distance += forward * delta;
+    if (!freeActive) distance += forward * delta;
     if (driving) raceTime += delta;
     lastForward = forward;
     lastGas = gas;
     lastBraking = braking;
     if (freeActive) {
       if (circuitActive) updateCircuitDrive(delta);
-      else updateFree(delta, forward);
+      else updateFree(delta);
       return;
     }
     wrapBlocks(forward * delta);
@@ -3681,7 +3726,7 @@ import {
       speedRatio,
       free: false
     });
-    speedOutput.textContent = String(Math.round(Math.abs(displaySpeed) * 3.6));
+    speedOutput.textContent = String(Math.round(Math.abs(displaySpeed) * roadClockRate * 3.6));
     distanceOutput.textContent = (distance / 1000).toFixed(1);
     updateTrip();
     boardTimer -= delta;

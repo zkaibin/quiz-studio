@@ -3,7 +3,7 @@ import assert from 'assert';
 import {
   createFixedTimestep,
   createSpatialQueryCache,
-  DEFAULT_SIM_DT
+  DEFAULT_SIM_DT, ROAD_MAX_STEPS, roadFrame, measuredTravel
 } from '../js/city-driving-sim.js';
 
 const clock = createFixedTimestep({ dt: 1 / 60, maxSteps: 4 });
@@ -54,3 +54,21 @@ project(10.01, 20.02);
 assert.equal(calls, 3, 'after clear, same point recomputes');
 
 console.log('city-driving-sim tests OK');
+
+// A road kilometre takes 40 s at 90 km/h regardless of display cadence.
+for (const fps of [5, 10, 15, 24, 30, 60, 90, 120, 144]) {
+  const sim = createFixedTimestep({ maxSteps: ROAD_MAX_STEPS });
+  let metres = 0;
+  for (let i = 0; i < 40 * fps; i++) {
+    const { delta, rate } = roadFrame(1000 / fps, sim.dt, ROAD_MAX_STEPS);
+    assert.equal(rate, 1);
+    sim.consume(delta, dt => { metres += measuredTravel(25 * dt, dt, 25, 60); });
+  }
+  assert.ok(Math.abs(metres - 1000) < 1e-6, fps + ' fps: ' + metres);
+}
+const stall = roadFrame(500, DEFAULT_SIM_DT, ROAD_MAX_STEPS);
+assert.equal(stall.delta, 0.2);
+assert.equal(stall.rate, 0.4);
+assert.equal(measuredTravel(0, DEFAULT_SIM_DT, 25, 60), 0);
+assert.equal(measuredTravel(0.25, DEFAULT_SIM_DT, -15, 60), 0.25);
+assert.equal(measuredTravel(5000, DEFAULT_SIM_DT, 30, 60), 0.5);
