@@ -1,3 +1,4 @@
+import { buildVehicle } from './city-vehicles.js';
 import { createCareer } from './city-career.js';
 import { createStreetReflection } from './city-reflections.js';
 import { setupQuality } from './city-quality.js';
@@ -58,7 +59,7 @@ import {
   planetRadius, moveOnSphere, placeObjectOnSphere, cameraOnSphere, poseOnSphere
 } from './city-planet.js';
 import {
-  createSmashScorer, createMissionTracker, jobPose, listMissions, missionById,
+  createSmashScorer, createMissionTracker, rivalPose, jobPose, listMissions, missionById,
   dailyChallengeFor, formatClock, createGhostRecorder, sampleGhostAt,
   createProgressStore, cityName
 } from './city-progression.js';
@@ -92,6 +93,18 @@ import {
   jobMarker.add(zone, pointer);
   jobMarker.visible = false;
   scene.add(jobMarker);
+  const gate = new THREE.Group();
+  for (const x of [-9,9]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.25,6,0.25),beacon);
+    post.position.set(x,3,0);
+    gate.add(post);
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(18,0.32,0.3),beacon);
+  beam.position.y = 6;
+  gate.add(beam);
+  jobMarker.add(gate);
+  let rival;
+
 
 
   scene.background = new THREE.Color(0xa9d5e5);
@@ -201,7 +214,7 @@ import {
   let lastDailyBonus = 0;
   try {
     const savedMission = localStorage.getItem('cityDrivingMission');
-    if (savedMission && missionById(savedMission).kind !== 'job' && !missionById(savedMission).stage) selectedMissionId = missionById(savedMission).id;
+    if (savedMission && !missionById(savedMission).depot && !missionById(savedMission).stage) selectedMissionId = missionById(savedMission).id;
   } catch (error) { /* storage unavailable */ }
 
   function applyRoute(next) {
@@ -355,7 +368,7 @@ import {
   const startPicker=document.getElementById('open-start');
   function openSpawn(){
     const selected = missionById(selectedMissionId);
-    if (isOpenMode() && !isPlanet() && selected.kind === 'job') return jobPose(selected, currentCity().drive);
+    if (isOpenMode() && !isPlanet() && !!selected.depot) return jobPose(selected, currentCity().drive);
     return (isOpenMode() && !isPlanet() && coastalStart(startPicker.value,currentCity())) || spawnFor(route.id);
   }
   startPicker.addEventListener('change',showOpenMenu);
@@ -366,17 +379,17 @@ import {
     missionList.hidden = !show;
     document.getElementById('career-track').hidden = !show;
     if (!show) return;
-    if (isPlanet() && missionById(selectedMissionId).kind === 'job') selectedMissionId = 'free_explore';
+    if (isPlanet() && !!missionById(selectedMissionId).depot) selectedMissionId = 'free_explore';
     const next = listMissions().find(m => m.stage === career.stage + 1);
     const chosen = missionById(selectedMissionId);
     document.getElementById('career-title').textContent = next
       ? 'Career ' + next.stage + '/3 · ' + next.name + ' · +75 XP bonus'
       : 'Career · All 3 stages cleared';
-    startPicker.disabled = chosen.kind === 'job';
+    startPicker.disabled = !!chosen.depot;
     startPicker.hidden = startPicker.disabled;
-    document.querySelector('label[for="open-start"]').textContent = startPicker.disabled ? 'Job pickup route' : 'Start near';
+    document.querySelector('label[for="open-start"]').textContent = startPicker.disabled ? 'Fixed start' : 'Start near';
     document.getElementById('career-goal').textContent = chosen.blurb +
-      (chosen.kind === 'job' ? ' Auto start · Stop in each yellow zone for 1 second.' : '');
+      (chosen.kind === 'event' ? ' Drive through the gold gates on the ground.' : chosen.depot ? ' Auto start · Stop in each yellow zone for 1 second.' : '');
     document.getElementById('career-next').hidden = !next || chosen === next;
     const missions = listMissions();
     const buttons = items => items.map(m => {
@@ -385,10 +398,11 @@ import {
       const cleared = m.stage && m.stage <= career.stage ? '✓ ' : '';
       return `<button type="button" data-mission="${m.id}" aria-pressed="${active}" class="${active ? 'on' : ''}" title="${m.blurb}">${cleared}${m.name}${tag}</button>`;
     }).join('');
-    const regular = missions.filter(m => m.kind !== 'job' && (!m.stage || m.stage <= career.stage + 1));
+    const regular = missions.filter(m => !m.depot && (!m.stage || m.stage <= career.stage + 1));
     const jobs = missions.filter(m => m.kind === 'job');
     missionList.innerHTML = buttons(regular) + (isPlanet() ? '' :
-      '<strong class="job-heading">Coastal jobs</strong>' + buttons(jobs));
+      '<strong class="job-heading">Coastal jobs</strong>' + buttons(jobs) +
+      '<strong class="job-heading">Street events</strong>' + buttons(missions.filter(m=>m.kind==='event')));
   }
 
   document.getElementById('career-next').addEventListener('click', () => {
@@ -397,13 +411,13 @@ import {
   });
 
   function selectMission(id) {
-    const wasJob = missionById(selectedMissionId).kind === 'job';
+    const wasJob = !!missionById(selectedMissionId).depot;
     selectedMissionId = missionById(id).id;
     welcomeNote.textContent = missionById(id).blurb;
     try { localStorage.setItem('cityDrivingMission', selectedMissionId); } catch (error) { /* storage unavailable */ }
     renderMissions();
     updateRouteLabel();
-    if (isOpenMode() && !hasStarted && (wasJob || missionById(id).kind === 'job')) showOpenMenu();
+    if (isOpenMode() && !hasStarted && (wasJob || !!missionById(id).depot)) showOpenMenu();
   }
 
   function refreshDailyCard() {
@@ -2383,6 +2397,18 @@ import {
         const m = missionTracker.status();
         jobMarker.visible = !!m.stop;
         if (m.stop) {
+          gate.visible = m.mission.kind === 'event';
+          zone.visible = pointer.visible = !gate.visible;
+          if (m.mission.id === 'duel') {
+            if (!rival) {
+              rival = buildVehicle('sedan',0xff6200);
+              scene.add(rival);
+            }
+            const pose = rivalPose(m.elapsed,currentCity().drive);
+            rival.visible = true;
+            rival.position.set(pose.x,pose.y,pose.z);
+            rival.rotation.set(Math.atan(pose.grade),-pose.heading,0,'YXZ');
+          }
           jobMarker.position.set(m.stop.x, m.stop.y + 0.09, m.stop.z);
           pointer.position.y = 5 + 0.32 * Math.sin(clock * 4);
         }
@@ -2654,8 +2680,9 @@ import {
     setPlayChrome(false);
     const snap = smashScorer.snapshot();
     jobMarker.visible = false;
+    if (rival) rival.visible = false;
     const missionState = missionTracker.status();
-    career.record({metres: distance, peak, mission: missionState.complete, stage: missionState.mission.stage});
+    career.record({metres: distance, peak, mission: missionState.complete, win: missionState.complete && missionState.mission.id==='duel', stage: missionState.mission.stage});
     renderMissions();
     let earned = snap.payout;
     if (missionState.complete && !missionState.failed) {
@@ -2677,6 +2704,16 @@ import {
       `${cityName(currentCity().id)} open city`,
       `${snap.totalHits} smashed · score ${snap.score} (max ×${snap.maxCombo || 1})`
     ];
+    if (missionState.mission.kind === 'event' && missionState.complete) {
+      const time = missionState.elapsed;
+      const key = 'city:event:' + (store.user?.uid || 'guest') + ':' + missionState.mission.id;
+      let best = time;
+      try {
+        best = Math.min(time,Number(localStorage.getItem(key)) || Infinity);
+        localStorage.setItem(key,String(best));
+      } catch { /* session only */ }
+      parts.push(time.toFixed(2)+' s · Best '+best.toFixed(2)+' s');
+    }
     if (missionState.mission.kind !== 'none') {
       parts.push(missionState.complete ? `${missionState.mission.name} complete` : (missionState.failed ? `${missionState.mission.name} failed` : `${missionState.mission.name} · ${reason}`));
     }
@@ -2819,7 +2856,7 @@ import {
       missionFill.style.width = '0%';
       missionStatus.textContent = mission.blurb;
       const best = progress.progress.bestSmash[currentCity().id];
-      missionBest.textContent = mission.kind === 'job' ? '' : best ? `best ${best.score}` : '';
+      missionBest.textContent = !!mission.depot ? '' : best ? `best ${best.score}` : '';
       smashOutput.textContent = '0';
       smashComboOut.textContent = '×1';
       smashScoreOut.textContent = '0';

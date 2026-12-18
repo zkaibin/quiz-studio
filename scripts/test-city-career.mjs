@@ -45,3 +45,15 @@ for(const job of jobs) for(const drive of ['left','right']){
   assert.equal(tracker.status().stop,null);
   if(job.timeLimit) assert(createMissionTracker(job.id,drive).tick(job.timeLimit,spawn).failed);
 }
+import {rivalPose} from '../js/city-progression.js';
+for (const m of listMissions().filter(m=>m.kind==='event')) {
+  const run=createMissionTracker(m.id);
+  const ctx={grounded:true,z:-404,heading:Math.PI/2};
+  assert.equal(run.tick(1,{...ctx,x:m.gates[0],z:-440}).progress,0);
+  run.tick(1,{...ctx,x:m.depot});
+  for(const x of m.gates) run.tick(8,{...ctx,x});
+  assert(run.status().complete);
+  assert(createMissionTracker(m.id).tick(100,{...ctx,x:m.depot}).failed);
+  assert(createMissionTracker(m.id).tick(1,{...ctx,grounded:false}).failed);
+}
+assert.equal(rivalPose(36,'left').x,1700);

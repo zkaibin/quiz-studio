@@ -49,7 +49,26 @@ export function jobPose(job, drive, index = -1) {
   return {...pose, heading: pose.heading + (direction < 0 ? Math.PI : 0)};
 }
 
+const events = [
+  {id:'duel', name:'Street duel', depot:800, gates:[1100,1400,1700], timeLimit:36, reward:26,
+    blurb:'Beat the orange ghost across Skybridge in 36 seconds.'},
+  {id:'trial', name:'Tunnel time trial', depot:1700, gates:[1920,2200,2510], timeLimit:32, reward:24,
+    blurb:'Reach the far portal in 32 seconds. Chase your best time.'},
+  {id:'gates', name:'Gate rush', depot:810, gates:[980,1270,1550,1820,2150,2500], timeLimit:14, reward:32,
+    blurb:'Pass six gates in order. Each gate adds 11 seconds.'}
+].map(event=>({...event,kind:'event',target:event.gates.length,stops:event.gates.map(x=>[x])}));
+
+export function rivalPose(elapsed, drive) {
+  const duel = events[0];
+  const start = coastPath.find(p=>p.x===duel.depot).s;
+  const t = Math.min(elapsed,duel.timeLimit);
+  // Accelerate for six seconds, then cruise to the line.
+  const metres = (t < 6 ? t*t/12 : t-3) * 900/(duel.timeLimit-3);
+  return coastPose(start+metres,drive==='left'?-10:10);
+}
+
 const MISSIONS = [
+  ...events,
   ...jobs,
   { id: 'first_run', name: 'First run', stage: 1, kind: 'road', target: 500,
     timeLimit: 0, reward: 8, blurb: 'Drive 500 m on the ground.' },
@@ -240,10 +259,12 @@ export function createMissionTracker(missionId, drive = 'left') {
   let elapsed = 0;
   let failed = false;
   let complete = false;
-  let stop = mission.kind === 'job' ? jobPose(mission, drive, 0) : null;
+  let stop = mission.depot ? jobPose(mission, drive, 0) : null;
   let hold = 0;
   let metres = stop ? Math.abs(mission.depot - stop.x) : 0;
   let behind = false;
+  let deadline = mission.timeLimit;
+  let previousX = mission.depot;
 
   function tick(dt, ctx) {
     if (complete || failed || mission.kind === 'none') return status();
@@ -252,6 +273,19 @@ export function createMissionTracker(missionId, drive = 'left') {
       const dx = stop.x - ctx.x, dz = stop.z - ctx.z;
       metres = Math.hypot(dx, dz);
       behind = dx * Math.sin(ctx.heading) - dz * Math.cos(ctx.heading) < 0;
+      if (mission.kind === 'event') {
+        if (!ctx.grounded || elapsed > deadline + 1e-8) failed = true;
+        if (!failed && previousX < stop.x && ctx.x >= stop.x && Math.abs(dz) <= 9) {
+          progress++;
+          complete = progress === mission.target;
+          if (!complete && mission.id === 'gates') deadline += 11;
+          stop = complete ? null : jobPose(mission, drive, progress);
+          if (stop) metres = Math.hypot(stop.x-ctx.x,stop.z-ctx.z);
+        }
+        previousX = ctx.x;
+        if (!complete && elapsed >= deadline) failed = true;
+        return status();
+      }
       hold = metres <= 9 && ctx.grounded && ctx.kmh < 4 ? hold + dt : 0;
       if (hold >= 1 - 1e-8) {
         progress++;
@@ -310,6 +344,10 @@ export function createMissionTracker(missionId, drive = 'left') {
     if (failed) return `${mission.name} · failed`;
     if (complete) return `${mission.name} · done!`;
     if (stop) {
+      if (mission.kind === 'event') {
+        const cue = behind ? 'Turn back' : Math.ceil(metres)+' m';
+        return (progress+1)+'/'+mission.target+' · '+cue+' · '+(deadline-elapsed).toFixed(1)+' s';
+      }
       const action = metres <= 9 ? (hold ? 'Hold' : 'Stop') : (behind ? 'Behind ' : '') + Math.ceil(metres) + ' m';
       const timer = mission.timeLimit ? ' · ' + Math.ceil(mission.timeLimit - elapsed) + 's' : '';
       return mission.stops[progress][1] + ' · ' + action + timer;
