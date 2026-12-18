@@ -73,14 +73,26 @@ export function asphaltTexture() {
 export function grassTexture() {
   const rand = lcg(23);
   return canvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#d8dccd';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 30; i++) {
-      ctx.fillStyle = `rgba(${rand() > 0.5 ? '255,255,255' : '60,70,40'},${0.05 + rand() * 0.07})`;
-      ctx.beginPath();
-      ctx.ellipse(rand() * w, rand() * h, 14 + rand() * 40, 10 + rand() * 30, rand() * 3, 0, 7);
-      ctx.fill();
+    // Periodic colour noise keeps patches continuous across repeated lawn tiles.
+    const pixels=ctx.createImageData(w,h);
+    const layers=[4,8,16,32,64].map(n=>{
+      const cells=Array.from({length:n*n},()=>rand()-0.5);
+      const at=(x,y)=>cells[x%n+(y%n)*n];
+      return (u,v)=>{
+        const x=Math.floor(u*n), y=Math.floor(v*n);
+        const a=u*n-x,b=v*n-y;
+        return (1-b)*((1-a)*at(x,y)+a*at(x+1,y))+b*((1-a)*at(x,y+1)+a*at(x+1,y+1));
+      };
+    });
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      const tone=layers.reduce((sum,noise)=>sum+noise(x/w,y/h)*38,30*(rand()-0.5));
+      const k=(y*w+x)*4;
+      pixels.data[k]=181+tone*1.3;
+      pixels.data[k+1]=201+tone;
+      pixels.data[k+2]=130+tone*0.66;
+      pixels.data[k+3]=255;
     }
+    ctx.putImageData(pixels,0,0);
     ctx.lineWidth = 1;
     for (let i = 0; i < 2600; i++) {
       const x = rand() * w; const y = rand() * h;

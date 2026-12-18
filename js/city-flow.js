@@ -61,7 +61,9 @@ export function createCityFlow({ scene, rand = Math.random }) {
     return driveSide === 'left' ? -mag : mag;
   }
 
+  let seeded=false;
   function clear() {
+    seeded=false;
     for (const a of agents) {
       scene.remove(a.model);
       disposeVehicle(a.model);
@@ -116,7 +118,7 @@ export function createCityFlow({ scene, rand = Math.random }) {
     const t = rand() * 0.7;
     const lane = laneOffset();
     const pose = pointOnEdge(graph, edge, t, lane);
-    if(Math.hypot(px-pose.x,pz-pose.z)>BUBBLE || Math.hypot(px-pose.x,pz-pose.z)<30 ||
+    if(Math.hypot(px-pose.x,pz-pose.z)>BUBBLE || Math.hypot(px-pose.x,pz-pose.z)<(seeded?315:30) ||
        agents.some(o=>Math.hypot(o.x-pose.x,o.z-pose.z)<13)) return null;
     serial++;
     const {model,lights}=vehicle(type,patrol);
@@ -165,7 +167,7 @@ export function createCityFlow({ scene, rand = Math.random }) {
   function spawnCoast(origin){
     const s=origin+(rand()-0.5)*900;
     const dir=rand()<0.5?-1:1;
-    if(s<12||s>coastLength-12||Math.abs(origin-s)<38||
+    if(s<12||s>coastLength-12||Math.abs(origin-s)<(seeded?315:38)||
        agents.some(o=>o.highway&&o.dir===dir&&Math.abs(o.s-s)<26)) return false;
     const patrol=serial++%14===3;
     const type=patrol?'sedan':pickWeighted(rand,TYPE_WEIGHTS);
@@ -211,7 +213,8 @@ export function createCityFlow({ scene, rand = Math.random }) {
     const turn=Math.sign(a.goal-a.lane);
     a.turn=Math.max(0,a.turn-dt);
     if(!a.turn) a.lane+=turn*Math.min(Math.abs(a.goal-a.lane),dt*3.5);
-    const target=leader?Math.min(a.cruise,Math.max(0,leader.speed+(ahead-12-a.speed*0.6)*0.7)):a.cruise;
+    let target=leader?Math.min(a.cruise,Math.max(0,leader.speed+(ahead-12-a.speed*0.6)*0.7)):a.cruise;
+    target=Math.min(target,a.limit);
     a.lights(target<a.speed-0.5,turn*a.dir,time);
     a.speed+=Math.max(-9*dt,Math.min(4*dt,target-a.speed));
     a.s+=a.dir*Math.min(a.speed*dt,Math.max(0,ahead-10));
@@ -225,13 +228,19 @@ export function createCityFlow({ scene, rand = Math.random }) {
       let dz = a.z - pz;
       dx = wrapDelta(dx, wrapSize);
       dz = wrapDelta(dz, wrapSize);
-      if ((a.highway&&(a.s<=0||a.s>=coastLength))||Math.hypot(dx, dz) > BUBBLE + 80) {
+      if(a.highway&&(a.s<=0||a.s>=coastLength)){
+        const i=a.s<=0?4:26;
+        const edge=graph.nodes.get(i+',0')?.edges.find(e=>e.to===i+',1');
+        if(edge) Object.assign(a,{highway:false,edge,t:0,lane:laneOffset(),wait:0,cruise:16});
+      }
+      if (Math.hypot(dx, dz) > BUBBLE + 80) {
         scene.remove(a.model);
         disposeVehicle(a.model);
         agents.splice(i, 1);
       }
     }
     ensurePopulation(px, pz);
+    seeded=true;
   }
 
   function gapAhead(agent) {
@@ -250,7 +259,7 @@ export function createCityFlow({ scene, rand = Math.random }) {
     a.cooldown = Math.max(0, a.cooldown - delta);
     a.wait = Math.max(0, a.wait - delta);
     const gap = gapAhead(a);
-    let target = a.cruise;
+    let target = Math.min(a.cruise,a.limit);
     if (gap < 24) target = Math.min(target, Math.max(0, (gap - 9) * 1.1));
     if (gap < 5) target = 0;
 
@@ -280,51 +289,66 @@ export function createCityFlow({ scene, rand = Math.random }) {
     }
 
     const pose = pointOnEdge(graph, a.edge, a.t, a.lane);
-    a.x = wrapCoord(pose.x, wrapSize);
-    a.z = wrapCoord(pose.z, wrapSize);
-    a.heading = pose.heading;
+    // Follow the offset lane through corners without jumping across the junction.
+    const dx=wrapDelta(pose.x-a.x,wrapSize), dz=wrapDelta(pose.z-a.z,wrapSize);
+    const step=Math.min(1,dist*1.35/(Math.hypot(dx,dz)||1));
+    a.x=wrapCoord(a.x+dx*step,wrapSize);
+    a.z=wrapCoord(a.z+dz*step,wrapSize);
+    const turn=pose.heading-a.heading;
+    a.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dist/3);
     a.model.visible = true;
     a.model.position.set(a.x, 0, a.z);
     a.model.rotation.y = -a.heading;
   }
 
-  function update(delta, { x = 0, z = 0, signals = null } = {}) {
+  // Test the two axes of each oriented vehicle footprint.
+  function overlaps(a,dx,dz,h,len,width){
+    if(Math.abs(dx)>12||Math.abs(dz)>12) return false;
+    const c=Math.abs(Math.cos(h-a.heading)), s=Math.abs(Math.sin(h-a.heading));
+    return Math.abs(dx*Math.sin(h)-dz*Math.cos(h)) < len+c*a.halfLen+s*a.halfWidth &&
+      Math.abs(dx*Math.cos(h)+dz*Math.sin(h)) < width+s*a.halfLen+c*a.halfWidth &&
+      Math.abs(dx*Math.sin(a.heading)-dz*Math.cos(a.heading)) < a.halfLen+c*len+s*width &&
+      Math.abs(dx*Math.cos(a.heading)+dz*Math.sin(a.heading)) < a.halfWidth+s*len+c*width;
+  }
+
+  function findCollision(px,pz,h,len=2.3,width=0.95){
+    return agents.find(a=>a.model.visible && overlaps(a,wrapDelta(px-a.x,wrapSize),
+      wrapDelta(pz-a.z,wrapSize),h,len,width)) || null;
+  }
+
+  function update(delta,{x=0,z=0,signals=null,heading,halfLen=2.3,halfWidth=0.95}={}){
     if (!active || !graph) return;
-    recycleFar(x, z);
+    recycleFar(x,z);
     time+=delta;
     siren=Infinity;
     for(const a of agents){
+      const dx=wrapDelta(x-a.x,wrapSize), dz=wrapDelta(z-a.z,wrapSize);
+      const near=Number.isFinite(heading)&&Math.abs(dx)<100&&Math.abs(dz)<100;
+      a.limit=Infinity;
+      if(near){
+        const ahead=dx*Math.sin(a.heading)-dz*Math.cos(a.heading);
+        const side=Math.abs(dx*Math.cos(a.heading)+dz*Math.sin(a.heading));
+        const c=Math.abs(Math.cos(heading-a.heading)), s=Math.abs(Math.sin(heading-a.heading));
+        if(ahead>0&&side<a.halfWidth+c*halfWidth+s*halfLen+0.1){
+          a.limit=Math.sqrt(12*Math.max(0,ahead-a.halfLen-c*halfLen-s*halfWidth-2));
+        }
+      }
+      const prev=near&&Math.hypot(dx,dz)<16?
+        {x:a.x,z:a.z,heading:a.heading,s:a.s,t:a.t,edge:a.edge,lane:a.lane}:null;
       if(a.highway) advanceCoast(a,delta);
       else advanceAgent(a,delta,signals);
+      if(prev&&overlaps(a,wrapDelta(x-a.x,wrapSize),wrapDelta(z-a.z,wrapSize),heading,halfLen,halfWidth)){
+        Object.assign(a,prev);
+        a.speed=0;
+        if(a.highway) placeCoast(a);
+        else {
+          a.model.position.set(a.x,0,a.z);
+          a.model.rotation.y=-a.heading;
+        }
+        a.lights(true,0,time);
+      }
       if(a.patrol) siren=Math.min(siren,Math.hypot(a.x-x,a.z-z));
     }
-  }
-
-  /** Simple circle vs AABB-ish player collision. */
-  function findCollision(px, pz, heading, halfLen = 2.3, halfWidth = 0.95) {
-    const sx = Math.sin(heading);
-    const cz = Math.cos(heading);
-    for (const a of agents) {
-      if (!a.model.visible) continue;
-      let dx = a.x - px;
-      let dz = a.z - pz;
-      dx = wrapDelta(dx, wrapSize);
-      dz = wrapDelta(dz, wrapSize);
-      const localZ = dx * sx + dz * (-cz); // along heading
-      const localX = dx * cz + dz * sx;
-      const limZ = halfLen + a.halfLen;
-      const limX = halfWidth + a.halfWidth;
-      if (Math.abs(localZ) < limZ && Math.abs(localX) < limX) return a;
-    }
-    return null;
-  }
-
-  function resolveCollision(agent, px) {
-    if (!agent) return;
-    agent.speed *= 0.3;
-    agent.cooldown = 1.2;
-    if(agent.highway) return;
-    agent.t = Math.max(0, agent.t - 0.04);
   }
 
   return {
@@ -336,7 +360,7 @@ export function createCityFlow({ scene, rand = Math.random }) {
     clear,
     update,
     findCollision,
-    resolveCollision,
+
     ensurePopulation
   };
 }

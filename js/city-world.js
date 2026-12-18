@@ -438,7 +438,7 @@ export function createWorld({ scene, renderer }) {
     for (let i=0; i<5; i++) {
       const a = i*1.257 + rand()*0.35;
       const dx = Math.cos(a), dz = Math.sin(a);
-      const reach = spread * (0.59 + rand()*0.34);
+      const reach = spread * (0.54 + rand()*0.7);
       const rise = 1.1 + rand()*1.2;
       const base = new THREE.Vector3(0,h-0.8,0);
       const axis = new THREE.Vector3(dx*reach,rise,dz*reach);
@@ -446,11 +446,11 @@ export function createWorld({ scene, renderer }) {
       limb.position.copy(base).addScaledVector(axis,0.5);
       limb.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.clone().normalize());
       const crown = base.add(axis);
-      mesh(g, shared.ico, M.leafDark, crown.x,crown.y,crown.z,1.75,0.94,1.72);
+      mesh(g, shared.ico, M.leafDark, crown.x,crown.y,crown.z,1.4,0.78,1.35);
       for (let j=-1; j<=1; j++) {
         const r = 0.85+rand()*0.75;
         const tuft = mesh(g, shared.tuft, j===0 ? M.leafDark : M.leaf,
-          crown.x+dz*j, crown.y+0.53+rand()*0.5, crown.z-dx*j,r,0.8*r,r);
+          crown.x+dz*j*1.18, crown.y+0.28+rand()*0.92, crown.z-dx*j*1.18,r,0.68*r,1.1*r);
         tuft.rotation.y = a+j;
       }
     }
@@ -481,31 +481,53 @@ export function createWorld({ scene, renderer }) {
     const pants = M.pants[Math.floor(rand() * M.pants.length)];
     const scale = 0.9 + rand() * 0.2;
     g.scale.setScalar(scale);
-    mesh(g, shared.cyl, shirt, 0,1.2,0,0.23,0.61,0.15);
+    mesh(g, shared.cyl, shirt, 0,1.18,0,0.206,0.56,0.14);
+    mesh(g,shared.sphere,shirt,0,1.43,0,0.255,0.105,0.145);
+    mesh(g,shared.cyl,skin,0,1.55,0,0.077,0.19,0.077);
     if (scale > 1) box(g, M.pants[0], 0,1.22,-0.165,0.33,0.44,0.16);
     const head = mesh(g, shared.sphere, skin, 0, 1.68, 0, 0.12, 0.14, 0.12);
     head.userData.sharedGeometry = true;
-    mesh(g, shared.sphere, M.hair, 0, 1.73, 0.01, 0.125, 0.12, 0.13);
+    mesh(g, shared.sphere, M.hair, 0, 1.763, -0.025, 0.133, 0.095, 0.135);
+    const knees=[], elbows=[];
+    if(scale<0.97) mesh(g,shared.sphere,M.hair,0,1.71,-0.145,0.084,0.105,0.09);
     const legs = [];
     const arms = [];
     for (const s of [-1, 1]) {
       const legPivot = new THREE.Group();
       legPivot.position.set(s * 0.11, 0.9, 0);
       legPivot.userData.dynamic = true;
-      box(legPivot, pants, 0, -0.45, 0, 0.16, 0.9, 0.17);
-      box(legPivot, M.dark, 0,-0.87,0.04,0.17,0.105,0.28);
+      mesh(legPivot,shared.cyl,pants,0,-0.195,0,0.097,0.48,0.102);
+      const knee=new THREE.Group();
+      knee.position.y=-0.41;
+      legPivot.add(knee);
+      knees.push(knee);
+      mesh(knee,shared.cyl,pants,0,-0.2,0,0.076,0.43,0.082);
+      mesh(knee,shared.sphere,M.dark,0,-0.43,0.05,0.09,0.069,0.15);
       g.add(legPivot);
       legs.push(legPivot);
       const armPivot = new THREE.Group();
       armPivot.position.set(s * 0.27, 1.45, 0);
       armPivot.userData.dynamic = true;
-      box(armPivot, shirt, 0, -0.14, 0, 0.12, 0.28, 0.14);
-      box(armPivot,skin,0,-0.405,0.04,0.095,0.29,0.1).rotation.x = -0.24;
+      mesh(armPivot,shared.sphere,shirt,0,-0.125,0,0.075,0.187,0.083);
+      const elbow=new THREE.Group();
+      elbow.position.y=-0.27;
+      armPivot.add(elbow);
+      elbows.push(elbow);
+      mesh(elbow,shared.cyl,scale<0.97?shirt:skin,0,-0.133,0,0.049,0.3,0.056);
+      mesh(elbow,shared.sphere,skin,0,-0.305,0,0.049,0.08,0.061);
       g.add(armPivot);
       arms.push(armPivot);
     }
+    const detail=new THREE.Group();
+    detail.add(...g.children);
+    const distant=new THREE.Group();
+    mesh(distant,shared.cyl,pants,0,0.45,0,0.17,0.9,0.1);
+    mesh(distant,shared.cyl,shirt,0,1.2,0,0.25,0.63,0.15);
+    mesh(distant,shared.sphere,skin,0,1.66,0,0.13,0.17,0.13);
+    distant.visible=false;
+    g.add(detail,distant);
     g.position.set(x, 0.13, z);
-    g.userData.ped = { legs, arms, dir: rand() > 0.5 ? 1 : -1, speed: 0.9 + rand() * 0.7, phase: rand() * 6.28 };
+    g.userData.ped = { legs, arms, knees, elbows, detail, distant, dir: rand() > 0.5 ? 1 : -1, speed: 0.9 + rand() * 0.7, phase: rand() * 6.28 };
     g.rotation.y = g.userData.ped.dir > 0 ? 0 : Math.PI;
     parent.add(g);
     return g;
@@ -537,9 +559,9 @@ export function createWorld({ scene, renderer }) {
 
   function addTrafficSignals(parent, z, drive = 'left', arrows = true, bulbs = M) {
     for (const side of [-1, 1]) {
-      const x = side * 11.5;
+      const x = side * (arrows?11.5:ROAD_HALF+0.75);
       cyl(parent, M.pole, x, 0, z, 0.1, 6.6);
-      box(parent, M.pole, x - side * 3.4, 6.5, z, 6.8, 0.14, 0.14);
+      box(parent, M.pole, x/2, 6.5, z, Math.abs(x), 0.14, 0.14);
       for (const lane of side < 0 ? [-5.3, -1.77] : [1.77, 5.3]) {
         const head = new THREE.Group();
         head.position.set(lane, 6.0, z);
@@ -698,7 +720,11 @@ export function createWorld({ scene, renderer }) {
     footShade(g,cx-side*w*0.5,0,9,d*1.4);
     const podiumH = 5;
     box(g, M.concrete, cx - side * 0.2, podiumH / 2, 0, w + 0.4, podiumH, d + 0.4);
-    box(g, M.glassDark, cx - side * (w / 2 + 0.25), 2.4, 0, 0.1, 4.2, d * 0.84);
+    box(g, storefront, cx - side * (w / 2 + 0.27), 2.4, 0, 0.1, 4.2, d * 0.84);
+    for(const end of [-1,1]){
+      box(g,storefront,cx,2.18,end*(d/2+0.23),w*0.83,3.6,0.1);
+      box(g,M.pole,cx,4.12,end*(d/2+0.6),w,0.19,1.25);
+    }
     box(g, M.white, cx - side * (w / 2 + 0.9), 3.9, 0, 1.6, 0.18, d * 0.5);
     for (const dz of [-d * 0.22, d * 0.22]) cyl(g, M.white, cx - side * (w / 2 + 1.5), 0, dz, 0.14, 3.9);
     // Recessed shop entrances and a projecting canopy along the street.
@@ -707,8 +733,21 @@ export function createWorld({ scene, renderer }) {
     box(g, M.shopGlow, entry, 3.55, 0, 0.18, 0.09, d*0.76);
     box(g, M.dark, entry, 1.52, 0, 0.24, 3, 2.8);
     for (const sign of [-1,1]) box(g, M.concrete, entry-side*0.15, 1.45, sign*0.17, 0.08, 1.1, 0.05);
+    // Fins and recessed balcony bands give the street wall real depth.
+    const front=cx-side*w/2;
     const stepped = H > 34 && rand() > 0.45;
     const lowH = stepped ? H * 0.55 : H;
+    if(kind==='glass'){
+      for(let bay=-2;bay<=2;bay++){
+        box(g,M.pole,front-side*0.21,(lowH+5)/2,bay*d*0.23,0.48,lowH-5,0.18);
+      }
+    }else{
+      for(let y=6;y<lowH-2;y+=6.4){
+        const z=d*(w>13?0.21:-0.21);
+        box(g,M.concrete,front-side*0.75,y,z,1.6,0.24,d*0.46);
+        box(g,M.glassDark,front-side*1.49,y+0.61,z,0.1,1,d*0.46);
+      }
+    }
     walls(g, kind, tint, cx, podiumH + (lowH - podiumH) / 2, 0, w, lowH - podiumH, d);
     box(g, M.roof, cx, lowH + 0.02, 0, w, 0.06, d);
     if (stepped) {

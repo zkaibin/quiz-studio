@@ -91,6 +91,7 @@ export function buildGridRoadGraph(city = currentCity()) {
 
   return {
     kind: 'grid',
+    terrain:usesOrganicLayout(city)?city:null,
     cityId: city.id,
     wrap: !!city.wrap,
     size: city.wrap ? SIZE : pitch * grid,
@@ -243,16 +244,29 @@ export function pointOnEdge(graph, edge, t, laneOffset = 0) {
   const b = graph.nodes.get(edge.to);
   if (!a || !b) return { x: 0, z: 0, heading: edge.heading };
   const u = Math.max(0, Math.min(1, t));
-  const x = a.x + (b.x - a.x) * u;
-  const z = a.z + (b.z - a.z) * u;
-  const hx = Math.sin(edge.heading);
-  const hz = -Math.cos(edge.heading);
+  let x = a.x + (b.x - a.x) * u;
+  let z = a.z + (b.z - a.z) * u;
+  let heading=edge.heading;
+  if(graph.terrain){
+    const city=graph.terrain;
+    if(a.i===b.i){
+      x=avenueX(a.i,z,city);
+      heading-=Math.atan((avenueX(a.i,z+1,city)-avenueX(a.i,z-1,city))/2);
+      heading+=Math.atan((b.x-a.x)/(b.z-a.z));
+    }else{
+      z=streetZ(a.j,x,city);
+      heading+=Math.atan((streetZ(a.j,x+1,city)-streetZ(a.j,x-1,city))/2);
+      heading-=Math.atan((b.z-a.z)/(b.x-a.x));
+    }
+  }
+  const hx = Math.sin(heading);
+  const hz = -Math.cos(heading);
   // Lateral: right-hand perpendicular.
   const lx = -hz;
   const lz = hx;
   return {
     x: x + lx * laneOffset,
     z: z + lz * laneOffset,
-    heading: edge.heading
+    heading
   };
 }

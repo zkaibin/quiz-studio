@@ -29,8 +29,21 @@ export function createCoast(root,kit,city,asphalt){
     f.position.set(x,y,z);
     f.rotation.set(-Math.atan2(dy,Math.hypot(dx,dz)),Math.atan2(dx,dz),0,'YXZ');
     g.add(f);
-    if(spur&&z< -380) return;
-    box(f,asphalt,0,-0.49,0,30,1,length+0.72);
+    if(spur&&a.z<=-385) return;
+    // Adjacent sections share the same cross-section, including on bends.
+    const path=spur?harbourPath:coastPath;
+    const geometry=new THREE.BoxGeometry(1,1,1);
+    const pos=geometry.attributes.position;
+    for(let k=0;k<pos.count;k++){
+      const index=pos.getZ(k)>0?i+1:i;
+      const p=path[index],prev=path[index-1]||p,next=path[index+1]||p;
+      const yaw=Math.atan2(next.x-prev.x,next.z-prev.z);
+      const side=pos.getX(k)*30;
+      pos.setXYZ(k,p.x+side*Math.cos(yaw),p.y+pos.getY(k)-0.49,
+        (spur?Math.max(-385,p.z):p.z)-side*Math.sin(yaw));
+    }
+    geometry.computeVertexNormals();
+    g.add(new THREE.Mesh(geometry,asphalt));
     const junction=spur?z< -245:x>1740&&x<1900;
     if(!junction) box(f,M.amber,0,0.031,0,0.19,0.025,length);
     for(const side of [-1,1]){

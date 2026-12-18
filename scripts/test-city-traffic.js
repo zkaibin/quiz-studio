@@ -5,7 +5,7 @@ import {buildGridRoadGraph} from '../js/city-road-graph.js';
 import {createCityFlow} from '../js/city-flow.js';
 import {createSignalController} from '../js/city-signals.js';
 import {lcg} from '../js/city-gfx.js';
-import {coastRoad} from '../js/city-coast.js';
+import {coastRoad,coastPose} from '../js/city-coast.js';
 
 for(const id of ['singapore','newyork']){
   setCity(id);
@@ -49,6 +49,29 @@ for(const id of ['singapore','newyork']){
   assert.equal(lead.speed,0);
   flow.update(0.05,{x:1400,z:1400,signals:{phaseAt:()=>'green'}});
   assert(lead.speed>0);
+  // A perpendicular bus reaches further across a lane than its width.
+  Object.assign(lead,{heading:Math.PI/2,halfLen:4.2,halfWidth:1});
+  assert.equal(flow.findCollision(lead.x+4,lead.z,0),lead);
+  assert.notEqual(flow.findCollision(lead.x,lead.z+4,0),lead);
+
+  flow.setGraph(graph,{coastal:true,drive});
+  flow.ensurePopulation(1200,-400);
+  const follower=flow.agents[0];
+  const stopped=coastPose(follower.s+follower.dir*26,follower.lane);
+  follower.speed=18;
+  follower.cooldown=20;
+  const player={x:stopped.x,z:stopped.z,heading:follower.heading};
+  for(let n=0;n<120;n++){
+    flow.update(0.05,player);
+    assert.notEqual(flow.findCollision(player.x,player.z,player.heading),follower);
+  }
+  assert.equal(follower.speed,0);
+  assert(Math.hypot(follower.x-player.x,follower.z-player.z)<12);
+  const previous=new Set(flow.agents);
+  flow.update(0.05,{x:1800,z:1800});
+  const newcomers=flow.agents.filter(a=>!previous.has(a));
+  assert(newcomers.length>0);
+  assert(newcomers.every(a=>Math.hypot(a.x-1800,a.z-1800)>310));
   flow.clear();
   assert.equal(scene.children.length,0);
   flow.ensurePopulation(-6000,-6000);

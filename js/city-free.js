@@ -89,8 +89,10 @@ export function createFreeCity({ scene, kit }) {
   // receive the same weather, reflection and quality changes.
   const crossMat = asphaltMat.clone();
   crossMat.polygonOffset = true;
-  crossMat.polygonOffsetFactor = 1;
-  crossMat.polygonOffsetUnits = 1;
+  crossMat.polygonOffsetFactor = -1;
+  crossMat.polygonOffsetUnits = -2;
+  const markMat = lineMat.clone();
+  Object.assign(markMat,{polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-3});
   const walkMat = new THREE.MeshStandardMaterial({ map: freeTexture(kit.pavers), color: 0xd9d3c3, roughness: 0.9 });
   const parkMat = new THREE.MeshStandardMaterial({ map: freeTexture(kit.grass), color: 0x86a97d, roughness: 0.95 });
   const pondMat = new THREE.MeshStandardMaterial({ map: freeTexture(kit.waterTex), color: 0x4c93b5, roughness: 0.18, metalness: 0.25 });
@@ -104,13 +106,8 @@ export function createFreeCity({ scene, kit }) {
   walkMat.side = THREE.DoubleSide;
   parkMat.side = THREE.DoubleSide;
   pondMat.side = THREE.DoubleSide;
-  // Separate coplanar grass/walk layers when hills bake vertices onto the same plane.
-  parkMat.polygonOffset = true;
-  parkMat.polygonOffsetFactor = 1;
-  parkMat.polygonOffsetUnits = 1;
-  walkMat.polygonOffset = true;
-  walkMat.polygonOffsetFactor = -1;
-  walkMat.polygonOffsetUnits = -1;
+  // Physical layer heights already separate the paving, lawn and sea.
+  // Slope-dependent offsets push distant grass behind the water at grazing angles.
   const seaTex = freeTexture(kit.waterTex);
   const seaMat = new THREE.MeshStandardMaterial({ map: seaTex, color: 0x4c93b5, roughness: 0.18, metalness: 0.25, envMapIntensity: 1.4 });
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1500), seaMat);
@@ -157,6 +154,7 @@ export function createFreeCity({ scene, kit }) {
         const wx = chunkOrigin.x + ox + lx;
         const wz = chunkOrigin.z + oz - ly;
         // Keep mesh.y as a layer bias so underlay / walk / park stay separated (avoids z-fight).
+        if(mat===parkMat) uv.setXY(k,wx/tile,-wz/tile);
         pos.setZ(k, groundHeight(wx, wz));
       }
       pos.needsUpdate = true;
@@ -213,7 +211,7 @@ export function createFreeCity({ scene, kit }) {
 
   function addPed(chunk, parent, rand, side) {
     const z0 = 24 + rand() * (P - 48);
-    const ped = kit.addPedestrian(parent, side * (12.2 + rand() * 2), z0, rand);
+    const ped = kit.addPedestrian(parent, side * (blockFace()*0.77 + rand() * 2), z0, rand);
     ped.userData.ped.z0 = z0;
     if(!currentCity().wrap&&chunk.peds.length===0){
       ped.userData.ped.crossing=parent.rotation.y;
@@ -255,6 +253,24 @@ export function createFreeCity({ scene, kit }) {
   function decorateArm(chunk, g, yaw, rand) {
     const f = frame(g, 0, 0, yaw);
     addParkedCars(chunk, f, rand);
+    const organic=usesOrganicLayout(currentCity());
+    const verge=organic?24.7:13;
+    if(organic){
+      const sprout=lcg(seedOf(chunk.i,chunk.j)+(yaw?17:43));
+      for(const side of [-1,1]){
+        // Low ornamental grasses, batched into the existing foliage meshes.
+        for(let k=0;k<10;k++){
+          const z=29+k*9+sprout()*3;
+          for(let n=-2;n<=2;n++){
+            const h=0.25+sprout()*0.37;
+            const blade=kit.mesh(f,kit.shared.tuft,n%2?M.leaf:M.leafDark,
+              side*(23.9+sprout()*0.6),h*0.42-0.12,z+n*0.22,0.17,h,0.19);
+            blade.rotation.x=n*0.32;
+          }
+        }
+        box(f,curbMat,side*25.48,0,70,0.25,0.29,89);
+      }
+    }
     // Organic layouts paint lane marks on heightmapped ribbons (see paintLaneMarks) —
     // flat stripe boxes here would float above hills / miss bent asphalt.
     if (!usesOrganicLayout(currentCity())) {
@@ -267,23 +283,28 @@ export function createFreeCity({ scene, kit }) {
     }
     for (let k = 0; k < 5; k++) {
       const za = 22 + k * 16; const zb = 30 + k * 16;
-      addProp(chunk, f, 'lamp', -11.9, za, rand, (parent) => kit.addLamp(parent, -11.9, za));
-      addProp(chunk, f, 'lamp', 11.9, zb, rand, (parent) => kit.addLamp(parent, 11.9, zb));
+      addProp(chunk, f, 'lamp', -verge, za, rand, (parent) => kit.addLamp(parent, -verge, za));
+      addProp(chunk, f, 'lamp', verge, zb, rand, (parent) => kit.addLamp(parent, verge, zb));
     }
     for (let k = 0; k < 3; k++) {
       for (const side of [-1, 1]) {
         const z = 36 + k * 32;
-        treeOrPalm(chunk, f, side * 13.0, z, rand);
-        hedge(chunk, f, side * 11.4, z - 4.2, 5.5, rand);
+        treeOrPalm(chunk, f, side * verge, z, rand);
+        hedge(chunk, f, side * (verge-0.6), z - 4.2, 5.5, rand);
       }
     }
-    if (rand() < 0.4) addProp(chunk, f, 'busstop', 12.8, 54, rand, (parent) => kit.addBusStop(parent, 1, 54));
-    if (rand() < 0.4) addProp(chunk, f, 'busstop', -12.8, 46, rand, (parent) => kit.addBusStop(parent, -1, 46));
-    addProp(chunk, f, 'bin', -11.7, 34, rand, (parent) => kit.addBin(parent, -1, 34));
-    addProp(chunk, f, 'bin', 11.7, 34, rand, (parent) => kit.addBin(parent, 1, 34));
-    addProp(chunk, f, 'hydrant', 11.5, 72, rand, (parent) => kit.addHydrant(parent, 1, 72));
-    addProp(chunk, f, 'sign', -11.7, 78, rand, (parent) => kit.addSignPost(parent, -1, 78));
-    addProp(chunk, f, 'sign', 11.7, 86, rand, (parent) => kit.addSignPost(parent, 1, 86));
+    // Keep both the breakable hitbox and the mesh outside the travel lanes.
+    function fixture(kind,x,z,r,build){
+      const shift=organic?Math.sign(x)*12.6:0;
+      addProp(chunk,f,kind,x+shift,z,r,parent=>build(frame(parent,shift,0,0)));
+    }
+    if (rand() < 0.4) fixture('busstop', 12.8, 54, rand, (parent) => kit.addBusStop(parent, 1, 54));
+    if (rand() < 0.4) fixture('busstop', -12.8, 46, rand, (parent) => kit.addBusStop(parent, -1, 46));
+    fixture('bin', -11.7, 34, rand, (parent) => kit.addBin(parent, -1, 34));
+    fixture('bin', 11.7, 34, rand, (parent) => kit.addBin(parent, 1, 34));
+    fixture('hydrant', 11.5, 72, rand, (parent) => kit.addHydrant(parent, 1, 72));
+    fixture('sign', -11.7, 78, rand, (parent) => kit.addSignPost(parent, -1, 78));
+    fixture('sign', 11.7, 86, rand, (parent) => kit.addSignPost(parent, 1, 86));
     for (const side of [-1, 1]) {
       const n = 1 + Math.floor(rand() * 3);
       for (let k = 0; k < n; k++) addPed(chunk, f, rand, side);
@@ -426,7 +447,7 @@ export function createFreeCity({ scene, kit }) {
       const lm = cell.landmark;
       const e = EDGES[lm.face];
       const f = frame(g, e.x, e.z, e.yaw);
-      plane(g, walkMat, face, P - face, face, P - face, SIDEWALK_Y + 0.01, 2);
+
       const model = buildLandmark(lm.id);
       model.position.set(e.side * (face - 3.5), 0, P / 2);
       if (e.side > 0) model.rotation.y = Math.PI;
@@ -495,13 +516,12 @@ export function createFreeCity({ scene, kit }) {
     if (organic) {
       // Underlay extends past max road bend so the sea never shows through.
       const pad = ROAD_HALF + 16;
-      plane(g, parkMat, -pad, east ? P + pad : pad, -pad, south ? P + pad : pad, -0.18, 12);
+      plane(g, parkMat, west ? 0 : -pad, east ? P : pad, north ? 0 : -pad, south ? P : pad, -0.18, 12);
       const toLocal = (pts) => pts.map((p) => ({ x: p.x - i * P, y: p.y, z: p.z - j * P }));
-      // Slightly under the ribbons + polygon offset so intersection disks don't z-fight
-      // (periodic shimmer ~every block at mid speed).
-      const cross = new THREE.Mesh(new THREE.CircleGeometry(ROAD_HALF + 1.4, 24), crossMat);
+      // Cover the overlapping road ends with one continuous junction surface.
+      const cross = new THREE.Mesh(new THREE.CircleGeometry(ROAD_HALF * 1.56, 32), crossMat);
       cross.rotation.x = -Math.PI / 2;
-      cross.position.set(avenueX(i, j * P, city) - i * P, crossY + 0.015, streetZ(j, i * P, city) - j * P);
+      cross.position.set(avenueX(i, j * P, city) - i * P, crossY + 0.029, streetZ(j, i * P, city) - j * P);
       cross.receiveShadow = true;
       cross.userData.organicRoad = true;
       g.add(cross);
@@ -527,10 +547,6 @@ export function createFreeCity({ scene, kit }) {
         }
         const mids = ROAD_HALF * 0.5;
         const markBias = 0.055;
-        const markMat = lineMat.clone();
-        markMat.polygonOffset = true;
-        markMat.polygonOffsetFactor = -1;
-        markMat.polygonOffsetUnits = -2;
         for (const lat of [0, -mids, mids, -(ROAD_HALF - 0.75), ROAD_HALF - 0.75]) {
           const offset = pts.map((p, idx) => {
             const prev = pts[Math.max(0, idx - 1)];
@@ -540,8 +556,14 @@ export function createFreeCity({ scene, kit }) {
             const sx = -tz / len; const sz = tx / len;
             return { x: p.x + sx * lat, y: p.y, z: p.z + sz * lat };
           });
-          const mark = addRibbon(g, markMat, offset.slice(4, -4), lat === 0 ? 0.1 : 0.11, markBias);
-          mark.userData.organicRoad = true;
+          const path=offset.slice(4,-4);
+          if(Math.abs(lat)===mids){
+            for(let k=1;k<path.length;k++){
+              const a=path[k-1], b=path[k];
+              const end={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2};
+              addRibbon(g,markMat,[a,end],0.09,markBias).userData.organicRoad=true;
+            }
+          }else addRibbon(g,markMat,path,0.1,markBias).userData.organicRoad=true;
         }
       };
       if (south) {
@@ -567,7 +589,11 @@ export function createFreeCity({ scene, kit }) {
       if (organic) {
         // Seat on the hill once via the lift pass below — do not also set y=crossY or zebra/stop
         // lines float a full hill-height above the asphalt.
-        const f = frame(g, avenueX(i, j * P, city) - i * P, 0, yaw);
+        const z=j*P+Math.cos(yaw)*(face-0.8);
+        const x=i*P+Math.sin(yaw)*(face-0.8);
+        const f=frame(g,Math.abs(Math.cos(yaw))>0.5?avenueX(i,z,city)-i*P:0,
+          Math.abs(Math.sin(yaw))>0.5?streetZ(j,x,city)-j*P:0,yaw);
+        f.position.y=0.04;
         kit.addTrafficSignals(f, face - 0.8, city.drive, false,lenses[Math.abs(Math.sin(yaw))>0.5?1:0]);
       } else {
         kit.addTrafficSignals(frame(g, 0, 0, yaw), FACE - 0.8, city.drive, !city.planet);
@@ -817,18 +843,37 @@ export function createFreeCity({ scene, kit }) {
       for (const ped of chunk.peds) {
         const p = ped.userData.ped;
         const zMin = 24; const span = P - 48;
-        ped.position.z = zMin + ((((p.z0 - zMin + p.dir * p.speed * time) % span) + span) % span);
+        const progress=(p.z0-zMin+p.dir*p.speed*time)%(2*span);
+        const path=(progress+2*span)%(2*span);
+        ped.position.z=zMin+Math.min(path,2*span-path);
+        if(p.crossing==null) ped.rotation.y=(path<span?p.dir:-p.dir)>0?0:Math.PI;
         let walking=true;
         if(controller&&p.crossing!=null){
           const u=controller.crossingAt(chunk.key,p.crossing);
           walking=u>0&&u<1;
-          const x=15*(2*u-1);
-          ped.rotation.y=x>=ped.position.x?Math.PI/2:-Math.PI/2;
+          const city=currentCity();
+          const offset=p.crossing===0
+            ? avenueX(chunk.i,chunk.j*P+30,city)-chunk.i*P
+            : chunk.j*P-streetZ(chunk.j,chunk.i*P+30,city);
+          const x=offset+15*(2*u-1);
+          if(x!==ped.position.x) ped.rotation.y=x>=ped.position.x?Math.PI/2:-Math.PI/2;
           ped.position.x=x;
           ped.position.z=blockFace()-4;
         }
-        const swing = walking?Math.sin(time * p.speed * 4.5 + p.phase) * 0.7:0;
-        ped.position.y = SIDEWALK_Y + Math.abs(swing)*0.055;
+        const east=ped.parent.rotation.y!==0;
+        const wx=chunk.i*P+(east?ped.position.z:ped.position.x);
+        const wz=chunk.j*P+(east?-ped.position.x:ped.position.z);
+        const range=Math.hypot(wx-px,wz-pz);
+        p.detail.visible=range<(p.detail.visible?50:45);
+        p.distant.visible=!p.detail.visible;
+        const phase=time*p.speed*4.5+p.phase;
+        const swing=walking?Math.sin(phase)*0.44:0;
+        for(let i=0;i<2;i++){
+          const lift=walking?Math.max(0,Math.cos(phase)*(i?1:-1)):0;
+          p.knees[i].rotation.x=0.04+0.65*lift;
+          p.elbows[i].rotation.x=-0.28-0.24*lift;
+        }
+        ped.position.y = SIDEWALK_Y + Math.abs(swing)*0.09;
         ped.rotation.z = swing*0.045;
         p.legs[0].rotation.x = swing; p.legs[1].rotation.x = -swing;
         p.arms[0].rotation.x = -swing * 0.8; p.arms[1].rotation.x = swing * 0.8;

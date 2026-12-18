@@ -1096,7 +1096,9 @@ import {
     const far = isPlanet()
       ? Math.max(1500, R * 6 + carY * 4)
       : Math.max(700 + carY * 3.5, wraps() ? SIZE * 1.6 + carY * 2.2 : 700 + carY * 3.5);
-    if (Math.abs(camera.far - far) > 8) {
+    const clipNear=mode==='open'&&phase==='drive'&&camMode==='chase'?0.45:0.1;
+    if (Math.abs(camera.far - far) > 8 || camera.near!==clipNear) {
+      camera.near=clipNear;
       camera.far = far;
       camera.updateProjectionMatrix();
     }
@@ -2285,29 +2287,13 @@ import {
     impactShake = Math.max(0, impactShake - delta * 1.2);
     if (signalController) signalController.setTime(clock);
     if (cityFlow.ready && phase === 'drive' && altitude < 1.5) {
-      cityFlow.update(delta, { x: px, z: pz, signals: signalController });
+      cityFlow.update(delta, { x: px, z: pz, signals: signalController, heading, halfLen:carModel.userData.halfLen, halfWidth:carModel.userData.halfWidth });
       const beat=Math.floor(clock*2);
       if(cityFlow.patrolDistance<90&&beat!==sirenBeat){
         audio.siren(1-cityFlow.patrolDistance/90,beat%2);
         sirenBeat=beat;
       }
       collisionCooldown = Math.max(0, collisionCooldown - delta);
-      if (collisionCooldown === 0) {
-        const hit = cityFlow.findCollision(px, pz, heading);
-        if (hit) {
-          collisionCooldown = 1.1;
-          crashes++;
-          // Circuit never hits living traffic — at mid+ speed keep this cosmetic only.
-          const soft = Math.abs(speed) > 18;
-          if (!soft) {
-            speed *= 0.55;
-            heading += Math.sign(px - hit.x || 1) * -0.04;
-            pulseImpact(0.4, { force: true });
-            try { lastPad.rumble?.(0.55, 90); } catch (error) { /* no pad */ }
-          }
-          cityFlow.resolveCollision(hit, px);
-        }
-      }
     }
     if (!isPlanet() && phase === 'drive' && altitude < 1.2) {
       let roadHeading = null;
@@ -3311,6 +3297,18 @@ import {
         : (realActive ? realCity.isDrivable : isFreeDrivable);
       const step = speed * delta;
       // Measure ground-truth travel so the speedo matches what the camera sees.
+      const startHeading=heading;
+      const trafficContact=(x,z)=>!airborne&&!circuitActive&&cityFlow.ready&&
+        cityFlow.findCollision(x,z,heading,carModel.userData.halfLen,carModel.userData.halfWidth);
+      function stopForTraffic(){
+        if(!collisionCooldown&&Math.abs(speed)>2){
+          collisionCooldown=1.1;
+          crashes++;
+          pulseImpact(0.4,{force:true});
+          lastPad?.rumble?.(0.55,90);
+        }
+        speed=tyreState.latVel=0;
+      }
       const originX = isPlanet() ? mapX : player.position.x;
       const originZ = isPlanet() ? mapZ : player.position.z;
       const wrapD = (a, b) => {
@@ -3402,6 +3400,7 @@ import {
         for (let s = 0; s < subCount; s++) {
           const nx = player.position.x + Math.sin(heading) * subStep;
           const nz = player.position.z - Math.cos(heading) * subStep;
+          if(trafficContact(nx,nz)){ stopForTraffic(); break; }
           if (airborne || canDrive(nx, nz)) {
             player.position.x = nx;
             player.position.z = nz;
@@ -3621,6 +3620,13 @@ import {
           speed *= 1 - Math.min(0.28, delta * (0.35 + depth * 0.7));
           if (over > 0.8) impactShake = Math.max(impactShake, Math.min(0.12, over * 0.01));
         }
+      }
+      // Steering, kerb corrections and lateral drift also move the footprint.
+      if(!isPlanet()&&trafficContact(player.position.x,player.position.z)){
+        player.position.x=originX;
+        player.position.z=originZ;
+        heading=startHeading;
+        stopForTraffic();
       }
       // Sync throttle speed to ground-truth travel — stops the meter floating after a wall hit.
       {
