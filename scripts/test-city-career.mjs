@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readDriver, driverLevel, scoreDrive} from '../js/city-career.js';
+const empty=readDriver(null);
+assert.deepEqual(readDriver({xp:-1,peak:'x'}),empty);
+assert.equal(scoreDrive(empty,{metres:0}),empty);
+const a=scoreDrive(empty,{metres:1250,peak:30,finish:true,win:true});
+assert.equal(a.xp,100);
+const b=scoreDrive(a,{metres:5000,peak:20,mission:true});
+assert.equal(driverLevel(b.xp),2);
+assert.deepEqual(b,{xp:250,peak:30,drives:2,metres:6250,missions:1,wins:1});

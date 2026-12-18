@@ -1,3 +1,4 @@
+import { createCareer } from './city-career.js';
 import { createStreetReflection } from './city-reflections.js';
 import { setupQuality } from './city-quality.js';
 import { surfaceDetail } from './city-surroundings.js';
@@ -169,6 +170,8 @@ import {
   let menuCircuitPreview = false;
   let menuBackdropReady = false;
   const progress = createProgressStore();
+  const career = createCareer();
+  let peak = 0;
   const smashScorer = createSmashScorer();
   const ghostRecorder = createGhostRecorder();
   let missionTracker = createMissionTracker('free_explore');
@@ -2594,6 +2597,7 @@ import {
     setPlayChrome(false);
     const snap = smashScorer.snapshot();
     const missionState = missionTracker.status();
+    career.record({metres: distance, peak, mission: missionState.complete});
     let earned = snap.payout;
     if (missionState.complete && !missionState.failed) {
       earned += missionState.mission.reward | 0;
@@ -2697,6 +2701,8 @@ import {
     unlockedThisSession = [];
     driveSessionId = newDriveSessionId();
     rewardsSettled = false;
+    peak = 0;
+    career.select(store.user?.uid);
     payoutInFlight = false;
     pendingResults = null;
     lastDailyBonus = 0;
@@ -3673,7 +3679,10 @@ import {
     if (tiltNeedle) tiltNeedle.style.left = `${50 + steerInput * 45}%`;
 
     if (!freeActive) distance += forward * delta;
-    if (driving) raceTime += delta;
+    if (driving) {
+      raceTime += delta;
+      peak = Math.max(peak, displaySpeed);
+    }
     lastForward = forward;
     lastGas = gas;
     lastBraking = braking;
@@ -3788,6 +3797,7 @@ import {
     const racing = isRace();
     const length = tripLength();
     const place = racing ? trafficSystem.finishedCount() + 1 : 0;
+    career.record({metres: distance, peak, finish: true, win: place === 1});
     const rows = racing ? trafficSystem.standings(distance, length, raceTime, raceTime) : [];
     speed = 0;
     hud.classList.remove('active');
@@ -4152,6 +4162,7 @@ import {
     startPanel.classList.remove('hidden');
   });
   store.ready.then(() => {
+    if (!hasStarted) career.select(store.user?.uid);
     if (demoFlyer) applyDriveCar(demoFlyer);
     else if (signedIn()) applyDriveCar(CARS.find((c) => c.id === store.garage.selected) || CARS[0]);
     if (signedIn() && store.garage.meta) progress.mergeCloud(store.garage.meta);

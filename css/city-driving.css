@@ -877,3 +877,18 @@ html:-webkit-full-screen body {
   #open-start-label:not([hidden]) { flex-wrap: wrap; justify-content: space-between; gap: 5px; }
   #open-start-label select { flex-basis: 100%; order: 1; }
 }
+
+.driver-card {
+  margin-bottom: 12px;
+  color: #173d45;
+  background: #e5f4f1;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  text-align: left;
+}
+.driver-card summary { cursor: pointer; }
+#driver-xp { float: right; font-weight: 700; }
+.driver-card progress { width: 100%; height: 9px; accent-color: #007365; }
+.driver-card p { margin: 6px 0; line-height: 1.45; }
+#driver-result { color: #007365; }
