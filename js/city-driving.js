@@ -1,3 +1,4 @@
+import {createDealer, unlockLevel} from './city-dealer.js';
 import { buildVehicle } from './city-vehicles.js';
 import { createCareer } from './city-career.js';
 import { createStreetReflection } from './city-reflections.js';
@@ -3992,10 +3993,16 @@ import {
   const demoFlyer = demoFly
     ? (CARS.find((car) => car.id === 'amalfi') || CARS.find((car) => car.id === 'aether') || CARS.find((car) => car.fly) || null)
     : null;
+  const dealer = createDealer();
+  const accountOwns = id => signedIn() && store.garage.owned.includes(id);
   const isOwned = (id) => {
     if (demoFly && CARS.some((car) => car.id === id && car.fly)) return true;
-    return signedIn() ? store.garage.owned.includes(id) : id === CARS[0].id;
+    return accountOwns(id) || dealer.owns(id);
   };
+  function selectedCar() {
+    const id = isOwned(dealer.selected) ? dealer.selected : store.garage?.selected;
+    return CARS.find(c => c.id === id && isOwned(id)) || CARS[0];
+  }
   const upgradesOf = (id) => (signedIn() && store.garage.upgrades[id]) || defaultUpgrades();
   const colorOf = (car) => (signedIn() && store.garage.colors[car.id]) || car.colors[0];
 
@@ -4154,14 +4161,18 @@ import {
     return `<div class="stat-line"><span>${label}</span><div class="stat-bar"><i style="width:${Math.min(100, (value / max) * 100)}%"></i></div>${extra || `<span>${Math.round(value)}</span>`}</div>`;
   }
 
+  document.getElementById('dealer-filter').addEventListener('change',renderGarage);
   function renderGarage() {
     garagePoints.textContent = signedIn() ? store.points : '–';
-    if (!signedIn()) {
-      garageStatus.innerHTML = 'Sign in on the <a href="index.html">home page</a> to unlock more cars and upgrades with your quiz points.';
-    }
-    carList.innerHTML = CARS.map((car) => {
+    const count = CARS.filter(c=>isOwned(c.id)).length;
+    document.getElementById('dealer-level').textContent = 'Level ' + career.level + ' · ' + count + '/' + CARS.length + ' owned';
+    document.getElementById('dealer-note').textContent = dealer.temporary ? 'Storage unavailable · session only' :
+      'Claim cars at the listed level on this device. XP is never spent.';
+    const filter = document.getElementById('dealer-filter').value;
+    carList.innerHTML = CARS.filter(c=> filter==='all' || (filter==='mine')===isOwned(c.id)).map((car) => {
       const owned = isOwned(car.id);
-      const badge = owned ? (signedIn() && store.garage.selected === car.id ? 'IN USE' : 'OWNED') : `${car.price} pts`;
+      const badge = owned ? (selectedCar().id === car.id ? 'IN USE' : 'OWNED') :
+        career.level >= unlockLevel(car) ? 'CLAIM' : 'LV ' + unlockLevel(car);
       return `<button type="button" class="car-row ${viewingId === car.id ? 'selected' : ''} ${owned ? '' : 'locked'}" data-car="${car.id}"><div><strong>${car.name}</strong><small>${car.tag}</small></div><span class="badge">${badge}</span></button>`;
     }).join('');
     const car = CARS.find((c) => c.id === viewingId);
@@ -4174,7 +4185,7 @@ import {
     html += statLine('Accel 0-100', st.accel, 14, `<span>${(27.8 / (st.accel * 0.85)).toFixed(1)} s</span>`);
     html += statLine('Handling', st.handling, 1.8, `<span>${Math.round(st.handling * 60)}</span>`);
     html += statLine('Braking', st.brake, 50, `<span>${Math.round(st.brake * 2)}</span>`);
-    if (owned && signedIn()) {
+    if (accountOwns(car.id)) {
       html += '<p class="upgrade-title">UPGRADES</p>';
       for (const u of UPGRADES) {
         const level = up[u.id];
@@ -4183,7 +4194,9 @@ import {
         html += `<div class="stat-line"><span>${u.label} ${level}/${MAX_UPGRADE_LEVEL}</span><div class="stat-bar"><i style="width:${(level / MAX_UPGRADE_LEVEL) * 100}%"></i></div><button type="button" data-upgrade="${u.id}" title="${u.blurb}" ${max || store.points < cost ? 'disabled' : ''}>${max ? 'MAX' : `+ ${cost} pts`}</button></div>`;
       }
     } else if (!owned) {
-      html += `<button type="button" class="buy-car" data-buy="${car.id}" ${signedIn() && store.points >= car.price ? '' : 'disabled'}>${signedIn() ? `Buy for ${car.price} points` : 'Sign in to unlock'}</button>`;
+      const ready = career.level >= unlockLevel(car);
+      html += `<button class="buy-car" type="button" data-claim ${ready?'':'disabled'}>${ready?'Claim '+car.name:'Unlock at level '+unlockLevel(car)}</button>`;
+      if (signedIn() && !ready) html += `<button type="button" class="buy-car" data-buy="${car.id}" ${store.points>=car.price?'':'disabled'}>Buy now for ${car.price} quiz points</button>`;
     }
     carDetail.innerHTML = html;
   }
@@ -4211,7 +4224,8 @@ import {
     if (!row) return;
     const car = CARS.find((c) => c.id === row.dataset.car);
     previewCar(car);
-    if (signedIn() && isOwned(car.id) && store.garage.selected !== car.id) {
+    if (isOwned(car.id)) dealer.choose(car.id);
+    if (accountOwns(car.id) && store.garage.selected !== car.id) {
       store.garage.selected = car.id;
       guarded(() => store.save());
     }
@@ -4222,16 +4236,24 @@ import {
     const color = event.target.closest('[data-color]');
     const buy = event.target.closest('[data-buy]');
     const upgrade = event.target.closest('[data-upgrade]');
+    if (event.target.closest('[data-claim]')) {
+      if (dealer.claim(car.id,career.level)) {
+        previewCar(car);
+        garageStatus.textContent = car.name + ' added to your garage.';
+        renderGarage();
+      }
+      return;
+    }
     if (color) {
       const value = Number(color.dataset.color);
       carModel.userData.paint.color.setHex(value);
-      if (signedIn() && isOwned(car.id)) {
+      if (accountOwns(car.id)) {
         store.garage.colors[car.id] = value;
         guarded(() => store.save());
       }
       renderGarage();
     } else if (buy) {
-      guarded(async () => { await store.buyCar(car); previewCar(car); });
+      guarded(async () => { await store.buyCar(car); dealer.choose(car.id); previewCar(car); });
     } else if (upgrade) {
       guarded(async () => { await store.buyUpgrade(car.id, upgrade.dataset.upgrade); previewCar(car); });
     }
@@ -4245,13 +4267,15 @@ import {
     if (!signedIn()) await store.init();
     else await store.refresh().catch((error) => { store.loadError = 'Could not refresh your garage. Please try again.'; console.warn(error); });
     garageStatus.textContent = store.loadError;
-    const selected = CARS.find((c) => c.id === (signedIn() ? store.garage.selected : CARS[0].id));
+    career.select(store.user?.uid);
+    dealer.select(store.user?.uid);
+    const selected = selectedCar();
     previewCar(selected);
     renderGarage();
   });
   document.getElementById('close-garage').addEventListener('click', () => {
-    const car = CARS.find((c) => c.id === (signedIn() && isOwned(viewingId) ? viewingId : (signedIn() ? store.garage.selected : (demoFlyer && isOwned(viewingId) ? viewingId : CARS[0].id))));
-    if (signedIn() && store.garage.selected !== car.id) {
+    const car = selectedCar();
+    if (accountOwns(car.id) && store.garage.selected !== car.id) {
       store.garage.selected = car.id;
       store.save().catch(() => {});
     }
@@ -4261,8 +4285,8 @@ import {
   });
   store.ready.then(() => {
     if (!hasStarted) { career.select(store.user?.uid); renderMissions(); }
-    if (demoFlyer) applyDriveCar(demoFlyer);
-    else if (signedIn()) applyDriveCar(CARS.find((c) => c.id === store.garage.selected) || CARS[0]);
+    dealer.select(store.user?.uid);
+    if (!hasStarted) applyDriveCar(demoFlyer || selectedCar());
     if (signedIn() && store.garage.meta) progress.mergeCloud(store.garage.meta);
     pushMilestone(progress.noteOwnedFlyer(signedIn() ? store.garage.owned : []));
     unlockedThisSession = [];

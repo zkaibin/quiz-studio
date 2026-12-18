@@ -55,5 +55,5 @@ export function createCareer() {
       (driver.stage > before.stage ? ' · Stage ' + driver.stage + ' cleared (+75 XP included)' : '');
   }
   select();
-  return {select, record, get stage() { return driver.stage; }};
+  return {select, record, get level() { return driverLevel(driver.xp); }, get stage() { return driver.stage; }};
 }

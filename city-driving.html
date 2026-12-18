@@ -170,6 +170,15 @@
           <div class="points-badge"><span>POINTS</span><b id="garage-points">–</b></div>
         </div>
         <p id="garage-status" class="garage-status"></p>
+        <div class="dealer-row">
+          <strong id="dealer-level"></strong>
+          <select id="dealer-filter" aria-label="Show vehicles">
+            <option value="all">All vehicles</option>
+            <option value="mine">My garage</option>
+            <option value="shop">Dealership</option>
+          </select>
+        </div>
+        <p id="dealer-note"></p>
         <div id="car-list" class="car-list"></div>
         <div id="car-detail" class="car-detail"></div>
         <button id="close-garage" class="primary-button" type="button">Done <span>✓</span></button>

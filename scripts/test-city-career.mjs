@@ -57,3 +57,14 @@ for (const m of listMissions().filter(m=>m.kind==='event')) {
   assert(createMissionTracker(m.id).tick(1,{...ctx,grounded:false}).failed);
 }
 assert.equal(rivalPose(36,'left').x,1700);
+import {createDealer} from '../js/city-dealer.js';
+const dealer=createDealer();
+assert(dealer.owns('civic'));
+assert(!dealer.claim('audi',1));
+assert(dealer.claim('audi',2));
+assert(!dealer.claim('audi',2));
+assert.equal(dealer.selected,'audi');
+dealer.select('other');
+assert(!dealer.owns('audi'));
+dealer.select();
+assert(dealer.owns('audi'));
