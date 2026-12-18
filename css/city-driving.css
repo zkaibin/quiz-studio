@@ -909,3 +909,10 @@ html:-webkit-full-screen body {
 .tune-row span { margin-right:auto; }
 .tune-row button { width:40px; height:34px; color:white; background:#174a47; border:0; border-radius:8px; font-size:18px; }
 .tune-row button:disabled { opacity:0.38; }
+#record-count { float:right; }
+#record-panel h3 { font-size:13px; margin:14px 0 8px; color:#103a40; }
+#record-course { width:100%; border-radius:8px; padding:8px; color:#173d45; background:white; border:1px solid #afc9c4; }
+#record-board { padding-left:20px; font-variant-numeric:tabular-nums; }
+#record-panel li { margin:5px 0; line-height:1.45; }
+#driver-badges { list-style:none; padding:0; color:#435960; }
+#driver-badges .earned { color:#00604f; font-weight:700; }

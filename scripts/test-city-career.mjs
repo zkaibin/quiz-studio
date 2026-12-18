@@ -74,3 +74,12 @@ assert.equal(dealer.spec('audi').finish,'Satin');
 assert.equal(tune(dealer.spec('audi'),1).upgrades.engine,1);
 assert.equal(tune({engine:5},5,{engine:4,brakes:0,tires:0}).left,4);
 assert.deepEqual(tune({engine:3,tires:2},4).upgrades,{engine:3,tires:1,brakes:0});
+import {topRuns} from '../js/city-records.js';
+import {dailyChallengeFor} from '../js/city-progression.js';
+assert.deepEqual(topRuns([40,10,0,-1,15,20,18,60].map(time=>({time,car:'Test'}))).map(r=>r.time),[10,15,18,20,40]);
+for(let day=1;day<=365;day++){
+  const ch=dailyChallengeFor(new Date(2026,0,day));
+  if(ch.kind==='race') assert.equal(ch.blurb.includes('Civic'),ch.carClass==='civic');
+  if(ch.kind==='district') assert.equal(ch.blurb.includes('zero collisions'),ch.clean);
+  if(ch.kind==='smash') assert(ch.smashTarget<=50);
+}

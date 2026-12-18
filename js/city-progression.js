@@ -16,6 +16,9 @@ const GHOST_HZ = 10;
 const GHOST_MAX_SAMPLES = 900;
 
 const MILESTONES = [
+  { id: 'street_win', label: 'Bridge champion', blurb: 'Win a street duel' },
+  { id: 'career_clear', label: 'City graduate', blurb: 'Clear all three career stages' },
+  { id: 'job_done', label: 'On duty', blurb: 'Finish a coastal job' },
   { id: 'first_finish', label: 'First finish', blurb: 'Complete any trip, race or mission' },
   { id: 'first_clean_race', label: 'Clean podium', blurb: 'Finish a race with zero collisions' },
   { id: 'combo_10', label: 'Wrecking chain', blurb: 'Hit a 10× smash combo' },
@@ -383,19 +386,20 @@ export function dailyChallengeFor(date = new Date()) {
     const circuit = circuits[Math.floor(rand() * circuits.length)];
     const base = circuit.difficulty === 'challenge' ? 95 : (circuit.difficulty === 'easy' ? 70 : 82);
     const targetSec = Math.round(base + rand() * 25);
+    const carClass = rand() < 0.5 ? 'civic' : 'any';
     challenge = {
       kind: 'race',
       mode: 'race',
       cityId: city.id,
       circuitId: circuit.id,
-      carClass: rand() < 0.5 ? 'civic' : 'any',
+      carClass,
       targetSec,
       reward: 28,
       title: `${circuit.name} time attack`,
-      blurb: `In ${city.name}, finish ${circuit.name} under ${formatClock(targetSec)}${rand() < 0.5 ? ' in a Civic' : ''}.`
+      blurb: `In ${city.name}, finish ${circuit.name} under ${formatClock(targetSec)}${carClass === 'civic' ? ' in a Civic' : ''}.`
     };
   } else if (roll < 0.72) {
-    const target = 40 + Math.floor(rand() * 35);
+    const target = 25 + Math.floor(rand() * 26);
     challenge = {
       kind: 'smash',
       mode: 'open',
@@ -409,15 +413,16 @@ export function dailyChallengeFor(date = new Date()) {
   } else {
     const routes = routesFor(city.id);
     const route = routes[Math.floor(rand() * routes.length)];
+    const clean = rand() < 0.55;
     challenge = {
       kind: 'district',
       mode: 'district',
       cityId: city.id,
       routeId: route.id,
-      clean: rand() < 0.55,
+      clean,
       reward: 20,
       title: `${route.name} run`,
-      blurb: `District drive ${route.from} → ${route.to}${rand() < 0.55 ? ' with zero collisions' : ''}.`
+      blurb: `District drive ${route.from} → ${route.to}${clean ? ' with zero collisions' : ''}.`
     };
   }
   challenge.date = dateStr;
@@ -527,7 +532,7 @@ export function createProgressStore() {
     if (p.lastDriveDate === yesterdayKey()) p.streak = (p.streak | 0) + 1;
     else p.streak = 1;
     p.lastDriveDate = today;
-    unlock('first_finish');
+
     if (p.streak >= 3) unlock('streak_3');
     if (p.streak >= 7) unlock('streak_7');
     persist();

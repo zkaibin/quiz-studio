@@ -1,3 +1,4 @@
+import { createRecords } from './city-records.js';
 import {createDealer, unlockLevel, applyFinish, tune, finishes, alloys} from './city-dealer.js';
 import { buildVehicle } from './city-vehicles.js';
 import { createCareer } from './city-career.js';
@@ -195,6 +196,10 @@ import {
   let menuCircuitPreview = false;
   let menuBackdropReady = false;
   const progress = createProgressStore();
+  const records = createRecords([
+    ...listMissions().filter(m=>m.kind==='event'),
+    ...circuitsFor({planet:false}), ...circuitsFor({planet:true})
+  ],progress);
   const career = createCareer();
   let peak = 0;
   const smashScorer = createSmashScorer();
@@ -422,7 +427,10 @@ import {
   }
 
   function refreshDailyCard() {
-    dailyChallenge = dailyChallengeFor();
+    records.render();
+    const today = dailyChallengeFor();
+    if (dailyChallenge.id !== today.id) dailyActive = false;
+    dailyChallenge = today;
     dailyCard.hidden = false;
     dailyTitle.textContent = dailyChallenge.title;
     acceptDaily.textContent = 'Drive in ' + cityName(dailyChallenge.cityId);
@@ -443,6 +451,10 @@ import {
 
   function acceptDailyChallenge() {
     const ch = dailyChallenge;
+    if (ch.id !== dailyChallengeFor().id) {
+      refreshDailyCard();
+      return;
+    }
     if (progress.dailyDone(ch)) {
       refreshDailyCard();
       welcomeNote.textContent = 'Daily Drive already completed today.';
@@ -2557,7 +2569,10 @@ import {
     lastDailyBonus = 0;
     if (!dailyActive) return 0;
     const ch = dailyChallenge;
-    if (progress.dailyDone(ch)) return 0;
+    if (progress.dailyDone(ch) || ch.cityId !== currentCity().id || ch.id !== dailyChallengeFor().id) return 0;
+    if (ch.circuitId && ch.circuitId !== selectedCircuitId) return 0;
+    if (ch.routeId && ch.routeId !== route.id) return 0;
+    if (ch.missionId && ch.missionId !== selectedMissionId) return 0;
     let ok = false;
     if (ch.kind === 'race' && ctx.racing) {
       ok = ctx.raceTime <= ch.targetSec + 1e-3;
@@ -2568,7 +2583,11 @@ import {
       ok = !ch.clean || (ctx.crashes | 0) === 0;
     }
     if (!ok) return 0;
-    // Local mark only after a successful claim in showResults; still stop re-arming this session.
+    // Guests have no claim callback. Account payouts retain their retry path.
+    if (!signedIn()) {
+      pushMilestone(progress.unlock('daily_done'));
+      progress.markDaily(ch.id);
+    }
     dailyActive = false;
     lastDailyBonus = ch.reward | 0;
     return lastDailyBonus;
@@ -2653,8 +2672,8 @@ import {
       rewardsSettled = true;
       pendingResults = null;
       if (dailyPart > 0 && claim.awarded > 0 && claim.reason !== 'duplicate') {
-        progress.markDaily(dailyChallenge.id);
         pushMilestone(progress.unlock('daily_done'));
+        progress.markDaily(dailyChallenge.id);
         if (unlockedThisSession.length) {
           tripMilestones.hidden = false;
           tripMilestones.textContent = unlockedThisSession.map((m) => `★ ${m.label}`).join(' · ');
@@ -2685,6 +2704,14 @@ import {
     jobMarker.visible = false;
     if (rival) rival.visible = false;
     const missionState = missionTracker.status();
+    if (missionState.complete) {
+      const mission = missionState.mission;
+      pushMilestone(progress.unlock('first_finish'));
+      if (mission.id === 'duel') pushMilestone(progress.unlock('street_win'));
+      if (mission.stage === 3) pushMilestone(progress.unlock('career_clear'));
+      if (mission.kind === 'job') pushMilestone(progress.unlock('job_done'));
+      if (mission.kind === 'event') records.post(mission.id,currentCar.name,missionState.elapsed);
+    }
     career.record({metres: distance, peak, mission: missionState.complete, win: missionState.complete && missionState.mission.id==='duel', stage: missionState.mission.stage});
     renderMissions();
     let earned = snap.payout;
@@ -3898,6 +3925,7 @@ import {
     const racing = isRace();
     const length = tripLength();
     const place = racing ? trafficSystem.finishedCount() + 1 : 0;
+    pushMilestone(progress.unlock('first_finish'));
     career.record({metres: distance, peak, finish: true, win: place === 1});
     const rows = racing ? trafficSystem.standings(distance, length, raceTime, raceTime) : [];
     speed = 0;
@@ -3907,6 +3935,7 @@ import {
     const circuit = racing ? circuitById(selectedCircuitId || route.circuit) : null;
     let pbNote = '';
     if (racing && circuit) {
+      records.post(circuit.id,currentCar.name,raceTime);
       const ghost = ghostRecorder.snapshot();
       const result = progress.recordLap({
         circuitId: circuit.id,
@@ -4277,6 +4306,8 @@ import {
     const upgrade = event.target.closest('[data-upgrade]');
     if (event.target.closest('[data-claim]')) {
       if (dealer.claim(car.id,career.level)) {
+        progress.noteOwnedFlyer([car.id]);
+        records.render();
         previewCar(car);
         garageStatus.textContent = car.name + ' added to your garage.';
         renderGarage();
@@ -4324,7 +4355,11 @@ import {
     startPanel.classList.remove('hidden');
   });
   store.ready.then(() => {
-    if (!hasStarted) { career.select(store.user?.uid); renderMissions(); }
+    if (!hasStarted) {
+      career.select(store.user?.uid);
+      if (career.stage >= 3) progress.unlock('career_clear');
+      renderMissions();
+    }
     dealer.select(store.user?.uid);
     if (!hasStarted) applyDriveCar(demoFlyer || selectedCar());
     if (signedIn() && store.garage.meta) progress.mergeCloud(store.garage.meta);
