@@ -311,7 +311,10 @@ export function createFreeCity({ scene, kit }) {
     }
   }
 
-  function frontage(f, side, zStart, zEnd, rand, build) {
+  // A plaza can recess a 15 m deep tower by 6 m. Reserve another 1.5 m for
+  // ledges and clearance so perpendicular walls cannot share a window plane.
+  const lotDepth = 22.5;
+  function frontage(f, side, zStart, zEnd, rand, build, inset) {
     let cursor = zStart;
     while (cursor < zEnd - 10) {
       const b = build(f, side, rand);
@@ -320,6 +323,20 @@ export function createFreeCity({ scene, kit }) {
       b.position.z = cursor + d / 2;
       cursor += d + 0.8 + rand() * 2.2;
     }
+    if (!inset) return;
+    // Fit after generation to preserve the seeded layout and breakable IDs.
+    const available = zEnd - zStart - 2 * inset;
+    let used = 0;
+    for (const b of [...f.children]) {
+      const next = used + (used ? 2.4 : 0) + b.userData.d;
+      if (next > available) {
+        f.remove(b);
+        continue;
+      }
+      used = next;
+      b.position.z = used - b.userData.d / 2;
+    }
+    for (const b of f.children) b.position.z += (zStart + zEnd - used) / 2;
   }
 
   function ensureStylesFace() {
@@ -392,9 +409,11 @@ export function createFreeCity({ scene, kit }) {
     if (!profile) return;
     const [wallKind, base, spread] = profile;
     const two = rand() > 0.4;
-    for (const dx of two ? [-14, 14] : [0]) {
-      const w = two ? 22 : 30 + rand() * 8;
-      const d = two ? 24 + rand() * 14 : 30 + rand() * 8;
+    const core = usesOrganicLayout(currentCity()) ? P - 2 * (FACE_ORGANIC + lotDepth) : Infinity;
+    const shift = Math.min(14, (core + 2) / 4);
+    for (const dx of two ? [-shift, shift] : [0]) {
+      const w = two ? Math.min(22, (core - 2) / 2) : Math.min(core, 30 + rand() * 8);
+      const d = Math.min(core, two ? 24 + rand() * 14 : 30 + rand() * 8);
       const h = base + rand() * spread;
       const tint = TINTS[wallKind][Math.floor(rand() * TINTS[wallKind].length)];
       walls(g, wallKind, tint, P / 2 + dx, h / 2, P / 2, w, h, d);
@@ -464,7 +483,9 @@ export function createFreeCity({ scene, kit }) {
       const alongNS = name === 'N' || name === 'S';
       // East and west fronts keep clear of the corners the north and south fronts occupy
       const pad = Math.max(face, 34);
-      frontage(f, e.side, alongNS ? face : pad, alongNS ? P - face : P - pad, rand, styleFor(kind, name, rand));
+      const inset = !alongNS && usesOrganicLayout(currentCity()) ? lotDepth : 0;
+      frontage(f, e.side, alongNS ? face : pad, alongNS ? P - face : P - pad,
+        rand, styleFor(kind, name, rand), inset);
     }
     centreTowers(g, kind, rand);
   }
