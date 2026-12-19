@@ -372,14 +372,30 @@ export function createFreeCity({ scene, kit }) {
       if (kind === 'downtown' || kind === 'civic') return (f, side, r) => styles.build('aureliaSpire', f, side, 0, r);
       return shopBuilder;
     }
-    switch (kind) {
-      case 'downtown': return towerBuilder((r) => (r() < 0.65 ? 'glass' : 'concrete'), style.downtownBoost, true);
-      case 'shophouse': return shopBuilder;
-      case 'residential': return residentialBuilder;
-      case 'mixed': return edge === 'N' || edge === 'S' ? towerBuilder(null, 6, true) : shopBuilder;
-      default: return rand() < 0.5 ? shopBuilder : towerBuilder(null, 0, true);
-    }
+    // Start at a seeded position in each street's mix. Adjacent lots
+    // complement one another and keep their identity after streaming back in.
+    const street = streetPlans[kind] || streetPlans.civic;
+    let slot = Math.floor(rand() * street.length);
+    return (f, side, r) => {
+      const index = slot++ % street.length;
+      const choice = street[index];
+      if (choice === 'local') return shopBuilder(f, side, r);
+      if (choice === 'home') return residentialBuilder(f, side, r);
+      if (choice === 'tower') {
+        const glass = kind === 'downtown' ? index === 0 : edge === 'N' || edge === 'S';
+        return towerBuilder(glass ? 'glass' : 'concrete', kind === 'downtown' ? style.downtownBoost : 6, true)(f, side, r);
+      }
+      return kit.addInfill(f, side, 0, r, choice, blockFace());
+    };
   }
+
+  const streetPlans = {
+    downtown: ['tower', 'terrace', 'tower', 'brick', 'office'],
+    civic: ['local', 'office', 'brick', 'tower'],
+    shophouse: ['local', 'local', 'brick', 'local', 'terrace'],
+    residential: ['home', 'terrace', 'home', 'local'],
+    mixed: ['tower', 'local', 'terrace', 'office', 'brick']
+  };
 
   function centreTowers(g, kind, rand) {
     if (style.lowrise === 'aurelia') {
@@ -416,9 +432,17 @@ export function createFreeCity({ scene, kit }) {
       const d = Math.min(core, two ? 24 + rand() * 14 : 30 + rand() * 8);
       const h = base + rand() * spread;
       const tint = TINTS[wallKind][Math.floor(rand() * TINTS[wallKind].length)];
-      walls(g, wallKind, tint, P / 2 + dx, h / 2, P / 2, w, h, d);
-      box(g, M.roof, P / 2 + dx, h + 0.02, P / 2, w, 0.06, d);
-      box(g, M.concrete, P / 2 + dx + (rand() - 0.5) * w * 0.4, h + 1.2, P / 2 + (rand() - 0.5) * d * 0.4, w * 0.3, 2.4, d * 0.25);
+      const x = P / 2 + dx;
+      const cut = h > 48 && rand() < 0.68 ? h * (0.55 + rand() * 0.22) : h;
+      walls(g, wallKind, tint, x, cut / 2, P / 2, w, cut, d);
+      box(g, M.roof, x, cut, P / 2, w, 0.14, d);
+      let crown = x;
+      if (cut < h) {
+        crown = x + (rand() < 0.5 ? -1 : 1) * w * 0.09;
+        walls(g, wallKind, tint, crown, (cut + h) / 2, P / 2, w * 0.76, h - cut, d * 0.74);
+        box(g, M.metal, crown, h, P / 2, w * 0.77, 0.36, d * 0.75);
+      }
+      box(g, M.concrete, crown + (rand() - 0.5) * w * 0.4, h + 1.2, P / 2 + (rand() - 0.5) * d * 0.4, w * 0.3, 2.4, d * 0.25);
     }
   }
 

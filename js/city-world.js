@@ -810,10 +810,10 @@ export function createWorld({ scene, renderer }) {
 
   // A 20 m parcel with a glazed retail base and three different upper floors.
   // Keep the property line behind trees and the public walking path.
-  function addInfill(parent, side, z, rand, type) {
+  function addInfill(parent, side, z, rand, type, setback = 15) {
     const depth = 11 + rand() * 3;
     const span = 17 + rand() * 4;
-    const line = 15 + rand() * 1.6;
+    const line = setback + rand() * 1.6;
     const x = side * (line + depth / 2);
     const levels = 3 + Math.floor(rand() * 4);
     const terrace = type === 'terrace';
@@ -862,6 +862,9 @@ export function createWorld({ scene, renderer }) {
     box(g, trim, x, top, 0, depth + 0.9, 0.35, span + 0.9);
     box(g, M.roof, x + side * 1.5, top + 1.2, -2, depth * 0.45, 2.4, span * 0.49);
     if (terrace) box(g, M.hedge, side * (line + 0.5), top + 0.6, 0, 1, 0.9, span - 1);
+    // Include the projecting roof in the streamed street's packing width.
+    g.userData.d = span + 0.9;
+    return g;
   }
 
   function addSkyline(parent, side, rand, far) {
@@ -1226,7 +1229,7 @@ export function createWorld({ scene, renderer }) {
 
   const kit = {
     M, shared, box, cyl, mesh, walls, lineMat, curbMat, mergeStatics, freeTexture, asphalt, pavers, grass, waterTex,
-    addShophouse, addTower, addLamp, addPalm, addRainTree, addHedge, addPedestrian, addBusStop, addTrafficSignals, addSignPost, addBin, addHydrant
+    addShophouse, addTower, addInfill, addLamp, addPalm, addRainTree, addHedge, addPedestrian, addBusStop, addTrafficSignals, addSignPost, addBin, addHydrant
   };
 
   return {
