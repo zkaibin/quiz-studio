@@ -8,7 +8,7 @@ import {
   createFighter, disposeFighter, updateFighter, resolveCombat, updateCpu, resetFighter, MATCH,
   setArenaSfx
 } from './arena-combat.js';
-import { preloadArenaVrm } from './arena-vrm.js';
+import { arenaCast } from './arena-cast.js';
 
 (() => {
   const mount = document.getElementById('arena-scene');
@@ -245,6 +245,15 @@ import { preloadArenaVrm } from './arena-vrm.js';
       </div>
       <div class="cost">${costLabel}</div>
     `;
+    const slug = arenaCast[fighter.id];
+    if (slug) {
+      const portrait = new Image(56,56);
+      portrait.alt = '';
+      portrait.loading = 'lazy';
+      portrait.src = 'assets/arena/' + slug + '.webp';
+      btn.classList.add('with-portrait');
+      btn.prepend(portrait);
+    }
     btn.onclick = () => onPick(fighter);
     return btn;
   }
@@ -531,8 +540,7 @@ import { preloadArenaVrm } from './arena-vrm.js';
     clearFighters();
     const u1 = store.dojo.unlocked[p1Id] || [];
     const u2 = store.dojo.unlocked[p2Id] || [];
-    // Warm VRM base, then build both fighters (VRM + MToon, sprite fallback)
-    await preloadArenaVrm();
+
     p1 = await createFighter({ scene, fighterId: p1Id, side: 'p1', unlockedIds: u1, control: 'human' });
     p2 = await createFighter({
       scene, fighterId: p2Id, side: 'p2', unlockedIds: u2,
@@ -954,7 +962,6 @@ import { preloadArenaVrm } from './arena-vrm.js';
   });
 
   previewNames();
-  // Warm the VRM anime base in the background while the welcome screen is up
-  preloadArenaVrm();
+
   requestAnimationFrame(frame);
 })();

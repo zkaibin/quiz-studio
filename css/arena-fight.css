@@ -321,3 +321,10 @@ button { font: inherit; cursor: pointer; }
     bottom: max(150px, env(safe-area-inset-bottom) + 132px);
   }
 }
+
+.fighter-card.with-portrait { grid-template-columns: auto minmax(0,1fr) auto; }
+.fighter-card.with-portrait img { border-radius: 10px; background: #e3ecec; }
+@media (max-width: 520px) {
+  .fighter-card.with-portrait { grid-template-columns: auto minmax(0,1fr); }
+  .fighter-card.with-portrait .cost { grid-column: 2; }
+}

@@ -1,6 +1,6 @@
 // Fighter entities, melee/projectile combat, and simple CPU AI.
 import { getFighter, getSkill, resolveLoadout, SPECIALS } from './arena-roster.js';
-// Prefer VRM + MToon anime bases; falls back to canvas sprites if load fails
+import {arenaCast, buildArenaModel} from './arena-cast.js';
 import { buildFighterModel } from './arena-vrm.js';
 
 const MAX_HP = 100;
@@ -14,7 +14,12 @@ export function setArenaSfx(api) {
 export async function createFighter({ scene, fighterId, fighterDef = null, side, unlockedIds, control = 'human' }) {
   const def = fighterDef || getFighter(fighterId);
   const loadout = resolveLoadout(def, unlockedIds);
-  const model = await buildFighterModel(def);
+  const model = arenaCast[def.id]
+    ? await buildArenaModel(def).catch(error => {
+      console.warn('Arena mesh unavailable, loading alternate rig', error);
+      return buildFighterModel(def);
+    })
+    : await buildFighterModel(def);
   scene.add(model.root);
 
   const fighter = {
