@@ -32,9 +32,18 @@ for(const id of [...presets.map(p=>p.id),'pia_brook']){
 
 // Exercise the actual upgrades with local files in place of browser HTTP.
 const {createCombatant,disposeCombatant}=await import('../js/realm-combat.js');
-const {buildPlayerDef,getBossDef}=await import('../js/realm-roster.js');
+const {buildPlayerDef,getBossDef,getAvatarPreset}=await import('../js/realm-roster.js');
 const {Scene}=await import('../js/vendor/three/three.module.min.js');
 const {loadModel}=await import('../js/realm-cast.js');
+// A failed content fetch must still resolve every Chibi Arena save slot.
+for (const id of ['chibi_poppy','chibi_kai','chibi_mint']) {
+  const preset=presets.find(p=>p.id===id);
+  assert.ok(preset, id+' missing from avatar selection');
+  const fallback=getAvatarPreset(id);
+  assert.equal(fallback.id,id);
+  assert.equal(fallback.visual.glb,preset.visual.glb);
+  assert.equal(buildPlayerDef({presetId:id}).castId,id);
+}
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async file=>new Response(await readFile(file));
 try {

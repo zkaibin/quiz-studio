@@ -241,6 +241,81 @@
         "height": 1.9,
         "build": "tall"
       }
+    },
+    {
+      "id": "chibi_poppy",
+      "name": "Poppy",
+      "tag": "Chibi Arena",
+      "blurb": "Twin buns, rose eyes and a ribbon sash.",
+      "visual": {
+        "model": "glb",
+        "glb": "assets/realm/cast/chibi_poppy.glb",
+        "figure": "feminine",
+        "hairStyle": "buns",
+        "outfitStyle": "gi",
+        "skin": "#ffdfc9",
+        "hair": "#71354e",
+        "outfit": "#424d82",
+        "pants": "#303957",
+        "boots": "#fff5e9",
+        "accent": "#ff476e",
+        "gloves": "#ff476e",
+        "aura": "#ff99cc",
+        "eyeColor": "#aa3862",
+        "undershirt": "#fff5ee",
+        "height": 1.62,
+        "build": "athletic"
+      }
+    },
+    {
+      "id": "chibi_kai",
+      "name": "Kai",
+      "tag": "Chibi Arena",
+      "blurb": "Swept hair, a scarlet tunic and cobalt boots.",
+      "visual": {
+        "model": "glb",
+        "glb": "assets/realm/cast/chibi_kai.glb",
+        "figure": "masculine",
+        "hairStyle": "swept",
+        "outfitStyle": "gi",
+        "skin": "#ffdfc9",
+        "hair": "#25213f",
+        "outfit": "#d62442",
+        "pants": "#8f1732",
+        "boots": "#254bb4",
+        "accent": "#fff7dd",
+        "gloves": "#fff7dd",
+        "aura": "#61caff",
+        "eyeColor": "#3079b7",
+        "undershirt": "#fff5ee",
+        "height": 1.62,
+        "build": "athletic"
+      }
+    },
+    {
+      "id": "chibi_mint",
+      "name": "Mint",
+      "tag": "Chibi Arena",
+      "blurb": "Teal bob, peach blossom and a seafoam jacket.",
+      "visual": {
+        "model": "glb",
+        "glb": "assets/realm/cast/chibi_mint.glb",
+        "figure": "feminine",
+        "hairStyle": "bob",
+        "outfitStyle": "gi",
+        "skin": "#ffdfc9",
+        "hair": "#16434c",
+        "outfit": "#47c5ad",
+        "pants": "#185864",
+        "boots": "#fff5e9",
+        "accent": "#ff9786",
+        "gloves": "#ff9786",
+        "aura": "#74ffdf",
+        "eyeColor": "#168c80",
+        "undershirt": "#fff5ee",
+        "height": 1.62,
+        "build": "athletic"
+      }
     }
   ]
 }

@@ -133,6 +133,81 @@ const FALLBACK_PRESETS = [
       outfit: 0x166534, pants: 0x14532d, boots: 0xf8fafc,
       accent: 0xa3e635, aura: 0xbef264, eyeColor: 0x3f6212, height: 1.9, build: 'tall'
     }
+  },
+  {
+    "id": "chibi_poppy",
+    "name": "Poppy",
+    "tag": "Chibi Arena",
+    "blurb": "Twin buns, rose eyes and a ribbon sash.",
+    "visual": {
+      "model": "glb",
+      "glb": "assets/realm/cast/chibi_poppy.glb",
+      "figure": "feminine",
+      "hairStyle": "buns",
+      "outfitStyle": "gi",
+      "skin": 16768969,
+      "hair": 7419214,
+      "outfit": 4345218,
+      "pants": 3160407,
+      "boots": 16774633,
+      "accent": 16729966,
+      "gloves": 16729966,
+      "aura": 16751052,
+      "eyeColor": 11155554,
+      "undershirt": 16774638,
+      "height": 1.62,
+      "build": "athletic"
+    }
+  },
+  {
+    "id": "chibi_kai",
+    "name": "Kai",
+    "tag": "Chibi Arena",
+    "blurb": "Swept hair, a scarlet tunic and cobalt boots.",
+    "visual": {
+      "model": "glb",
+      "glb": "assets/realm/cast/chibi_kai.glb",
+      "figure": "masculine",
+      "hairStyle": "swept",
+      "outfitStyle": "gi",
+      "skin": 16768969,
+      "hair": 2433343,
+      "outfit": 14033986,
+      "pants": 9377586,
+      "boots": 2444212,
+      "accent": 16775133,
+      "gloves": 16775133,
+      "aura": 6408959,
+      "eyeColor": 3176887,
+      "undershirt": 16774638,
+      "height": 1.62,
+      "build": "athletic"
+    }
+  },
+  {
+    "id": "chibi_mint",
+    "name": "Mint",
+    "tag": "Chibi Arena",
+    "blurb": "Teal bob, peach blossom and a seafoam jacket.",
+    "visual": {
+      "model": "glb",
+      "glb": "assets/realm/cast/chibi_mint.glb",
+      "figure": "feminine",
+      "hairStyle": "bob",
+      "outfitStyle": "gi",
+      "skin": 16768969,
+      "hair": 1459020,
+      "outfit": 4703661,
+      "pants": 1595492,
+      "boots": 16774633,
+      "accent": 16750470,
+      "gloves": 16750470,
+      "aura": 7667679,
+      "eyeColor": 1477760,
+      "undershirt": 16774638,
+      "height": 1.62,
+      "build": "athletic"
+    }
   }
 ];
 

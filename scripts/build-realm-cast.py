@@ -14,11 +14,11 @@ cast.append(dict(name='Pia Brook',id='pia_brook',visual=dict(figure='feminine',h
     hair='#7b3b2a',skin='#ffc79c',outfit='#208bc3',pants='#253555',accent='#ffcd48',boots='#19325d',eyeColor='#149aa8',height=1.63)))
 
 def accessor(vals, kind='f'):
-    a=np.array(vals,dtype={'f':'<f4','B':'u1'}[kind])
+    a=np.array(vals,dtype={'f':'<f4','B':'u1','H':'<u2'}[kind])
     while len(buf)%4: buf.append(0)
     views.append(dict(buffer=0,byteOffset=len(buf),byteLength=a.nbytes))
     buf.extend(a.tobytes())
-    item=dict(bufferView=len(views)-1,componentType=5126 if kind=='f' else 5121,
+    item=dict(bufferView=len(views)-1,componentType={'f':5126,'B':5121,'H':5123}[kind],
         count=len(a),type='SCALAR' if a.ndim==1 else 'VEC'+str(a.shape[1]))
     if kind=='B': item['normalized']=True
     else:
@@ -120,6 +120,18 @@ def sculpt(hero):
     if key in ('orin_quill','pia_brook','tide','grove'):
         stack(trim,(.473,.146,.135),(.42,.18,.157),(.383,.157,.159))
         lock(trim,(.081,.445,-.102),(.21,.348,-.168),(.4,.12,-.39),.061)
+    if key=='chibi_poppy':
+        # Her cat patch sits inside the lapels, above the sash.
+        oval(cream,0,.303,.186,.065,.048,.015)
+        for sign in (-1,1):
+            poly(cream,(sign*.058,.314,.19),(sign*.052,.374,.19),(sign*.013,.34,.19))
+            oval(ink,sign*.025,.31,.202,.008,.012,.004,6)
+        oval(trim,0,.29,.203,.011,.007,.004,6)
+    elif key=='chibi_mint':
+        for i in range(5):
+            angle=i*2*pi/5
+            oval(trim,.112+.036*cos(angle),.336+.036*sin(angle),.176,.023,.023,.012,8)
+        oval(gold,.112,.336,.184,.02,.02,.014,8)
     joint('Head','Chest',[0,.502,0])
     stack(skin,(0,.035,.053,0,.098),(.042,.107,.115,0,.067),(.111,.184,.162,0,.043),
         (.221,.208,.196,0,.017),(.34,.202,.186),(.414,.142,.14),(.45,.02,.02),n=24)
@@ -175,6 +187,8 @@ def sculpt(hero):
         stack(skin,(.045,.076,.079),(-.095,.084,.079),(-.144,.076,.074),(-.263,.052,.055))
         stack(suit,(.078,.046,.054),(.042,.099,.101),(-.049,.113,.104),(-.087,.101,.092))
         stack(trim,(-.067,.112,.106),(-.086,.105,.101))
+        if key=='chibi_kai':
+            stack(trim,(-.026,.114,.106),(-.043,.116,.108))
         joint(side+'Elbow',side+'Arm',[0,-.245,0])
         stack(skin,(.032,.054,.054),(-.049,.074,.069),(-.188,.045,.049))
         stack(ink,(-.084,.072,.074),(-.205,.051,.055))
@@ -275,9 +289,34 @@ def animation(name,seconds):
         track(node,'rotation',values)
     return dict(name=name,samplers=samplers,channels=channels)
 
+def chibi_head(hero):
+    # Keep face details indexed. Group the hair by shade for wardrobe and Dawn dyes.
+    source=Path(__file__).with_name(hero['id'][6:]+'.npz')
+    with np.load(source) as data:
+        points,colors,indices=(data[k] for k in ('points','colors','indices'))
+    base=rgb(hero['visual']['hair'])*255
+    factors=colors@base/(base@base)
+    hair=(np.max(abs(factors[:,None]*base-colors),axis=1)<.75) & (factors>.42) & (factors<1.08)
+    shade=np.where(hair,np.round(factors,2),0)
+    order=np.argsort(shade,kind='stable')
+    remap=np.empty_like(order)
+    remap[order]=np.arange(len(order))
+    values=shade[order]
+    edges=np.flatnonzero(np.diff(np.r_[0,values,0]))
+    head=nodes[ids['Head']]
+    head['extras']={'hair':[[int(a),int(b),float(values[a])] for a,b in zip(edges,edges[1:]) if values[a]]}
+    head['mesh']=len(meshes)
+    attrs=dict(POSITION=accessor(points[order]),COLOR_0=accessor(colors[order],'B'))
+    meshes.append(dict(primitives=[dict(attributes=attrs,indices=accessor(remap[indices],'H'),material=0)]))
+    return points[:,1].max()
+
 for hero in cast:
     views=[];buf=bytearray();nodes=[];ids={};meshes=[];acc=[];pieces={}
     sculpt(hero)
+    chibi=hero['id'].startswith('chibi_')
+    if chibi:
+        del pieces['Head']
+        crown=chibi_head(hero)
     for name,faces in pieces.items():
         pos,colors=zip(*faces)
         p=accessor(np.array(pos).reshape(-1,3))
@@ -297,6 +336,8 @@ for hero in cast:
     clips=[animation(k,d) for k,d in durations.items()]
     height=hero['visual']['height']
     scale=height/(2.258 if hero['visual']['hairStyle']=='spiky' else 2.14)
+    if chibi:
+        scale=float(height/(1.542+crown))
     nodes.append(dict(name='Rig',scale=[scale]*3,children=[0]))
     g=dict(asset=dict(version='2.0',generator='Realm Quest cast'),scene=0,scenes=[dict(nodes=[len(nodes)-1])],
            nodes=nodes,meshes=meshes,buffers=[dict(byteLength=len(buf))],accessors=acc,bufferViews=views,
