@@ -1,3 +1,4 @@
+import architecture from './city-architecture.js';
 import { shopWindows, leafTexture, noiseTile, facadeShade } from './city-surroundings.js';
 // The detailed Singapore street: sky, lighting, road, shophouses and towers, street furniture and pedestrians.
 import * as THREE from './vendor/three/three.module.min.js';
@@ -16,6 +17,21 @@ export const ROAD_HALF = 14;
 const FACE = 18.5;
 const LENGTH = 510;
 const CENTER_Z = -215;
+
+const architectureParts = {};
+for (const [name, parts] of Object.entries(architecture)) {
+  architectureParts[name] = Object.entries(parts).map(([material, [mm, indices]]) => {
+    const source = new THREE.BufferGeometry();
+    source.setAttribute('position', new THREE.Float32BufferAttribute(mm, 3));
+    source.setIndex(indices);
+    const geometry = source.toNonIndexed();
+    geometry.scale(0.001, 0.001, 0.001);
+    geometry.computeVertexNormals();
+    // The batcher expects UVs even for solid materials.
+    geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(indices.length * 2), 2));
+    return [material, geometry];
+  });
+}
 
 const shared = {
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -68,10 +84,11 @@ const M = {
   hydrant: stdMat(0xd23a2a, { rough: 0.5 })
 };
 
-const SHOP_TINTS = [0xf4d6a5, 0xefb0a6, 0xa8d8d2, 0xf5e7a0, 0xa9cbe8, 0xe9bad2, 0xf7efe0];
+const SHOP_TINTS = [0xe0c094, 0xc88c70, 0x96b6ab, 0xeadbbd, 0xb0bfc4, 0xdbc6b2, 0xf7efe0];
 const SHOP_SIGNS = [
   ['KOPITIAM', '#8c2f1c'], ['BAKERY', '#2c5aa0'], ['TOAST BOX', '#d68910'], ['PHARMACY', '#1e8449'],
-  ['NOODLES', '#a03a2a'], ['BOOKS', '#35506b'], ['TEA HOUSE', '#2e7d6b'], ['SUPERMART', '#b03a5b']
+  ['NOODLES', '#a03a2a'], ['BOOKS', '#35506b'], ['TEA HOUSE', '#2e7d6b'], ['MARKET', '#76384a'],
+  ['FLORIST', '#31594a'], ['TAILOR', '#4f453f'], ['CLAY STUDIO', '#9f5638'], ['ROASTERS', '#40372d']
 ];
 
 export function createWorld({ scene, renderer }) {
@@ -651,6 +668,18 @@ export function createWorld({ scene, renderer }) {
     box(parent, M.concrete, x - w / 2 + edge / 2, topY + 0.3, 0, edge, 0.6, d);
   }
 
+  // Blender modules face +X. Share source buffers across blocks and let
+  // mergeStatics fold each part into the existing street material batches.
+  function frontage(parent, name, side, distance, y, z) {
+    for (const [material, geometry] of architectureParts[name]) {
+      const part = new THREE.Mesh(geometry, M[material]);
+      part.userData.sharedGeometry = true;
+      part.position.set(side * distance, y, z);
+      if (side > 0) part.rotation.y = Math.PI;
+      parent.add(part);
+    }
+  }
+
   function addShophouse(parent, side, zc, rand, { face = FACE } = {}) {
     const w = 9 + rand() * 3;
     const d = 3.6 * Math.round((15 + rand() * 4) / 3.6);
@@ -658,7 +687,9 @@ export function createWorld({ scene, renderer }) {
     const groundH = 4;
     const upperH = floors * 3.4;
     const H = groundH + upperH;
-    const tint = SHOP_TINTS[Math.floor(rand() * SHOP_TINTS.length)];
+    const paint = Math.floor(rand() * SHOP_TINTS.length);
+    const tint = SHOP_TINTS[paint];
+    const tenants = signMats.slice();
     const cx = side * (face + w / 2);
     const g = new THREE.Group();
     g.position.set(0, 0, zc);
@@ -678,12 +709,21 @@ export function createWorld({ scene, renderer }) {
     box(g, M.concrete, side * (face + 0.8), 0.1, 0, 1.8, 0.04, d);
     for (let k = 0; k < bays; k++) {
       const dz = -d / 2 + (k + 0.5) * (d / bays);
-      for (let floor=0;floor<floors;floor++) {
-        const y=groundH+floor*3.4;
-        box(g,M.white,side*(face-0.12),y+0.65,dz,0.38,0.16,2.56);
-        box(g,M.white,side*(face-0.12),y+3.04,dz,0.32,0.13,2.38);
+      // Narrow party walls and stepped cornices break up the terrace.
+      const ridge = H + 0.38 + ((paint + k) % 3) * 0.24;
+      const edge = dz - 1.8;
+      box(g, M.white, side * (face - 0.08), (ridge + 4) / 2, edge, 0.28, ridge - 4, 0.19);
+      box(g, M.concrete, side * (face - 0.04), (ridge + H) / 2, dz, 0.24, ridge - H, 3.6);
+      box(g, M.white, side * (face - 0.12), ridge, dz, 0.48, 0.14, 3.6);
+      frontage(g, 'arcade', side, face + 0.7, 0, dz);
+      for (let floor = 0; floor < floors; floor++) {
+        const y = groundH + floor * 3.4;
+        frontage(g, 'arch', side, face, y, dz);
+        if (floor === 0 && (k + floors) % 2 === 0) {
+          frontage(g, 'garden', side, face, y, dz);
+        }
       }
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.78), signMats[Math.floor(rand() * signMats.length)]);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.78), tenants.splice(Math.floor(rand() * tenants.length), 1)[0]);
       sign.position.set(side * (face - 0.02), 3.45, dz);
       sign.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
       g.add(sign);
@@ -731,8 +771,7 @@ export function createWorld({ scene, renderer }) {
     const entry = cx - side * (w / 2 + 0.34);
     for (let bay=-3; bay<=3; bay++) box(g, M.pole, entry, 2.1, bay*d*0.13, 0.2, 4.2, 0.13);
     box(g, M.shopGlow, entry, 3.55, 0, 0.18, 0.09, d*0.76);
-    box(g, M.dark, entry, 1.52, 0, 0.24, 3, 2.8);
-    for (const sign of [-1,1]) box(g, M.concrete, entry-side*0.15, 1.45, sign*0.17, 0.08, 1.1, 0.05);
+    frontage(g, 'lobby', side, side * entry, 0, 0);
     // Fins and recessed balcony bands give the street wall real depth.
     const front=cx-side*w/2;
     const stepped = H > 34 && rand() > 0.45;
@@ -769,18 +808,87 @@ export function createWorld({ scene, renderer }) {
     return g;
   }
 
+  // A 20 m parcel with a glazed retail base and three different upper floors.
+  // Keep the property line behind trees and the public walking path.
+  function addInfill(parent, side, z, rand, type) {
+    const depth = 11 + rand() * 3;
+    const span = 17 + rand() * 4;
+    const line = 15 + rand() * 1.6;
+    const x = side * (line + depth / 2);
+    const levels = 3 + Math.floor(rand() * 4);
+    const terrace = type === 'terrace';
+    const office = type === 'office';
+    const trim = office ? M.pole : terrace ? M.white : M.wood;
+    const g = new THREE.Group();
+    g.position.z = z;
+    parent.add(g);
+    footShade(g, side * line, 0, 8, span + 3);
+    box(g, M.dark, x, 2.1, 0, depth, 4.2, span);
+    box(g, storefront, side * (line - 0.04), 2, 0, 0.1, 3.65, span - 0.4);
+    for (const end of [-1, 1]) {
+      box(g, storefront, x, 2, end * (span / 2 + 0.04), depth - 0.4, 3.65, 0.1);
+    }
+    for (let j = -3; j <= 3; j++) {
+      if (j) box(g, trim, side * (line - 0.18), 2, j * (span - 0.3) / 6, 0.42, 4, 0.27);
+    }
+    frontage(g, 'lobby', side, line - 0.1, 0, 0);
+    box(g, trim, x - side * 0.8, 4, 0, depth + 2, 0.4, span + 0.7);
+    const floor = 3.35;
+    const height = floor * levels;
+    const inset = terrace ? 2.1 : 0;
+    walls(g, office || terrace ? 'glass' : 'concrete', office ? 0xb9d0d5 : 0xe1d6c4,
+      x + side * inset / 2, 4.2 + height / 2, 0, depth - inset, height, span);
+    if (terrace) {
+      for (let j = 0; j < levels; j++) {
+        const y = 4.2 + floor * j;
+        box(g, M.white, x, y, 0, depth + 0.7, 0.22, span + 0.8);
+        box(g, M.glassDark, side * line, y + 0.56, 0, 0.1, 0.9, span);
+        box(g, M.metal, side * line, y + 1.04, 0, 0.15, 0.07, span);
+        const at = (j % 2 ? -1 : 1) * span * 0.26;
+        box(g, M.planter, side * (line - 0.24), y + 0.44, at, 0.59, 0.64, span * 0.42);
+        box(g, M.hedge, side * (line - 0.24), y + 0.93, at, 0.61, 0.46, span * 0.41);
+      }
+    } else {
+      const count = office ? 10 : 5;
+      for (let j = 0; j <= count; j++) {
+        box(g, trim, side * (line - 0.25), 4.2 + height / 2, span * (j / count - 0.5),
+          office ? 0.72 : 0.46, height, office ? 0.14 : 0.34);
+      }
+      for (let j = 1; j < levels; j += office ? 2 : 1) {
+        box(g, M.concrete, x, 4.2 + j * floor, 0, depth + 0.6, 0.19, span + 0.6);
+      }
+    }
+    const top = height + 4.2;
+    box(g, trim, x, top, 0, depth + 0.9, 0.35, span + 0.9);
+    box(g, M.roof, x + side * 1.5, top + 1.2, -2, depth * 0.45, 2.4, span * 0.49);
+    if (terrace) box(g, M.hedge, side * (line + 0.5), top + 0.6, 0, 1, 0.9, span - 1);
+  }
+
   function addSkyline(parent, side, rand, far) {
     const kinds = ['glass', 'concrete', 'hdb'];
     for (let i = 0; i < 2; i++) {
       const w = 12 + rand() * 10; const d = 12 + rand() * 12;
-      const h = (far ? 25 : 45) + rand() * (far ? 40 : 80);
-      const x = side * ((far ? 135 : 44) + rand() * (far ? 40 : 40));
-      const z = -6 - rand() * 52;
+      const h = (far ? 25 : 38) + rand() * (far ? 40 : 88);
+      const x = side * ((far ? 135 : 45) + i * 26 + rand() * 8);
+      const z = -13 - i * 30 - rand() * 8;
       const kind = kinds[Math.floor(rand() * kinds.length)];
-      walls(parent, kind, kind === 'glass' ? 0xcfe3ea : 0xe9e4d8, x, h / 2, z, w, h, d);
-      box(parent, M.roof, x, h + 0.02, z, w, 0.06, d);
+      const tint = kind === 'glass' ? 0xcfe3ea : 0xe9e4d8;
+      const step = h > 68 ? h * 0.72 : h;
+      walls(parent, kind, tint, x, step / 2, z, w, step, d);
+      box(parent, M.roof, x, step, z, w, 0.2, d);
+      if (step < h) {
+        const tx = x + side * w * 0.1;
+        walls(parent, kind, tint, tx, (step + h) / 2, z, w * 0.74, h - step, d * 0.75);
+        box(parent, M.roof, tx, h, z, w * 0.75, 0.3, d * 0.76);
+        box(parent, M.pole, tx, h + 1.6, z, w * 0.4, 3.2, d * 0.48);
+      }
     }
   }
+
+  const streetMix = [
+    ['heritage', 'terrace'], ['office', 'heritage'], ['brick', 'office'], ['terrace', 'brick'],
+    ['heritage', 'office'], ['terrace', 'heritage'], ['office', 'brick'], ['brick', 'terrace']
+  ];
 
   // ----- Blocks -----
   function buildBlock(route, i, rand) {
@@ -795,7 +903,12 @@ export function createWorld({ scene, renderer }) {
       } else if (route.water || (i % 2 === 0) === (side === -1)) {
         id = route.landmarks[i % route.landmarks.length];
       }
-      if (!onWater) addShophouse(block, side, -16, rand);
+      if (!onWater) {
+        const type = streetMix[i % streetMix.length][side > 0 ? 1 : 0];
+        const lot = lcg(Math.floor(rand() * 0x7fffffff));
+        if (type === 'heritage') addShophouse(block, side, -15, lot, { face: 15 });
+        else addInfill(block, side, -15, lot, type);
+      }
       if (id) {
         const landmark = buildLandmark(id);
         landmark.position.set(side * (onWater ? 22 : 12), 0, -44);

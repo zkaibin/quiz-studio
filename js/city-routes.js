@@ -267,11 +267,26 @@ const builders = {
   financial(g) {
     [[-4, -12, 54, 12, 14], [2, 4, 68, 12, 12], [-6, 17, 44, 10, 10]].forEach(([x, z, h, w, d], i) => {
       box(g, i === 1 ? C.glassDark : C.glass, x, h / 2, z, w, h, d);
-      for (let y = 3; y < h; y += 3.4) box(g, C.white, x + w / 2 + 0.05, y, z, 0.1, 0.35, d);
+      // Wrap the curtain wall around the corners visible on approach.
+      for (let y = 3; y < h; y += 3.4) {
+        box(g, i === 1 ? C.steel : C.white, x, y, z, w + 0.24, 0.18, d + 0.24);
+      }
+      for (let bay = -3; bay <= 3; bay++) {
+        const trim = bay % 3 === 0 ? C.steel : C.glassDark;
+        box(g, trim, x + w / 2, h / 2, z + bay * d / 6, 0.36, h, 0.12);
+        for (const end of [-1, 1]) {
+          box(g, trim, x + bay * w / 6, h / 2, z + end * d / 2, 0.12, h, 0.36);
+        }
+      }
       box(g, C.steel, x, h + 1.2, z, w * 0.6, 2.4, d * 0.6);
       if (i === 1) cyl(g, C.steel, x, h + 2.4, z, 0.1, 0.4, 9, 6);
     });
-    box(g, C.glassClear, 8, 5, 0, 5, 10, 40);
+    box(g, C.glassDark, 8, 5, 0, 5, 10, 40);
+    for (let z = -20; z <= 20; z += 2) {
+      box(g, C.steel, 10.6, 5, z, 0.42, 10, 0.16);
+    }
+    for (const y of [4, 7, 10]) box(g, C.steel, 8, y, 0, 5.6, 0.2, 40.4);
+    box(g, C.white, 10.8, 3.75, 0, 2, 0.24, 38);
   },
   jewel(g) {
     dome(g, C.glassClear, 0, 0, 0, 24, 15, 24, 28);
