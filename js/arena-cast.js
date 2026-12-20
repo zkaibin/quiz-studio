@@ -18,8 +18,14 @@ export async function buildArenaModel(def) {
   body.scale.setScalar(1.63);
   const paint = new T.MeshBasicMaterial({vertexColors:true, side:T.DoubleSide, toneMapped:false});
   const old = new Set();
+  const mapped = new Set();
   body.traverse(mesh=>{
     if (!mesh.isMesh) return;
+    if (mesh.material.map) {
+      mesh.material.toneMapped=false;
+      mapped.add(mesh.material);
+      return;
+    }
     old.add(mesh.material);
     const g=mesh.geometry;
     g.computeVertexNormals();
@@ -72,6 +78,7 @@ export async function buildArenaModel(def) {
     mixer.stopAllAction();
     mixer.uncacheRoot(body);
     root.traverse(n=>n.geometry?.dispose());
+    mapped.forEach(m=>{m.map.dispose();m.dispose();});
     paint.dispose();
     shadow.material.dispose();
   }};
