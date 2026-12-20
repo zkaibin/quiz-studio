@@ -26,7 +26,7 @@ with sync_playwright() as w:
         if not p.is_visible('#companion'): p.get_by_text('Companion',exact=True).click()
         p.select_option('#companion',name)
         p.click('#close-missions')
-    for name in ['Pip','Lumi']:
+    for name in ['Pip','Lumi','Maple','Mochi','Pebble','Boba']:
         choose(name)
         p.wait_for_function("name=>__realmDebug.world.companions.active?.name===name",arg=name)
         p.wait_for_timeout(1600)
@@ -41,4 +41,4 @@ with sync_playwright() as w:
     choose('')
     p.wait_for_function('!__realmDebug.world.companions.active')
     assert not errors,errors
-    print('Both pets, ferry relocation, flight and solo passed')
+    print('All six pets, ferry relocation, flight and solo passed')
