@@ -308,6 +308,9 @@ button { font: inherit; cursor: pointer; }
 
 .result-points { margin: 8px 0 16px; font-size: 14px; font-weight: 750; color: #1f6b55; }
 
+@media (min-width: 701px) and (max-width: 1390px) {
+  .hud { top: 64px; }
+}
 @media (max-width: 700px) {
   .hud { top: 56px; width: calc(100% - 16px); gap: 8px; }
   .fighter-hud { padding: 8px 10px; }

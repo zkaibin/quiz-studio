@@ -158,6 +158,11 @@ export const SPECIALS = {
   }
 };
 
+// Keep the legacy fighter and skill keys intact for existing Dojo saves.
+SPECIALS.sonWave = {...SPECIALS.kamehameha, id:'sonWave', label:'Kamehameha'};
+SPECIALS.sonSpirit = {...SPECIALS.spiritbomb, id:'sonSpirit', label:'Spirit Bomb',
+  color:0x78ccff, glow:0xe6faff};
+
 const baseVisual = (overrides) => ({
   skin: 0xe8b896,
   hair: 0x1a1410,
@@ -189,6 +194,18 @@ export const FIGHTERS = [
       outfit: 0xf97316, undershirt: 0x1e3a8a, pants: 0xea580c, boots: 0x1e3a8a,
       accent: 0x1e3a8a, gold: 0xfbbf24, aura: 0x38bdf8, eyeColor: 0x0f172a,
       skin: 0xe8b070
+    })
+  },
+  {
+    id: 'son_goku', name: 'Goku', universe: 'dragonball', chinese: '孙悟空',
+    tagline: 'Orange gi, blue sash and a mighty Kamehameha.',
+    starter: true, unlockCost: 0,
+    baseSkills: ['punch', 'kick'],
+    unlockSkills: ['uppercut', 'dash', 'guard', 'flight', 'powerup'],
+    specials: ['sonWave', 'sonSpirit'],
+    visual: baseVisual({
+      hair: 0x191820, outfit: 0xff900d, pants: 0xff900d, boots: 0x142b56,
+      skin: 0xffbf94, accent: 0x114880, aura: 0x78ccff, height: 1.9
     })
   },
   {

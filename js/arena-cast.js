@@ -3,6 +3,7 @@ import * as T from './vendor/three/three.module.min.js';
 import {GLTFLoader} from './vendor/three/GLTFLoader.js';
 
 export const arenaCast = {
+  son_goku:'son_goku', nezha:'nezha',
   goku:'ren_kai', vegeta:'kael_voss', gohan:'soren_vale', piccolo:'orin_quill',
   trunks:'lior_ash', frieza:'vesper_lane', broly:'bram_holt', android18:'mira_sol',
   krillin:'pim_reed', cell:'cinder_holt', majinbuu:'puff_marsh', android16:'holt_frame'
