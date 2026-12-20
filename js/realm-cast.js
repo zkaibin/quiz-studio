@@ -65,10 +65,39 @@ function castMaterial(power) {
   return material;
 }
 
+// The Arena meshes store paint as linear RGB bytes instead of dye ranges.
+// Match only deliberate palette entries, leaving eyes, trim and skin alone.
+const sharedHeroes = new Set(['son_goku','nezha']);
+function arenaDyes(mesh, id) {
+  const colors=mesh.geometry.attributes.color;
+  if (!colors) return;
+  const part=mesh.parent.name==='Head' ? 'Head' : mesh.name;
+  const hair=part==='Head';
+  const palette=hair ? [[0x191820,1],[0x383744,1.55]] :
+    id==='nezha' ? [[0xed3043,1]] :
+    [[0xff900d,1],[0xffab14,1.15],[0xff8f09,1],[0xe76a08,.76]];
+  const shades=new Map(palette.map(([hex,shade])=>{
+    const bytes=new T.Color(hex).toArray().map(v=>Math.round(v*255));
+    return [bytes[0]*65536+bytes[1]*256+bytes[2],shade];
+  }));
+  const ranges=[];
+  let start=0,last=0;
+  for(let i=0;i<=colors.count;i++){
+    const j=i*3, data=colors.array;
+    const shade=shades.get(data[j]*65536+data[j+1]*256+data[j+2]) || 0;
+    if(shade===last) continue;
+    if(last) ranges.push([start,i,last]);
+    start=i; last=shade;
+  }
+  mesh.userData[hair?'hair':'outfit']=ranges;
+}
+
 export async function loadModel(def) {
   // Resolve the canonical preset before consulting saved palette overrides.
-  const url = def.castId ? 'assets/realm/cast/' + def.castId + '.glb' : def.visual.glb;
-  if (!/^assets\/realm\/cast\/[a-z_]+\.glb$/.test(url)) throw new Error('Unknown Realm character');
+  const shared=sharedHeroes.has(def.castId);
+  const url = shared ? 'assets/arena/'+def.castId+'.glb' :
+    def.castId ? 'assets/realm/cast/' + def.castId + '.glb' : def.visual.glb;
+  if (!shared && !/^assets\/realm\/cast\/[a-z_]+\.glb$/.test(url)) throw new Error('Unknown Realm character');
   const response = await fetch(url);
   if (!response.ok) throw new Error(url + ' HTTP ' + response.status);
   const {scene:root, animations} = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
@@ -79,10 +108,30 @@ export async function loadModel(def) {
   const power={value:0};
   const paint=castMaterial(power);
   const originals=new Set();
+  const giTint={value:new T.Color(visual.outfit ?? 0xff900d)};
   const meshes = [];
   root.traverse(node => {
     if (!node.isMesh) return;
+    if(shared) arenaDyes(node,def.castId);
     prepareSurface(node);
+    if(node.material.map) {
+      // Keep the original unlit face. Recolour only orange cloth in the
+      // lower atlas, preserving the neck, blue undershirt and emblem.
+      node.material.toneMapped=false;
+      node.material.onBeforeCompile=shader=>{
+        shader.uniforms.giTint=giTint;
+        shader.fragmentShader='uniform vec3 giTint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          vec3 c=diffuseColor.rgb;
+          float mask=step(.52,vMapUv.y)*smoothstep(.08,.25,c.r-c.g)*(1.-smoothstep(.04,.17,c.b));
+          vec3 dyed=giTint*c.r+vec3(0.,c.g-.279*c.r,c.b-.004*c.r);
+          diffuseColor.rgb=mix(c,max(dyed,vec3(0.)),mask);
+        `);
+      };
+      node.castShadow=true;
+      meshes.push(node);
+      return;
+    }
     originals.add(node.material);
     node.material=paint;
     node.castShadow = true;
@@ -92,6 +141,7 @@ export async function loadModel(def) {
   function dye(channel, value) {
     if (value == null) return;
     const color = new T.Color(value);
+    if(channel==='outfit') giTint.value.copy(color);
     for (const mesh of meshes) {
       const ranges = mesh.userData[channel];
       if (!ranges?.length) continue;
@@ -161,7 +211,7 @@ export async function loadModel(def) {
       gear.clear();
       mixer.uncacheRoot(root);
       for (const mesh of meshes) mesh.geometry.dispose();
-      for (const material of new Set(meshes.map(m=>m.material))) material.dispose();
+      for (const material of new Set(meshes.map(m=>m.material))) { material.map?.dispose(); material.dispose(); }
     }
   };
 }

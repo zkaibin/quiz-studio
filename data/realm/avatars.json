@@ -316,6 +316,54 @@
         "height": 1.62,
         "build": "athletic"
       }
+    },
+    {
+      "id": "son_goku",
+      "name": "Goku",
+      "tag": "Arena Clash",
+      "blurb": "Orange gi, blue sash and sky-high black spikes.",
+      "visual": {
+        "model": "glb",
+        "glb": "assets/arena/son_goku.glb",
+        "figure": "masculine",
+        "hairStyle": "spiky",
+        "outfitStyle": "gi",
+        "skin": "#ffbf94",
+        "hair": "#191820",
+        "outfit": "#ff900d",
+        "pants": "#ff900d",
+        "boots": "#142b56",
+        "accent": "#114880",
+        "gloves": "#114880",
+        "aura": "#42caff",
+        "eyeColor": "#16131d",
+        "height": 1.93,
+        "build": "athletic"
+      }
+    },
+    {
+      "id": "nezha",
+      "name": "Nezha",
+      "tag": "Arena Clash",
+      "blurb": "Lotus fighter with red ribbons and golden fire wheels.",
+      "visual": {
+        "model": "glb",
+        "glb": "assets/arena/nezha.glb",
+        "figure": "masculine",
+        "hairStyle": "bun",
+        "outfitStyle": "gi",
+        "skin": "#ffd2ab",
+        "hair": "#191820",
+        "outfit": "#ed3043",
+        "pants": "#312849",
+        "boots": "#142b56",
+        "accent": "#ffc23a",
+        "gloves": "#ffc23a",
+        "aura": "#ff782a",
+        "eyeColor": "#16131d",
+        "height": 1.6,
+        "build": "athletic"
+      }
     }
   ]
 }

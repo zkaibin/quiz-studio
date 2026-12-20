@@ -311,6 +311,9 @@ def chibi_head(hero):
     return points[:,1].max()
 
 for hero in cast:
+    # Shared Arena heroes are built by build-duo.py, with the same animation rig.
+    if hero['visual'].get('glb','').startswith('assets/arena/'):
+        continue
     views=[];buf=bytearray();nodes=[];ids={};meshes=[];acc=[];pieces={}
     sculpt(hero)
     chibi=hero['id'].startswith('chibi_')

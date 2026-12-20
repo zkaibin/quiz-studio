@@ -2,10 +2,18 @@ import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {GLTFLoader} from '../js/vendor/three/GLTFLoader.js';
 import {AnimationMixer,Box3} from '../js/vendor/three/three.module.min.js';
+// Node lacks a browser image decoder. Check the embedded PNG signature here;
+// rendering and UVs are exercised in Chrome.
+globalThis.self=globalThis;
+globalThis.createImageBitmap=async blob=>{
+  assert.deepEqual([...new Uint8Array(await blob.arrayBuffer(),0,8)],[137,80,78,71,13,10,26,10]);
+  return {width:464,height:680,close(){}};
+};
 const {presets}=JSON.parse(await readFile('data/realm/avatars.json','utf8'));
 const required='idle walk run jump fly jab punch cross kick frontkick roundhouse guard block hit hitreact special blast dash dawn victory'.split(' ');
 for(const id of [...presets.map(p=>p.id),'pia_brook']){
-  const data=await readFile('assets/realm/cast/'+id+'.glb');
+  const file=presets.find(p=>p.id===id)?.visual.glb || 'assets/realm/cast/'+id+'.glb';
+  const data=await readFile(file);
   const {scene,animations}=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
   const mixer=new AnimationMixer(scene);
   for(const name of required){
@@ -36,7 +44,7 @@ const {buildPlayerDef,getBossDef,getAvatarPreset}=await import('../js/realm-rost
 const {Scene}=await import('../js/vendor/three/three.module.min.js');
 const {loadModel}=await import('../js/realm-cast.js');
 // A failed content fetch must still resolve every Chibi Arena save slot.
-for (const id of ['chibi_poppy','chibi_kai','chibi_mint']) {
+for (const id of ['chibi_poppy','chibi_kai','chibi_mint','son_goku','nezha']) {
   const preset=presets.find(p=>p.id===id);
   assert.ok(preset, id+' missing from avatar selection');
   const fallback=getAvatarPreset(id);
@@ -45,7 +53,7 @@ for (const id of ['chibi_poppy','chibi_kai','chibi_mint']) {
   assert.equal(buildPlayerDef({presetId:id}).castId,id);
 }
 const originalFetch=globalThis.fetch;
-globalThis.fetch=async file=>new Response(await readFile(file));
+globalThis.fetch=async file=>String(file.url||file).startsWith('blob:') ? originalFetch(file) : new Response(await readFile(file));
 try {
   const scene=new Scene();
   for(const preset of presets){
@@ -58,9 +66,17 @@ try {
       assert.equal(normal.count,position.count);
       assert.equal(surfaceKind.count,position.count);
       assert.ok(normal.array.every(Number.isFinite));
+      if(mesh.geometry.attributes.uv) {
+        assert.ok(mesh.material.map, preset.id+' missing texture');
+        return;
+      }
       original.set(mesh,color.array.slice());
     });
     player.setPower(true);
+    if(['son_goku','nezha'].includes(preset.id)){
+      for(const channel of ['hair','outfit']) assert.ok([...original].some(([mesh,before])=>
+        mesh.userData[channel]?.length && mesh.geometry.attributes.color.array.some((v,i)=>v!==before[i])),preset.id+' '+channel);
+    }
     player.setPower(false);
     for(const [mesh,before] of original) assert.deepEqual(mesh.geometry.attributes.color.array,before);
     player.setAnim('punch');

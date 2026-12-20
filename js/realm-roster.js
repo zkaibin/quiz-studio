@@ -1,5 +1,4 @@
-// Realm Quest native characters + bosses (no Arena Clash dependency).
-// Future: an adapter can map Arena Clash fighters into buildRealmCharacter kits.
+// Realm Quest heroes, shared Arena Clash rigs and bosses.
 
 const FALLBACK_PRESETS = [
   {
@@ -206,6 +205,54 @@ const FALLBACK_PRESETS = [
       "eyeColor": 1477760,
       "undershirt": 16774638,
       "height": 1.62,
+      "build": "athletic"
+    }
+  },
+  {
+    "id": "son_goku",
+    "name": "Goku",
+    "tag": "Arena Clash",
+    "blurb": "Orange gi, blue sash and sky-high black spikes.",
+    "visual": {
+      "model": "glb",
+      "glb": "assets/arena/son_goku.glb",
+      "figure": "masculine",
+      "hairStyle": "spiky",
+      "outfitStyle": "gi",
+      "skin": 16760724,
+      "hair": 1644576,
+      "outfit": 16748557,
+      "pants": 16748557,
+      "boots": 1321814,
+      "accent": 1132672,
+      "gloves": 1132672,
+      "aura": 4377343,
+      "eyeColor": 1446685,
+      "height": 1.93,
+      "build": "athletic"
+    }
+  },
+  {
+    "id": "nezha",
+    "name": "Nezha",
+    "tag": "Arena Clash",
+    "blurb": "Lotus fighter with red ribbons and golden fire wheels.",
+    "visual": {
+      "model": "glb",
+      "glb": "assets/arena/nezha.glb",
+      "figure": "masculine",
+      "hairStyle": "bun",
+      "outfitStyle": "gi",
+      "skin": 16765611,
+      "hair": 1644576,
+      "outfit": 15544387,
+      "pants": 3221577,
+      "boots": 1321814,
+      "accent": 16761402,
+      "gloves": 16761402,
+      "aura": 16742442,
+      "eyeColor": 1446685,
+      "height": 1.6,
       "build": "athletic"
     }
   }
