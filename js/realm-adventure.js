@@ -17,7 +17,7 @@ import {loadModel} from './realm-cast.js?craft103';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?quay95';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
-import { runRealmBattle } from './realm-battle.js?music112';
+import { runRealmBattle } from './realm-battle.js?audio113';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?quay95';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
@@ -30,7 +30,7 @@ import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
 import { lockBrowserZoom, resetLayoutScale } from './realm-browser-zoom.js?turn1';
-import { sfx, unlockAudio, soundscape, audioScore } from './realm-audio.js?music112';
+import { sfx, unlockAudio, soundscape, audioScore, mixLevel, audioGraph } from './realm-audio.js?audio113';
 import {
   tutorialSkipped, tutorialStep, tutorialInfo, tutorialCopy, nextTutorialStep, markTutorial, exploreStart,
   placeTrainingDummyClear
@@ -553,7 +553,8 @@ function publishHeroDebug() {
     get playerRoot() { return playerRoot; },
     get world() { return world; },
     get explorer() { return explorer; },
-    get hitStopLeft() { return hitStopLeft; }
+    get hitStopLeft() { return hitStopLeft; },
+    get audio() { return audioGraph(); }
   };
 }
 
@@ -670,7 +671,8 @@ async function startExplore() {
       character: null,
       hooks: {
         onSwing: (id) => {
-          sfx.swing();
+          const diving = id === 'kick' && !!(playerRoot?.userData?.airborne || explorer?.isFlying?.());
+          sfx.swing(diving ? 'diving' : id);
           if (id === 'special') launchEnergyBlast();
         },
         onDawn: () => {
@@ -712,7 +714,7 @@ async function startExplore() {
             burst(dummy.position.x, dummy.position.y + 1.7, dummy.position.z, 0xfff7ed);
             contactFlash(dummy.position.x, dummy.position.y + 1.35, dummy.position.z);
             floatText(`-${dealt}`, 'hit-pop', HIT_TEXT_MS);
-            sfx.hit();
+            sfx.hit({ id: hit.id });
             explorer?.bumpShake?.();
             hitStopLeft = HIT_STOP_SEC;
           }
@@ -1519,7 +1521,7 @@ function exploreFrame(now) {
   }
 
   const biome = dominantBiome(playerRoot.position.x, playerRoot.position.z);
-  if(progress.flags.music || progress.flags.ambience)
+  if(mixLevel(progress.flags,'music') || mixLevel(progress.flags,'ambience'))
     soundscape(region(world,playerRoot.position,biome),world.weather.amount,progress.flags);
   const inDojo = dest?.practice;
   const hits = inDojo ? world.dojoDummy.userData.hits : findPier ? 'pier' : findJun ? 'jun' : findDojo ? 'dojo' : null;
@@ -1730,7 +1732,7 @@ function paintMissionList() {
   };
   for(const key of ['music','ambience']) {
     const slider=$('realm-'+key);
-    slider.value=progress.flags[key]||0;
+    slider.value=mixLevel(progress.flags,key);
     slider.nextElementSibling.value=slider.value+'%';
     slider.oninput=()=>slider.nextElementSibling.value=slider.value+'%';
     slider.onchange=()=>{
@@ -1833,6 +1835,9 @@ function hideBootError() {
 }
 
 function wireUi() {
+  const unlockOnGesture = () => unlockAudio();
+  window.addEventListener('pointerdown', unlockOnGesture, { once: true });
+  window.addEventListener('keydown', unlockOnGesture, { once: true });
   // Keep Space, E and movement keys inside the native dialog while it has focus.
   for (const event of ['keydown','keyup']) {
     for (const dialog of [$('guide-talk'), $('jun-talk'), $('lian-talk'), $('road-talk')]) dialog.addEventListener(event, e => { if (e.currentTarget.open) e.stopPropagation(); });

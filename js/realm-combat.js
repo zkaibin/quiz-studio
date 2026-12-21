@@ -294,12 +294,16 @@ export function resolveRealmCombat(a, b, fx, dt) {
     if (atk.control === 'cpu') dmg *= 0.6;
     const knock = id === 'special' ? 8 : id === 'dash' ? 7 : 4.5;
     const lift = id === 'kick' ? 5 : id === 'special' ? 3 : 1.5;
+    const guarded = !!def.guarding;
     const dealt = applyHit(atk, def, dmg, knock, lift);
     fx?.flash?.(def.x, def.y + 1.1, atk.def?.visual?.aura || 0x38bdf8);
     fx?.spark?.(def.x, def.y + 1.1);
     if (dealt > 0) {
       fx?.number?.(def.x, def.y + 1.6, Math.round(dealt));
-      hits.push({ x: def.x, y: def.y + 1.5, dmg: dealt, victim: def.id, id });
+      hits.push({
+        x: def.x, y: def.y + 1.5, dmg: dealt, victim: def.id, id,
+        guarded, ko: !def.alive
+      });
     }
   }
 
