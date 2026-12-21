@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css?v=mobile117">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=pets118">
   <script type="importmap">
   {
     "imports": {
@@ -40,6 +40,7 @@
     <div id="realm-scene" class="scene" aria-label="Open realm world"></div>
     <div id="battle-scene" class="scene" hidden aria-label="Boss battle arena"></div>
 
+    <div id="pet-chat" role="status" hidden></div>
     <div id="toast" role="status" aria-live="polite"></div>
 
     <aside class="realm-minimap" id="realm-minimap-wrap" hidden aria-label="Realm map">
@@ -287,7 +288,7 @@
             <option value="Maple">Maple · Red panda</option>
             <option value="Mochi">Mochi · Calico kitten</option>
             <option value="Pebble">Pebble · Penguin</option>
-            <option value="Boba">Boba · Axolotl</option></select></label><p>Your companion rests during duels.</p>
+            <option value="Boba">Boba · Axolotl</option></select></label><p>Tap your companion to say hello! They rest during duels.</p>
             <label>Follow distance <select id="pet-distance"><option value="normal">Normal</option><option value="close">Stay close</option></select></label>
             <label>Discovery hints <input type="checkbox" id="pet-hints"></label></details>
           <details class="growth"><summary>World settings</summary>
@@ -371,6 +372,6 @@
       <button value="next" autofocus>Next →</button>
     </form>
   </dialog>
-  <script type="module" src="js/realm-adventure.js?v=mobile117"></script>
+  <script type="module" src="js/realm-adventure.js?v=pets118"></script>
 </body>
 </html>

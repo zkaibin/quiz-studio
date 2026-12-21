@@ -10,7 +10,7 @@ import {
   measureFighter, evaded
 } from './realm-combat.js?chime116';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?quay95';
-import { sfx, unlockAudio } from './realm-audio.js?chime116';
+import { sfx, unlockAudio } from './realm-audio.js?pets118';
 
 /**
  * Run a one-shot boss fight inside `hostEl`.

@@ -67,7 +67,8 @@ export function companions(world) {
   const pets=new Map(),goal=new T.Vector3(),last=new T.Vector3();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const pending=new Set();
-  let current,clock=0;
+  let current,clock=0,joy=0;
+  const look=new T.Vector3();
   function register(id, pet) {
     pet.root.name=id;
     pet.root.scale.setScalar(.71);
@@ -76,11 +77,17 @@ export function companions(world) {
     world.root.add(pet.root);
   }
   return {
+    cuddle(camera) {
+      if (!current) return;
+      look.copy(camera.position);
+      joy=1;
+    },
     get active(){return current?.root;},
     update(id,p,yaw,dt,close=false,interest=null) {
       if(current?.root.name!==id) {
         if(current) current.root.visible=false;
         current=null;
+        joy=0;
         if(!pets.has(id)) {
           if(id==='Pip'||id==='Lumi') register(id,buildPet(id==='Pip'));
           else {
@@ -108,24 +115,26 @@ export function companions(world) {
       const {root,head,tail,wings}=current;
       clock+=dt;
       const t=reduced.matches?0:clock;
+      joy=Math.max(0,joy-dt*.8);
+      const happy=reduced.matches?0:Math.sin(joy*Math.PI);
       const moving=last.distanceToSquared(p)>.00001;
       const offset=close ? .40 : world.rooms.active ? .52:.65;
       const x=p.x+Math.cos(yaw)*offset,z=p.z-Math.sin(yaw)*offset;
-      const y=p.y+1.12+.072*Math.sin(t*3);
+      const y=p.y+1.12+.24*happy+.072*Math.sin(t*3);
       goal.set(x,Math.max(y,world.groundY(x,z)+.59),z);
       if(world.collision.overlaps(goal.x,goal.z,goal.y,.28)) goal.set(p.x,y+.91,p.z);
       const jump=root.position.distanceToSquared(goal)>36;
       root.position.lerp(goal,jump?1:1-Math.exp(-(close?14:8)*dt));
-      const angle=interest ? Math.atan2(interest.x-x,interest.z-z) : moving?Math.atan2(p.x-last.x,p.z-last.z):yaw-.28;
+      const angle=happy>.1 ? Math.atan2(look.x-x,look.z-z) : interest ? Math.atan2(interest.x-x,interest.z-z) : moving?Math.atan2(p.x-last.x,p.z-last.z):yaw-.28;
       const delta=angle-root.rotation.y;
       root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-6*dt));
-      head.rotation.z=.09*Math.sin(t*1.8);
+      head.rotation.z=.33*happy+.09*Math.sin(t*1.8);
       if(current.eyes) {
         const blink=Math.max(0,1-Math.abs((t%3.7)-3.48)/.105);
         current.eyes.scale.y=1-.93*blink;
         head.rotation.x=.055*Math.sin(t*2.4);
       }
-      tail.rotation.y=(id==='Boba' ? .8 : .52)*Math.sin(t*4.8);
+      tail.rotation.y=(id==='Boba' ? .8 : .52)*(Math.sin(t*4.8)+happy*.8*Math.sin(t*22));
       wings[0].rotation.z=-(wings[1].rotation.z=.49*Math.sin(t*10));
       last.copy(p);
     }

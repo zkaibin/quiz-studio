@@ -144,7 +144,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
   const activePointers = new Map();
   let gesturePinned = false;
   let navMarker = null;
-  let navSurfaceEl = null;
+  let navSurfaceEl = null, touchTarget = null;
   let steerStartedPending = false;
   const holdSteer = {
     active: false,
@@ -611,6 +611,7 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     if (activePointers.size > 1 || gesturePinned) return;
     e.preventDefault?.();
     try { navSurfaceEl?.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    if (touchTarget?.(e)) return;
     holdSteer.active = true;
     holdSteer.id = e.pointerId;
     holdSteer.source = 'screen';
@@ -671,7 +672,8 @@ export function createExplorer({ camera, playerRoot, world, character = null, ho
     el.removeEventListener('selectstart', onNavSelectStart);
   }
 
-  function bindNavSurface(el) {
+  function bindNavSurface(el, target = null) {
+    touchTarget = target;
     if (!el) return;
     if (navSurfaceEl) unbindNavSurfaceListeners(navSurfaceEl);
     navSurfaceEl = el;

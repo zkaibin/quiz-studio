@@ -198,6 +198,14 @@ function impact({ weight = 1, taken = false, crack = 1 } = {}) {
 }
 
 export const sfx = {
+  chirp(notes) {
+    const pitch=vary(.04);
+    notes.forEach(([freq,slide,dur],i) => {
+      const sing=()=>tone({freq:freq*pitch,slide:slide*pitch,dur,type:'sine',peak:.18});
+      if(i) setTimeout(sing,i*125);
+      else sing();
+    });
+  },
   warning(ranged) {
     tone({freq:ranged?494:330,dur:.14,type:'sine',peak:.14});
   },

@@ -1,6 +1,6 @@
 import {chimeStops,chimeStep,advanceChime} from './realm-chime.js';
 import {dayNumber,record,takeReward,renderDaily} from './realm-daily.js';
-import {companions} from './realm-pets.js?chime116';
+import {companions} from './realm-pets.js?pets118';
 import {encounters} from './realm-events.js';
 import {region} from './realm-soundscape.js';
 import {atlas} from './realm-atlas.js';
@@ -17,8 +17,8 @@ import { resolutionBudget } from './realm-graphics.js?water64';
 import {loadModel} from './realm-cast.js?craft103';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?quay95';
-import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
-import { runRealmBattle } from './realm-battle.js?chime116';
+import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?pets118';
+import { runRealmBattle } from './realm-battle.js?pets118';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?quay95';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
@@ -31,7 +31,7 @@ import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
 import { lockBrowserZoom, resetLayoutScale } from './realm-browser-zoom.js?turn1';
-import { setEffects, sfx, unlockAudio, soundscape, audioScore, mixLevel, audioGraph } from './realm-audio.js?chime116';
+import { setEffects, sfx, unlockAudio, soundscape, audioScore, mixLevel, audioGraph } from './realm-audio.js?pets118';
 import {
   tutorialSkipped, tutorialStep, tutorialInfo, tutorialCopy, nextTutorialStep, markTutorial, exploreStart,
   placeTrainingDummyClear
@@ -144,6 +144,57 @@ function inspectChime() {
     toast(chimeStops[step+1].clue);
   });
 }
+const voices={
+  Pip:   {notes:[[560,340,.11],[720,230,.17]], hello:'Yip! Race you to the clouds!'},
+  Lumi:  {notes:[[880,140,.13],[1175,-90,.22]], hello:'Boop! A moonbeam for you!'},
+  Maple: {notes:[[430,165,.12],[510,-130,.2]], hello:'Can I nap on your shoulder?'},
+  Mochi: {notes:[[390,380,.14],[770,-440,.31]], hello:'Mrrp! Chin scratches, please!'},
+  Pebble:{notes:[[610,-180,.12],[610,-100,.12],[820,95,.14]], hello:'Waddle with me!'},
+  Boba:  {notes:[[310,300,.1],[490,380,.1],[730,420,.14]], hello:'Bloop! I saved you a bubble!'}
+};
+const petPoint=new THREE.Vector3();
+const chat=$('pet-chat');
+let nearby='',talker,lastPetTap=-Infinity,streak=0;
+function projectPet(pet) {
+  pet.getWorldPosition(petPoint);
+  petPoint.y+=.09;
+  petPoint.project(camera);
+  if(Math.abs(petPoint.z)>1 || Math.abs(petPoint.x)>1 || Math.abs(petPoint.y)>1) return false;
+  petPoint.x=(1+petPoint.x)*renderer.domElement.clientWidth/2;
+  petPoint.y=(1-petPoint.y)*renderer.domElement.clientHeight/2;
+  return true;
+}
+function touchPet(event) {
+  const pet=world.companions.active;
+  if(!pet || explorePaused || mode!=='explore' || !projectPet(pet)) return false;
+  const rect=renderer.domElement.getBoundingClientRect();
+  const radius=Math.max(24,rect.height*.32*camera.projectionMatrix.elements[5]/(2*camera.position.distanceTo(pet.position)));
+  if(Math.hypot(event.clientX-rect.left-petPoint.x,event.clientY-rect.top-petPoint.y)>radius) return false;
+  const now=performance.now(), elapsed=now-lastPetTap;
+  if(talker===pet && elapsed<650) return true;
+  streak=talker===pet && elapsed<5500 ? (streak+1)%3 : 0;
+  lastPetTap=now;
+  talker=pet;
+  const voice=voices[pet.name];
+  const greeting=explorer.isFlying() ? 'Wheee! We’re flying!' :
+    nearby ? 'Psst! I found '+nearby+'!' : voice.hello;
+  chat.textContent=pet.name+' ♥ '+[greeting,'Hee hee! That tickles!','You’re my favorite human!'][streak];
+  positionChat();
+  unlockAudio();
+  sfx.chirp(voice.notes);
+  world.companions.cuddle(camera);
+  return true;
+}
+function positionChat() {
+  if(!talker) return;
+  const age=performance.now()-lastPetTap;
+  if(age>5500 || talker!==world.companions.active) talker=null;
+  chat.hidden=!talker || age>2600 || !projectPet(talker);
+  if(chat.hidden) return;
+  const margin=Math.min(108,renderer.domElement.clientWidth*.26);
+  chat.style.left=THREE.MathUtils.clamp(petPoint.x,margin,renderer.domElement.clientWidth-margin)+'px';
+  chat.style.top=Math.max(100,petPoint.y)+'px';
+}
 function updateTrail(now,dt) {
   const p=playerRoot.position, stop=chimeGoal();
   if(stop && !chimeMarker) {
@@ -163,6 +214,7 @@ function updateTrail(now,dt) {
     if(!interest && world.workshop && Math.hypot(p.x+9.5,p.z-16)<8) interest={x:-9.5,z:16,label:'Jun’s workshop'};
   }
   world.companions.update(flags.pet,p,explorer.getYaw(),dt,flags.petClose,interest);
+  nearby=interest ? interest.label || 'the crystal chest' : '';
   if(!interest) { lastHint=''; return; }
   const label=interest.label || 'the crystal chest';
   if(now>nextHint && lastHint!==label && world.companions.active && !nearChime()) {
@@ -373,6 +425,7 @@ function showOverlay(which) {
     el.classList.toggle('hidden', key !== which);
   }
   const exploring = which == null && mode === 'explore';
+  if (!exploring) { chat.hidden=true; talker=null; }
   els.hud.hidden = !exploring;
   els.touchControls.hidden = !exploring;
   if (els.minimapWrap) els.minimapWrap.hidden = !exploring;
@@ -826,7 +879,7 @@ async function startExplore() {
       labelEl: $('zoom-label')
     });
     explorer.syncCameraToFacing?.();
-    explorer.bindNavSurface?.(renderer.domElement);
+    explorer.bindNavSurface?.(renderer.domElement, touchPet);
     if (!unlockBrowserZoom) unlockBrowserZoom = lockBrowserZoom();
 
     minimap = createMinimap(els.minimapCanvas, {
@@ -1676,6 +1729,7 @@ function exploreFrame(now) {
 
   world.updateVisibility(camera,renderer);
   renderer.render(scene, camera);
+  positionChat();
   } catch (err) {
     console.error('Realm frame error', err);
   } finally {
