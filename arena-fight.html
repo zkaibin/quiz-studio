@@ -51,6 +51,18 @@
           <div class="bar energy"><i id="p2-en"></i></div>
         </div>
       </div>
+      <div id="fight-tools" hidden>
+        <div id="training" hidden>
+          <select id="dummy" aria-label="Practice opponent">
+            <option value="stand">Stand still</option>
+            <option value="guard">Block</option>
+            <option value="fight">Fight back</option>
+          </select>
+          <button id="reset-drill" type="button">Reset</button>
+        </div>
+        <button type="button" id="pause-fight">Pause</button>
+        <output id="drill-log" hidden></output>
+      </div>
     </section>
 
     <div class="camera-rail" id="camera-rail" hidden role="group" aria-label="Fight camera distance">
@@ -95,18 +107,23 @@
           </div>
           <div class="points-badge"><span>POINTS</span><b id="welcome-points">–</b></div>
         </div>
-        <p class="intro">Step into a Three.js arena with original fighters — and room to add more cartoon warriors. All characters and skills are open for this playtest so you can try every move.</p>
+        <p class="intro">Spar at your own pace or beat three rivals to earn a mastery badge for your fighter.</p>
         <div class="vs-row">
           <div><strong id="preview-p1">Ren Kai</strong><span>Player 1</span></div>
           <div class="vs-mid">VS</div>
-          <div style="text-align:right"><strong id="preview-p2">Kael Voss</strong><span>CPU</span></div>
+          <div style="text-align:right"><strong id="preview-p2">Kael Voss</strong><span id="versus-label">CPU</span></div>
         </div>
         <p class="status-line" id="welcome-status"></p>
         <button id="start-match" class="primary-button" type="button">Enter the arena <span>↗</span></button>
+        <div class="arena-paths">
+          <button type="button" id="practice" class="secondary-button">Practice</button>
+          <button type="button" id="ladder" class="secondary-button">Rival ladder</button>
+        </div>
+        <p class="note" id="ladder-progress"></p>
         <button id="open-roster" class="secondary-button" type="button">Choose fighters</button>
         <button id="open-dojo" class="secondary-button" type="button">Dojo · Skill guide</button>
         <button id="open-stage" class="secondary-button" type="button">Change stage</button>
-        <p class="note">Full roster + full skill kit unlocked. Point-based skill upgrades will return when the game is more mature.</p>
+        <p class="note">All fighters and skills are available. Ladder progress is saved on this device.</p>
       </div>
     </section>
 
