@@ -7,6 +7,7 @@ The GLBs contain articulated rigid meshes with local transform tracks, baked ver
 Run from the repository root with Python 3, NumPy and SciPy to regenerate the files.
 
     python scripts/build-realm-cast.py
+    python scripts/build-realm-cast.py --only ren_kai
 
 Check clip playback, motion bounds and runtime loading with Node 24.
 
