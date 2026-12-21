@@ -198,15 +198,10 @@ def sculpt(hero):
         stack(ink,(-.084,.072,.074),(-.205,.051,.055))
         stack(wraps,(-.102,.071,.074),(-.19,.057,.061))
         stack(gold,(-.121,.07,.074),(-.135,.069,.073))
-        if key=='ren_kai':
-            # Closed fist on the same wrist pivot. Other heroes keep the open palm.
-            oval(skin,0,-.238,.008,.06,.066,.056)
-            oval(skin,0,-.272,.028,.056,.032,.038,8)
-            oval(skin,.038 if side=='L' else -.038,-.228,.034,.02,.028,.018)
-        else:
-            oval(skin,0,-.245,0,.068,.08,.066)
-            oval(skin,.048 if side=='L' else -.048,-.224,.042,.028,.049,.026)
-            for i in range(4):oval(skin,(i-1.5)*.027,-.267,.042,.019,.041,.027,6)
+        # Closed fist on the same wrist pivot for every fighter this script bakes.
+        oval(skin,0,-.238,.008,.06,.066,.056)
+        oval(skin,0,-.272,.028,.056,.032,.038,8)
+        oval(skin,.038 if side=='L' else -.038,-.228,.034,.02,.028,.018)
         joint(side+'Leg','Hips',[(-1 if side=='L' else 1)*.101,-.077,0])
         stack(pants,(.069,.091,.098),(-.07,.121,.133),(-.217,.124,.124),(-.28,.097,.102),
               (-.313,.112,.108),(-.399,.076,.078))
@@ -285,8 +280,7 @@ def pose(move,t):
             rot[side+name]=val
     return rot,[0,y,0]
 
-# Martial clips for the 14-joint rig. Shared by id so a later cast-wide rollout
-# is one call site. Only ren_kai uses them in this pilot.
+# Martial clips for the 14-joint fighter rig. Companions are baked elsewhere.
 MARTIAL = {'idle','guard','block','punch','jab','cross','kick','frontkick','roundhouse','hit','hitreact'}
 
 def _smooth(u):
@@ -398,7 +392,7 @@ def martial_pose(move,t):
     return pose,[0,y,0]
 
 def pose_for(hero_id, move, t):
-    if hero_id=='ren_kai' and move in MARTIAL:
+    if move in MARTIAL:
         return martial_pose(move, t)
     return pose(move, t)
 
