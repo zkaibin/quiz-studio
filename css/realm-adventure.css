@@ -111,6 +111,11 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   margin-top: 4px !important;
   font-size: 12px !important;
 }
+.controls-touch { display: none; }
+@media (pointer: coarse), (max-width: 700px) {
+  .controls-desktop { display: none; }
+  .controls-touch { display: inline; }
+}
 .panel h1, .panel h2 {
   margin: 0;
   font-family: "Fraunces", Georgia, serif;
