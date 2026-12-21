@@ -83,3 +83,50 @@ for(let day=1;day<=365;day++){
   if(ch.kind==='district') assert.equal(ch.blurb.includes('zero collisions'),ch.clean);
   if(ch.kind==='smash') assert(ch.smashTarget<=50);
 }
+
+// Test every delivery against the actual drivable street layout.
+import {CITIES} from '../js/city-cities.js';
+import {setCity,isDrivable,nearestRoad} from '../js/city-map.js';
+import {deliveryRoute,deliveryBest} from '../js/city-delivery.js';
+for(const city of CITIES.filter(c=>!c.wrap && !c.planet)){
+  setCity(city);
+  const direct=deliveryRoute(city,false);
+  const scenic=deliveryRoute(city,true);
+  assert.deepEqual(scenic.filter((_,i)=>i!==2),direct);
+  for(const tour of listMissions().filter(m=>m.kind==='courier')){
+    const itinerary=tour.scenic?scenic:direct;
+    const tracker=createMissionTracker(tour.id,city.drive);
+    assert.deepEqual(jobPose(tour,city.drive),itinerary[0]);
+    for(const point of itinerary){
+      assert(isDrivable(point.x,point.z),city.id+' '+point.name);
+      assert(Math.abs(nearestRoad(point.x,point.z,city).dist-8)<.01);
+    }
+    for(const fault of [{},{crashes:1},{violations:1},{smashHits:1},{grounded:false}]){
+      tracker.reset();
+      tracker.tick(.1,{...itinerary[0],grounded:true,kmh:20,...fault});
+      for(const stop of itinerary.slice(1)){
+        assert.deepEqual(tracker.status().stop,stop);
+        tracker.tick(.8,{...stop,grounded:true,kmh:0});
+        tracker.tick(.2,{...stop,grounded:true,kmh:10});
+        tracker.tick(.6,{...stop,grounded:true,kmh:0});
+        assert.deepEqual(tracker.status().stop,stop);
+        tracker.tick(.4,{...stop,grounded:true,kmh:0});
+      }
+      const result=tracker.status();
+      assert(result.complete && !result.stop);
+      assert.equal(result.cleanBonus,Object.keys(fault).length?0:10);
+      assert.deepEqual(tracker.tick(1,{}),result);
+    }
+  }
+}
+const times=new Map();
+globalThis.localStorage={getItem:key=>times.get(key),setItem:(key,v)=>times.set(key,v)};
+assert.equal(deliveryBest(null,'singapore','courier',56),56);
+assert.equal(deliveryBest(null,'singapore','courier',89),56);
+assert.equal(deliveryBest(null,'singapore','courier',51),51);
+assert.equal(deliveryBest(null,'singapore','courier'),51);
+assert.equal(deliveryBest(null,'singapore','courier_scenic'),Infinity);
+assert.equal(deliveryBest(null,'london','courier'),Infinity);
+assert.equal(deliveryBest('signed','singapore','courier'),Infinity);
+delete globalThis.localStorage;
+console.log('Landmark delivery routes, clean bonuses, retries and local records OK');

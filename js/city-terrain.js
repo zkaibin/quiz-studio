@@ -74,7 +74,7 @@ export function streetZ(line, x, city) {
 }
 
 export function groundHeight(x, z, city) {
-  if (!usesOrganicLayout(city)) return 0;
+  if (!HILL_PEAK || !usesOrganicLayout(city)) return 0;
   const s = (hash(7, 9, citySalt(city)) % 500) / 80;
   // Long wavelengths only — short ripples read as road shake at hyper speed.
   const h1 = Math.sin(x * 0.00115 + s) * Math.cos(z * 0.00095 - s * 0.5);

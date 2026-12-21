@@ -1,3 +1,4 @@
+import {deliveryRoute,deliveryBest} from './city-delivery.js';
 import { createRecords } from './city-records.js';
 import {createDealer, unlockLevel, applyFinish, tune, finishes, alloys} from './city-dealer.js';
 import { buildVehicle } from './city-vehicles.js';
@@ -396,6 +397,15 @@ import {
     document.querySelector('label[for="open-start"]').textContent = startPicker.disabled ? 'Fixed start' : 'Start near';
     document.getElementById('career-goal').textContent = chosen.blurb +
       (chosen.kind === 'event' ? ' Drive through the gold gates on the ground.' : chosen.depot ? ' Auto start · Stop in each yellow zone for 1 second.' : '');
+    if (chosen.kind==='courier') {
+      const city=currentCity();
+      document.getElementById('career-title').textContent='Landmark delivery · '+chosen.name+' · +'+chosen.reward+' pts';
+      const best=deliveryBest(store.user?.uid,city.id,chosen.id);
+      document.getElementById('career-goal').textContent =
+        deliveryRoute(city,chosen.scenic).map(stop=>stop.name).join(' → ') +
+        '. Stop 1s at each yellow marker. +10 for staying grounded with no impacts or traffic penalties.' +
+        (Number.isFinite(best)?' Best '+best.toFixed(2)+' s':'');
+    }
     document.getElementById('career-next').hidden = !next || chosen === next;
     const missions = listMissions();
     const buttons = items => items.map(m => {
@@ -407,6 +417,7 @@ import {
     const regular = missions.filter(m => !m.depot && (!m.stage || m.stage <= career.stage + 1));
     const jobs = missions.filter(m => m.kind === 'job');
     missionList.innerHTML = buttons(regular) + (isPlanet() ? '' :
+      '<strong class="job-heading">Landmark delivery</strong>' + buttons(missions.filter(m=>m.kind==='courier')) +
       '<strong class="job-heading">Coastal jobs</strong>' + buttons(jobs) +
       '<strong class="job-heading">Street events</strong>' + buttons(missions.filter(m=>m.kind==='event')));
   }
@@ -1239,6 +1250,7 @@ import {
   let lastBraking = true;
   let collisionCooldown = 0;
   let crashes = 0;
+  let trafficTouched = false;
   let tripDone = false;
   let raceTime = 0;
   let clock = 0;
@@ -2346,7 +2358,7 @@ import {
       if (mode === 'open' && phase === 'drive') {
         const m = missionTracker.tick(delta, {
           x: px, z: pz, heading, travel, grounded: altitude < 0.5, kmh: 3.6 * travel / delta,
-          smashHits: smashHit.totalHits,
+          crashes: crashes || trafficTouched, violations:ruleTracker.scorePenalty, smashHits: smashHit.totalHits,
           distance,
           landmarkId
         });
@@ -2702,7 +2714,7 @@ import {
     renderMissions();
     let earned = snap.payout;
     if (missionState.complete && !missionState.failed) {
-      earned += missionState.mission.reward | 0;
+      earned += (missionState.mission.reward | 0) + missionState.cleanBonus;
     }
     earned = Math.max(0, earned - (ruleTracker.scorePenalty | 0));
     if (snap.maxCombo >= 10) pushMilestone(progress.unlock('combo_10'));
@@ -2720,6 +2732,12 @@ import {
       `${cityName(currentCity().id)} open city`,
       `${snap.totalHits} smashed · score ${snap.score} (max ×${snap.maxCombo || 1})`
     ];
+    if (missionState.mission.kind==='courier' && missionState.complete) {
+      const time=missionState.elapsed;
+      const best=deliveryBest(store.user?.uid,currentCity().id,missionState.mission.id,time);
+      parts.push(time.toFixed(2)+' s · Best '+best.toFixed(2)+' s');
+      if(missionState.cleanBonus) parts.push('Clean delivery +'+missionState.cleanBonus);
+    }
     if (missionState.mission.kind === 'event' && missionState.complete) {
       const time = missionState.elapsed;
       const key = 'city:event:' + (store.user?.uid || 'guest') + ':' + missionState.mission.id;
@@ -2838,6 +2856,7 @@ import {
     prevSpeed = 0;
     distance = 0;
     crashes = 0;
+    trafficTouched = false;
     tripDone = false;
     raceTime = 0;
     wheelAngle = 0;
@@ -3301,6 +3320,7 @@ import {
       const trafficContact=(x,z)=>!airborne&&!circuitActive&&cityFlow.ready&&
         cityFlow.findCollision(x,z,heading,carModel.userData.halfLen,carModel.userData.halfWidth);
       function stopForTraffic(){
+        trafficTouched = true;
         if(!collisionCooldown&&Math.abs(speed)>2){
           collisionCooldown=1.1;
           crashes++;
