@@ -8,9 +8,9 @@ import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
   measureFighter
-} from './realm-combat.js?paths105';
+} from './realm-combat.js?audio113';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?quay95';
-import { sfx, unlockAudio } from './realm-audio.js?music112';
+import { sfx, unlockAudio } from './realm-audio.js?audio113';
 
 /**
  * Run a one-shot boss fight inside `hostEl`.
@@ -183,7 +183,28 @@ export async function runRealmBattle({
   let hitStop = 0;
   let shakePx = 0;
   let shakePhase = 0;
-  let prevAttack = null;
+  const prevAttack = { p1: null, p2: null };
+
+  function strikeKind(fighter) {
+    if (fighter.attackId === 'kick') {
+      if (fighter.airborne && fighter.assistTarget?.y < fighter.y - 0.55) return 'diving';
+      fighter._kickN = (fighter._kickN || 0) + 1;
+      return fighter._kickN % 2 ? 'frontkick' : 'roundhouse';
+    }
+    if (fighter.attackId === 'punch') {
+      fighter._punchN = (fighter._punchN || 0) + 1;
+      return fighter._punchN % 2 ? 'jab' : 'cross';
+    }
+    return fighter.attackId;
+  }
+
+  function playHitCue(hit) {
+    const taken = hit.victim === 'p1';
+    if (hit.guarded) sfx.block({ taken });
+    else if (hit.ko) sfx.ko({ taken });
+    else if (taken) sfx.hurt({ id: hit.id, dmg: hit.dmg });
+    else sfx.hit({ id: hit.id, dmg: hit.dmg, crit: (hit.dmg || 0) >= 18 });
+  }
 
   function paintHud() {
     if (!hud) return;
@@ -238,8 +259,12 @@ export async function runRealmBattle({
     updateCombatant(p1, dt, stage.bounds);
     aura.update(p1);
     updateCombatant(p2, dt, stage.bounds);
-    if (p1.attackId && p1.attackTimer > 0 && p1.attackId !== prevAttack) sfx.swing();
-    prevAttack = p1.attackTimer > 0 ? p1.attackId : null;
+    for (const fighter of [p1, p2]) {
+      if (fighter.attackId && fighter.attackTimer > 0 && fighter.attackId !== prevAttack[fighter.id]) {
+        sfx.swing(strikeKind(fighter));
+      }
+      prevAttack[fighter.id] = fighter.attackTimer > 0 ? fighter.attackId : null;
+    }
     const hits = resolveRealmCombat(p1, p2, fx, dt) || [];
     if (drill) {
       for (const hit of hits) drill.contact(hit,p1.guarding);
@@ -251,7 +276,7 @@ export async function runRealmBattle({
       if (wallMs <= 100) shakePx = Math.max(shakePx, 4);
       const dealt = Math.round(hits.reduce((sum, hit) => sum + (hit.dmg || 0), 0));
       if (dealt > 0) showBattleDamage(`-${dealt}`);
-      sfx.hit();
+      for (const hit of hits) playHitCue(hit);
     }
     fx.update(realDt);
 
