@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css?v=atlas111">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=mobile117">
   <script type="importmap">
   {
     "imports": {
@@ -22,6 +22,20 @@
   <main class="realm-game">
     <a class="back-link" href="games.html">← Games</a>
     <a class="back-link home-link" href="index.html">Quiz Studio</a>
+
+    <nav class="game-tools" aria-label="Game controls">
+      <button id="game-menu" aria-haspopup="dialog">Menu</button>
+      <a href="games.html" aria-label="Exit game">Exit</a>
+    </nav>
+    <dialog id="game-options" aria-label="Game menu">
+      <form method="dialog">
+        <button value="close" autofocus>Resume</button>
+        <button value="open-missions-hud">Missions</button>
+        <button value="open-avatar-ingame">Avatar</button>
+        <button value="reset-view">Reset view</button>
+        <button id="game-screen" type="button" hidden>Fullscreen</button>
+      </form>
+    </dialog>
 
     <div id="realm-scene" class="scene" aria-label="Open realm world"></div>
     <div id="battle-scene" class="scene" hidden aria-label="Boss battle arena"></div>
@@ -197,6 +211,7 @@
           <button type="button" class="secondary-button" id="enter-avatar">Choose avatar</button>
           <button type="button" class="secondary-button" id="open-missions-welcome">View missions</button>
           <button type="button" class="danger-button" id="reset-progress">Reset progress</button>
+          <a class="secondary-button welcome-exit" href="games.html">Exit game</a>
         </div>
       </div>
     </section>
@@ -356,6 +371,6 @@
       <button value="next" autofocus>Next →</button>
     </form>
   </dialog>
-  <script type="module" src="js/realm-adventure.js?v=chime116"></script>
+  <script type="module" src="js/realm-adventure.js?v=mobile117"></script>
 </body>
 </html>

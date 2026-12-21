@@ -1106,3 +1106,88 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
   #atlas-chart {width:min(94vw,57dvh)}
   #atlas section {width:min(88vw,400px);text-align:center}
 }
+
+/* Touch play uses one safe rectangle for the HUD and thumb controls. */
+.game-tools { display:none; }
+.welcome-exit { display:none; }
+#game-options {
+  background:#102b37; border:1px solid #63828a; border-radius:20px;
+  padding:12px; max-height:90dvh; touch-action:pan-y;
+}
+#game-options::backdrop { background:#07182399; }
+#game-options form { display:grid; gap:6px; width:min(240px,70vw); }
+#game-options button, .game-tools > * {
+  color:white; background:#102b37eb; border:1px solid #ffffff55; border-radius:14px;
+  font:700 13px/1.2 Sora,sans-serif; padding:0 10px; min-height:40px;
+  text-decoration:none; align-content:center;
+}
+#game-options button:first-child { background:#11746e; }
+@media (pointer:coarse), (max-width:800px), (max-height:520px) {
+  .realm-game {
+    height:100dvh;
+    --l:max(6px,env(safe-area-inset-left)); --r:max(6px,env(safe-area-inset-right));
+    --t:max(6px,env(safe-area-inset-top)); --b:max(8px,env(safe-area-inset-bottom));
+    --controls:94px;
+  }
+  #welcome .panel-actions { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; gap:6px; }
+  #welcome .panel-actions > * { padding:10px 4px; font-size:13px; min-height:40px; }
+  #play-now { grid-column:1/-1; }
+  .welcome-exit { display:block; text-align:center; text-decoration:none; }
+  .back-link, #hud-actions, #zoom-label, .minimap-legend, .minimap-dest { display:none; }
+  .realm-game:has(#explore-hud:not([hidden]),#battle-hud:not([hidden])) .game-tools {
+    display:flex; position:absolute; right:var(--r); top:var(--t); gap:5px; z-index:70;
+  }
+  .realm-game:has(#battle-hud:not([hidden])) #game-menu { display:none; }
+  #battle-hud { top:calc(var(--t) + 44px); }
+  #battle-touch { left:var(--l); right:var(--r); bottom:var(--b); gap:4px; }
+  #realm-minimap-wrap { left:var(--l); top:var(--t); width:76px; padding:3px; }
+  #realm-minimap { width:68px; height:68px; }
+  #zoom-controls:not([hidden]) {
+    display:grid; grid-template-columns:repeat(2,38px); gap:4px; padding:3px;
+    left:auto; right:var(--r); top:calc(var(--t) + 44px); bottom:auto; border-radius:18px;
+  }
+  #zoom-controls button { width:38px; height:38px; }
+  #waypoint-hud {
+    left:calc(var(--l) + 80px); right:calc(var(--r) + 122px); top:var(--t);
+    bottom:auto; transform:none; margin:auto; width:auto; max-width:215px;
+    max-height:none; gap:4px; padding:4px; z-index:40;
+  }
+  .waypoint-compass { width:34px; height:34px; flex:none; }
+  .waypoint-meta { min-width:0; }
+  .waypoint-meta :is(strong,span) { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:11px; }
+  #explore-hud {
+    top:calc(var(--t) + 80px); left:var(--l); right:auto; width:154px;
+    padding:5px; font-size:11px;
+  }
+  #move-hint, #fly-hint, #hud-mission-summary { display:none !important; }
+  #touch-controls:not([hidden]) {
+    left:var(--l); right:var(--r); bottom:var(--b); align-items:flex-end;
+  }
+  #virtual-stick { width:clamp(72px,24vw,92px); aspect-ratio:1; height:auto; flex:none; }
+  .touch-right-actions {
+    display:grid; grid-template-columns:repeat(3,clamp(50px,16vw,66px));
+    max-width:none; gap:6px;
+  }
+  #touch-controls .touch-btn { min-width:0; width:100%; min-height:44px; padding:1px; font-size:10px; border-radius:16px; }
+  .realm-game:has(#touch-descend:not([hidden])) { --controls:144px; }
+  #tutorial:not([hidden]), #interact-prompt:not([hidden]) {
+    bottom:calc(var(--b) + var(--controls) + 8px); top:auto; transform:none;
+    left:var(--l); right:var(--r); width:auto; margin:auto; max-width:440px;
+  }
+  #interact-prompt:not([hidden]) { width:fit-content; max-width:65vw; text-align:center; }
+  #tutorial:not([hidden]) { max-height:calc(100dvh - var(--controls) - var(--t) - var(--b) - 144px); overflow:auto; touch-action:pan-y; }
+}
+@media (orientation:landscape) and (max-height:520px), (orientation:landscape) and (pointer:coarse) {
+  .realm-game, .realm-game:has(#touch-descend:not([hidden])) { --controls:74px; }
+  #virtual-stick { width:74px; }
+  .touch-right-actions { display:flex; flex-flow:row nowrap; gap:4px; }
+  #touch-controls .touch-btn { width:clamp(44px,8vw,66px); min-height:48px; }
+  #explore-hud { width:145px; }
+  #hud-mission-title, #explore-hud .xp-wrap small { display:none; }
+  #tutorial:not([hidden]) {
+    max-width:min(440px,calc(100% - var(--l) - var(--r) - 192px));
+    padding:6px 8px; bottom:calc(var(--b) + 54px);
+    max-height:calc(100dvh - var(--t) - var(--b) - 110px);
+  }
+  #tutorial-body { font-size:12px; }
+}

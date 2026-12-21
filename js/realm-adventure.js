@@ -38,6 +38,32 @@ import {
 } from './realm-tutorial.js?phase1';
 
 const $ = (id) => document.getElementById(id);
+const mobileView = matchMedia('(pointer: coarse), (max-width: 800px), (max-height: 520px)');
+const optionsMenu = $('game-options');
+const screenButton = $('game-screen');
+function enterMobileScreen() {
+  if (!mobileView.matches || !document.fullscreenEnabled || document.fullscreenElement) return;
+  // Request during the initiating tap. Embedded browsers may decline.
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+function refreshScreenButton() {
+  screenButton.hidden = !document.fullscreenEnabled;
+  screenButton.textContent = document.fullscreenElement ? 'Leave fullscreen' : 'Fullscreen';
+}
+document.addEventListener('fullscreenchange', refreshScreenButton);
+screenButton.onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else enterMobileScreen();
+};
+$('game-menu').onclick = () => {
+  refreshScreenButton();
+  optionsMenu.returnValue = '';
+  optionsMenu.showModal();
+};
+optionsMenu.onclose = () => {
+  if (optionsMenu.returnValue && optionsMenu.returnValue !== 'close' && !$('hud-actions').hidden)
+    $(optionsMenu.returnValue)?.click();
+};
 
 const els = {
   scene: $('realm-scene'),
@@ -1930,6 +1956,7 @@ function wireUi() {
   }
   $('play-now')?.addEventListener('click', async () => {
     unlockAudio();
+    enterMobileScreen();
     const btn = $('play-now');
     if (btn) btn.disabled = true;
     playWanted = true;
@@ -2003,6 +2030,7 @@ function wireUi() {
   });
 
   $('save-avatar')?.addEventListener('click', async () => {
+    if (!scene) enterMobileScreen();
     const saveBtn = $('save-avatar');
     if (saveBtn) {
       saveBtn.disabled = true;
