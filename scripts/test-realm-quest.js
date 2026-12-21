@@ -4,6 +4,24 @@ const assert = (cond, msg) => {
 };
 
 async function main() {
+  const {playGesture,playNotes,playReply}=await import('../js/realm-pet-play.js');
+  const touchSurface=new EventTarget();
+  const point=(x,y)=>({pointerId:1,clientX:x,clientY:y});
+  const send=(type,x=0,y=0)=>touchSurface.dispatchEvent(Object.assign(new Event(type),point(x,y)));
+  const reactions=[];
+  const begin=()=>playGesture(point(0,0),action=>reactions.push(action),touchSurface);
+  begin(); send('pointerup',3,2);
+  begin(); send('pointerup',40,2);
+  begin(); send('pointermove',40,2); send('pointerup');
+  begin(); send('pointerup',0,-50);
+  for(const reason of ['pointercancel','lostpointercapture','blur','pointerdown']) {
+    begin(); send(reason); send('pointerup');
+  }
+  assert(reactions.join()==='tap,stroke,tickle,leap','pet gestures and interruptions');
+  assert(playReply('Pip','leap',0)!==playReply('Boba','leap',0),'pet-specific tricks');
+  assert(playReply('Pip','hug',0)!==playReply('Pip','hug',1),'vary cuddle replies');
+  assert(playNotes([[500,0,.1]],'tickle').length===4,'four-note giggle');
+
   const progress = await import('../js/realm-progress.js');
   const missions = await import('../js/realm-missions.js');
   const roster = await import('../js/realm-roster.js');

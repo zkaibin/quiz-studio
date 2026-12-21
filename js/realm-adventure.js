@@ -1,6 +1,7 @@
+import {playGesture,playReply,playNotes} from './realm-pet-play.js';
 import {chimeStops,chimeStep,advanceChime} from './realm-chime.js';
 import {dayNumber,record,takeReward,renderDaily} from './realm-daily.js';
-import {companions} from './realm-pets.js?pets118';
+import {companions} from './realm-pets.js?play119';
 import {encounters} from './realm-events.js';
 import {region} from './realm-soundscape.js';
 import {atlas} from './realm-atlas.js';
@@ -164,26 +165,40 @@ function projectPet(pet) {
   petPoint.y=(1-petPoint.y)*renderer.domElement.clientHeight/2;
   return true;
 }
+let cancelPlay;
+const playCounts=new Map();
 function touchPet(event) {
   const pet=world.companions.active;
   if(!pet || explorePaused || mode!=='explore' || !projectPet(pet)) return false;
   const rect=renderer.domElement.getBoundingClientRect();
   const radius=Math.max(24,rect.height*.32*camera.projectionMatrix.elements[5]/(2*camera.position.distanceTo(pet.position)));
   if(Math.hypot(event.clientX-rect.left-petPoint.x,event.clientY-rect.top-petPoint.y)>radius) return false;
+  if(!event.isPrimary || event.button!==0) return false;
+  unlockAudio();
+  cancelPlay=playGesture(event,action=>reactToPet(pet,action));
+  return true;
+}
+function reactToPet(pet,action) {
+  if(pet!==world.companions.active || explorePaused || mode!=='explore' || optionsMenu.open) return;
   const now=performance.now(), elapsed=now-lastPetTap;
-  if(talker===pet && elapsed<650) return true;
-  streak=talker===pet && elapsed<5500 ? (streak+1)%3 : 0;
+  if(talker===pet && elapsed<340) return;
+  streak=action!=='tap' ? -1 : talker===pet && elapsed<5500 ? (streak+1)%3 : 0;
   lastPetTap=now;
   talker=pet;
   const voice=voices[pet.name];
   const greeting=explorer.isFlying() ? 'Wheee! We’re flying!' :
     nearby ? 'Psst! I found '+nearby+'!' : voice.hello;
-  chat.textContent=pet.name+' ♥ '+[greeting,'Hee hee! That tickles!','You’re my favorite human!'][streak];
+  let line=[greeting,'You came back!','You’re my favorite human!'][streak];
+  if(action!=='tap') {
+    const key=pet.name+action;
+    const index=playCounts.get(key)||0;
+    line=playReply(pet.name,action,index);
+    playCounts.set(key,index+1);
+  }
+  chat.textContent=pet.name+' ♥ '+line;
   positionChat();
-  unlockAudio();
-  sfx.chirp(voice.notes);
-  world.companions.cuddle(camera);
-  return true;
+  sfx.chirp(playNotes(voice.notes,action));
+  world.companions.cuddle(camera,action);
 }
 function positionChat() {
   if(!talker) return;
@@ -425,7 +440,7 @@ function showOverlay(which) {
     el.classList.toggle('hidden', key !== which);
   }
   const exploring = which == null && mode === 'explore';
-  if (!exploring) { chat.hidden=true; talker=null; }
+  if (!exploring) { cancelPlay?.(); chat.hidden=true; talker=null; }
   els.hud.hidden = !exploring;
   els.touchControls.hidden = !exploring;
   if (els.minimapWrap) els.minimapWrap.hidden = !exploring;
