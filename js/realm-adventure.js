@@ -1,5 +1,6 @@
+import {chimeStops,chimeStep,advanceChime} from './realm-chime.js';
 import {dayNumber,record,takeReward,renderDaily} from './realm-daily.js';
-import {companions} from './realm-pets.js';
+import {companions} from './realm-pets.js?chime116';
 import {encounters} from './realm-events.js';
 import {region} from './realm-soundscape.js';
 import {atlas} from './realm-atlas.js';
@@ -17,7 +18,7 @@ import {loadModel} from './realm-cast.js?craft103';
 
 import { createRealmWorld, dominantBiome } from './realm-world.js?quay95';
 import { createExplorer, frameDelta, substepSimulation, HIT_STOP_SEC, HIT_TEXT_MS } from './realm-explore.js?rooms92';
-import { runRealmBattle } from './realm-battle.js?audio113';
+import { runRealmBattle } from './realm-battle.js?chime116';
 import { MISSIONS, getMission, resumeCampaign, finishMission, canDuel, pickRelic, hydrateMissions } from './realm-missions.js?quay95';
 import {
   loadProgress, saveProgress, awardXp, levelFromXp, resetProgress,
@@ -30,7 +31,7 @@ import { createRealmRuntime, RealmEvents } from './realm/runtime.js?cast2';
 import { tryCreateGoogleTilesLayer, resolveGoogleMapsKey } from './realm-google-tiles.js';
 import { createMinimap, resolveMissionDestination, viewBearing } from './realm-minimap.js';
 import { lockBrowserZoom, resetLayoutScale } from './realm-browser-zoom.js?turn1';
-import { sfx, unlockAudio, soundscape, audioScore, mixLevel, audioGraph } from './realm-audio.js?audio113';
+import { setEffects, sfx, unlockAudio, soundscape, audioScore, mixLevel, audioGraph } from './realm-audio.js?chime116';
 import {
   tutorialSkipped, tutorialStep, tutorialInfo, tutorialCopy, nextTutorialStep, markTutorial, exploreStart,
   placeTrainingDummyClear
@@ -69,6 +70,7 @@ const els = {
 };
 
 let progress = loadProgress();
+setEffects(progress.flags);
 let mode = 'boot'; // boot | avatar | explore | battle | result
 let world = null;
 let explorer = null;
@@ -93,6 +95,56 @@ let findDojo = false;
 let findJun = false;
 let findPier = false;
 let mapPin=null;
+let chimeMarker, lastHint='', nextHint=0;
+function chimeGoal() {
+  if (!world || !progress.flags.chimeTracking || !tutorialSkipped(progress) || world.rooms.active ||
+      mapPin || findJun || findPier || findDojo) return null;
+  return chimeStops[chimeStep(progress.flags)];
+}
+function nearChime() {
+  const stop=chimeGoal();
+  if(!stop) return false;
+  const p=playerRoot.position;
+  return Math.hypot(p.x-stop.x,p.z-stop.z,p.y-world.groundY(stop.x,stop.z))<2.4;
+}
+function inspectChime() {
+  const step=chimeStep(progress.flags);
+  const stop=chimeStops[step];
+  if(step===2) return beginBattle('city_echo',false,false,true);
+  roadTalk(stop.label,'The Lost Chime · '+(step+1)+'/3',stop.line,'Follow the clue',()=>{
+    advanceChime(progress.flags,step);
+    progress=saveProgress(progress);
+    faceActiveGoal();
+    toast(chimeStops[step+1].clue);
+  });
+}
+function updateTrail(now,dt) {
+  const p=playerRoot.position, stop=chimeGoal();
+  if(stop && !chimeMarker) {
+    chimeMarker=new THREE.Mesh(new THREE.OctahedronGeometry(.26),
+      new THREE.MeshStandardMaterial({color:0xffcf59,emissive:0xb85c0e,roughness:.28}));
+    scene.add(chimeMarker);
+  }
+  if(chimeMarker) {
+    chimeMarker.visible=!!stop;
+    if(stop) chimeMarker.position.set(stop.x,world.groundY(stop.x,stop.z)+2.6,stop.z);
+  }
+  const flags=progress.flags;
+  let interest=null;
+  if(flags.pet && !flags.noPetHints && tutorialSkipped(progress) && !world.rooms.active) {
+    const target=stop || (flags.echoJewel ? null : {x:world.cave.x,z:world.cave.z+3});
+    if(target && Math.hypot(target.x-p.x,target.z-p.z)<9) interest=target;
+    if(!interest && world.workshop && Math.hypot(p.x+9.5,p.z-16)<8) interest={x:-9.5,z:16,label:'Jun’s workshop'};
+  }
+  world.companions.update(flags.pet,p,explorer.getYaw(),dt,flags.petClose,interest);
+  if(!interest) { lastHint=''; return; }
+  const label=interest.label || 'the crystal chest';
+  if(now>nextHint && lastHint!==label && world.companions.active && !nearChime()) {
+    lastHint=label;
+    nextHint=now+12000;
+    toast(flags.pet+' spotted '+label+' nearby');
+  }
+}
 let practiceHits = null;
 let flyLessonDist = 0;
 let hitStopLeft = 0;
@@ -283,6 +335,7 @@ function paintProgressHud() {
     summary += ` (${progress.relics}/${mission.collectNeed})`;
   }
   els.missionSummary.textContent = summary;
+  if(chimeGoal()) practiceHits=null;
 }
 
 document.addEventListener('visibilitychange',()=>{if(document.hidden) soundscape();});
@@ -879,6 +932,8 @@ function currentDestination(ignorePin=false) {
     return {x:world.dojo.entry-1,z:world.dojo.z,label:'Dojo exit',practice:true};
   }
   if(mapPin && !ignorePin) return mapPin;
+  const stop=chimeGoal();
+  if(stop) return stop;
   if (findPier && world.pier) {
     if (playerRoot.position.z<48) return {x:-32,z:49,label:'Western dock'};
     return {x:-32+world.pier.keeper.position.x,z:60,label:'Lian · Lantern Pier'};
@@ -1185,6 +1240,7 @@ function roomAction(action) {
 }
 
 function tryInteract() {
+  if (mode === 'explore' && !explorePaused && nearChime()) return inspectChime();
   if (mode === 'explore' && !explorePaused && nearJun()) return talkToJun();
   if (mode !== 'explore' || explorePaused) return;
   if(!world.rooms.active && storyPrompt()) return playChapter();
@@ -1306,7 +1362,7 @@ function exploreFrame(now) {
   const dt = realDt;
   world.hollow.opened=!!progress.flags.echoJewel;
   world.update(now * 0.001, playerRoot.position);
-  world.companions.update(progress.flags.pet,playerRoot.position,explorer.getYaw(),dt);
+  updateTrail(now,dt);
   world.encounters.update(dt,playerRoot.position,!tutorialSkipped(progress) || progress.flags.noEvents);
   world.cargo.update(dt);
   world.relaxTrees(camera.position, playerRoot.position);
@@ -1456,7 +1512,7 @@ function exploreFrame(now) {
             : rel > 0 ? 'right' : 'left';
       const bearing = `${Math.max(0, destDist).toFixed(0)} u · ${dir}`;
       const interact = lessonUsesTouch() ? 'tap E' : 'press E';
-      if (mapPin || findPier || findJun || findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
+      if (chimeGoal() || mapPin || findPier || findJun || findDojo || dest.practice || !tutorialSkipped(progress) || dest.label === 'Forest relic') {
         els.waypointDist.textContent = bearing;
       } else if (mission?.kind==='story' && !storyPrompt()) {
         els.waypointDist.textContent=bearing;
@@ -1468,7 +1524,7 @@ function exploreFrame(now) {
     }
     // Auto-complete reach missions when close enough
     if (
-      !mapPin && !world.rooms.active && !findPier && !findJun && !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
+      !chimeGoal() && !mapPin && !world.rooms.active && !findPier && !findJun && !findDojo && !dest.practice && tutorialSkipped(progress) && mission?.kind === 'reach'
       && destDist < 12
       && progress.activeMissionId === mission.id
       && !progress.completedMissions.includes(mission.id)
@@ -1524,10 +1580,14 @@ function exploreFrame(now) {
   if(mixLevel(progress.flags,'music') || mixLevel(progress.flags,'ambience'))
     soundscape(region(world,playerRoot.position,biome),world.weather.amount,progress.flags);
   const inDojo = dest?.practice;
-  const hits = inDojo ? world.dojoDummy.userData.hits : findPier ? 'pier' : findJun ? 'jun' : findDojo ? 'dojo' : null;
+  const trail=chimeGoal();
+  const hits = trail ? trail.label : inDojo ? world.dojoDummy.userData.hits : findPier ? 'pier' : findJun ? 'jun' : findDojo ? 'dojo' : null;
   if (hits !== practiceHits) {
     practiceHits = hits;
-    if (inDojo) {
+    if (trail) {
+      els.missionTitle.textContent='The Lost Chime · '+(chimeStep(progress.flags)+1)+'/3';
+      els.missionSummary.textContent=trail.clue;
+    } else if (inDojo) {
       els.missionTitle.textContent = 'Sun Court Dojo';
       els.missionSummary.textContent = hits === 3 ? 'Round complete!' : `Land 3 hits · ${hits}/3`;
     } else if (findPier) {
@@ -1551,7 +1611,10 @@ function exploreFrame(now) {
   const near = tutorialSkipped(progress) &&
     explorer.nearestMarker(explorer.getWorld().markers, 12);
   const room=world.rooms.near(playerRoot.position);
-  if((room && !storyPrompt()) || world.rooms.active) {
+  if(nearChime()) {
+    els.prompt.hidden=false;
+    els.prompt.textContent='E · '+trail.action;
+  } else if((room && !storyPrompt()) || world.rooms.active) {
     els.prompt.hidden=!room;
     els.prompt.textContent=room?'E · '+room.label:'';
   } else if (inDojo && tutorialSkipped(progress)) {
@@ -1596,7 +1659,7 @@ function exploreFrame(now) {
   }
 }
 
-async function beginBattle(bossId, spar = false, roaming = false) {
+async function beginBattle(bossId, spar = false, roaming = false, chime = false) {
   if (mode !== 'explore') return;
   explorer.releaseHeldInputs();
   const rank = progress.flags.drillRank || 0;
@@ -1663,7 +1726,15 @@ async function beginBattle(bossId, spar = false, roaming = false) {
   els.battleScene.hidden = true;
   const title = $('result-title');
   const body = $('result-body');
-  if (roaming) {
+  if (chime) {
+    const reward=advanceChime(progress.flags,2,outcome.result==='win');
+    if(reward) {
+      grantXp(reward);
+      progress=saveProgress(progress);
+    }
+    title.textContent=reward?'The Lost Chime · Complete':'The guardian waits';
+    body.textContent=reward?'The bell rings across Sun Court. The guardian bows. +40 XP':'Return to the dojo gate to retry. Both clues are saved.';
+  } else if (roaming) {
     const key='rival_'+bossId;
     const won=outcome.result==='win';
     title.textContent=won?'Rival defeated':'Rival encounter';
@@ -1720,6 +1791,20 @@ function paintDaily() {
 function paintMissionList() {
   paintDaily();
   const pet=$("companion");
+  const step=chimeStep(progress.flags);
+  const ready=mode==='explore' && world && tutorialSkipped(progress) && !world.rooms.active;
+  $('chime-clue').textContent=step===3?'Completed · 40 XP earned':!ready?'Finish the lesson and step outside to begin.':
+    (step+1)+'/3 · '+chimeStops[step].clue+' Earn 40 XP for completing the quest.';
+  $('chime-track').hidden=!ready || step===3;
+  $('chime-track').textContent=ready && chimeGoal()?'Return to campaign':step?'Resume quest':'Track quest';
+  const distance=$('pet-distance'), hints=$('pet-hints');
+  distance.value=progress.flags.petClose?'close':'normal';
+  hints.checked=!progress.flags.noPetHints;
+  distance.onchange=hints.onchange=()=>{
+    progress.flags.petClose=distance.value==='close';
+    progress.flags.noPetHints=!hints.checked;
+    progress=saveProgress(progress);
+  };
   pet.value=progress.flags.pet||"";
   pet.onchange=()=>{
     progress.flags.pet=pet.value;
@@ -1730,7 +1815,7 @@ function paintMissionList() {
     progress=saveProgress(progress);
     paintMissionList();
   };
-  for(const key of ['music','ambience']) {
+  for(const key of ['music','ambience','effects']) {
     const slider=$('realm-'+key);
     slider.value=mixLevel(progress.flags,key);
     slider.nextElementSibling.value=slider.value+'%';
@@ -1738,6 +1823,7 @@ function paintMissionList() {
     slider.onchange=()=>{
       unlockAudio();
       progress.flags[key]=Number(slider.value);
+      if(key==='effects') setEffects(progress.flags);
       progress=saveProgress(progress);
     };
   }
@@ -2048,6 +2134,14 @@ function wireUi() {
     toast(stop.name+(arrived?' · Fast travel unlocked':''));
   }
   $('ferry').onclick=()=>travelTo(stops.find(s=>s.id===(playerRoot.position.z < -65?'pier':'quay')));
+  $('chime-track').onclick=()=>{
+    progress.flags.chimeTracking=!chimeGoal();
+    mapPin=null;
+    findJun=findDojo=findPier=false;
+    progress=saveProgress(progress);
+    closeMissions();
+    faceActiveGoal();
+  };
   $('pier-route').addEventListener('click', () => {
     mapPin=null;
     findJun=findDojo=false;
@@ -2081,6 +2175,7 @@ function wireUi() {
   $('reset-progress')?.addEventListener('click', () => {
     if (!confirm('Reset Realm Quest progress?')) return;
     progress = resetProgress();
+    setEffects(progress.flags);
     paintProgressHud();
     paintWelcomeCard();
     toast('Progress reset');

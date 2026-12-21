@@ -8,13 +8,18 @@ export const DEFAULT_AMBIENCE = 20;
 let ctx = null;
 let master = null;
 let sfxBus = null;
+let effectsVolume = .72;
+export function setEffects(flags) {
+  effectsVolume = .72 * mixLevel(flags,'effects') / 100;
+  if (sfxBus) sfxBus.gain.setTargetAtTime(effectsVolume,ctx.currentTime,.015);
+}
 let noiseBuf = null;
 let unlocked = false;
 let punchStep = 0;
 let kickStep = 0;
 
 export function mixLevel(flags, key) {
-  const fallback = key === 'ambience' ? DEFAULT_AMBIENCE : DEFAULT_MUSIC;
+  const fallback = key === 'effects' ? 100 : key === 'ambience' ? DEFAULT_AMBIENCE : DEFAULT_MUSIC;
   if (!flags || flags[key] == null || flags[key] === '') return fallback;
   const value = Number(flags[key]);
   if (!Number.isFinite(value)) return fallback;
@@ -52,7 +57,7 @@ function context() {
     clip.curve = curve;
     clip.oversample = '2x';
     sfxBus = ctx.createGain();
-    sfxBus.gain.value = 0.72;
+    sfxBus.gain.value = effectsVolume;
     sfxBus.connect(limiter);
     limiter.connect(clip);
     clip.connect(master);
@@ -193,6 +198,9 @@ function impact({ weight = 1, taken = false, crack = 1 } = {}) {
 }
 
 export const sfx = {
+  warning(ranged) {
+    tone({freq:ranged?494:330,dur:.14,type:'sine',peak:.14});
+  },
   bell() {
     [392,494,587].forEach((freq,i)=>setTimeout(()=>{
       const dur=i===2?2.2:.62;

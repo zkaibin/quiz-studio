@@ -77,7 +77,7 @@ export function companions(world) {
   }
   return {
     get active(){return current?.root;},
-    update(id,p,yaw,dt) {
+    update(id,p,yaw,dt,close=false,interest=null) {
       if(current?.root.name!==id) {
         if(current) current.root.visible=false;
         current=null;
@@ -109,14 +109,14 @@ export function companions(world) {
       clock+=dt;
       const t=reduced.matches?0:clock;
       const moving=last.distanceToSquared(p)>.00001;
-      const offset=world.rooms.active ? .52:.65;
+      const offset=close ? .40 : world.rooms.active ? .52:.65;
       const x=p.x+Math.cos(yaw)*offset,z=p.z-Math.sin(yaw)*offset;
       const y=p.y+1.12+.072*Math.sin(t*3);
       goal.set(x,Math.max(y,world.groundY(x,z)+.59),z);
       if(world.collision.overlaps(goal.x,goal.z,goal.y,.28)) goal.set(p.x,y+.91,p.z);
       const jump=root.position.distanceToSquared(goal)>36;
-      root.position.lerp(goal,jump?1:1-Math.exp(-8*dt));
-      const angle=moving?Math.atan2(p.x-last.x,p.z-last.z):yaw-.28;
+      root.position.lerp(goal,jump?1:1-Math.exp(-(close?14:8)*dt));
+      const angle=interest ? Math.atan2(interest.x-x,interest.z-z) : moving?Math.atan2(p.x-last.x,p.z-last.z):yaw-.28;
       const delta=angle-root.rotation.y;
       root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-6*dt));
       head.rotation.z=.09*Math.sin(t*1.8);

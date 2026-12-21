@@ -7,10 +7,10 @@ import * as THREE from './vendor/three/three.module.min.js';
 import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
-  measureFighter
-} from './realm-combat.js?audio113';
+  measureFighter, evaded
+} from './realm-combat.js?chime116';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?quay95';
-import { sfx, unlockAudio } from './realm-audio.js?audio113';
+import { sfx, unlockAudio } from './realm-audio.js?chime116';
 
 /**
  * Run a one-shot boss fight inside `hostEl`.
@@ -183,6 +183,8 @@ export async function runRealmBattle({
   let hitStop = 0;
   let shakePx = 0;
   let shakePhase = 0;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let reaction='', reactionTime=0;
   const prevAttack = { p1: null, p2: null };
 
   function strikeKind(fighter) {
@@ -249,11 +251,15 @@ export async function runRealmBattle({
     taps.clear();
     p1.assistTarget = p2;
     p2.assistTarget = p1;
+    const winding=p2.tactics?.wind>0;
+    const striking=p2.attackTimer>0;
+    reactionTime=Math.max(0,reactionTime-dt);
     if (drill) drill.drive(p2,p1,dt);
     else if (dt > 0) {
       const message = updateCombatCpu(p2, p1, bossId, dt);
-      coach.hidden = !message;
-      cue.textContent = message;
+      if (!winding && p2.tactics?.wind>0) sfx.warning(p2.tactics.move==='special');
+      cue.textContent = message || (reactionTime>0 ? reaction : '');
+      coach.hidden = !cue.textContent;
     }
     if (!drill) p2.input.up=p1.y>1.35 && !p2.guarding;
     updateCombatant(p1, dt, stage.bounds);
@@ -271,9 +277,16 @@ export async function runRealmBattle({
       cue.textContent = drill.cue;
       if (drill.complete) finish('win');
     }
+    if (!drill) {
+      const received=hits.find(h=>h.victim===p1.id);
+      if(received || (striking && !p2.attackTimer && evaded(p2,p1))) {
+        reaction=received ? (received.guarded?'Blocked':'') : 'Dodged';
+        reactionTime=.55;
+      }
+    }
     if (hits.length) {
       hitStop = 0.065;
-      if (wallMs <= 100) shakePx = Math.max(shakePx, 4);
+      if (!reduced.matches && wallMs <= 100) shakePx = Math.max(shakePx, 4);
       const dealt = Math.round(hits.reduce((sum, hit) => sum + (hit.dmg || 0), 0));
       if (dealt > 0) showBattleDamage(`-${dealt}`);
       for (const hit of hits) playHitCue(hit);
@@ -284,7 +297,7 @@ export async function runRealmBattle({
     const midY = Math.max(p1.y, p2.y) * 0.5 + 1.3;
     let jx = 0;
     let jy = 0;
-    if (wallMs <= 100 && shakePx > 0.15) {
+    if (!reduced.matches && wallMs <= 100 && shakePx > 0.15) {
       shakePhase += realDt * 8 * Math.PI * 2;
       const dist = 13.5;
       const viewH = Math.max(1, hostEl.clientHeight || 800);

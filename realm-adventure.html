@@ -262,16 +262,24 @@
           <p class="intro">Say hello to the guide, duel Street Phantom, then keep exploring.</p>
           <button id="open-atlas" type="button" class="secondary-button" hidden>World map · N</button>
           <details class="growth" id="travel-panel" hidden><summary>Fast travel</summary><div></div></details>
+          <details class="growth" id="chime-panel">
+            <summary>The Lost Chime · Side quest</summary>
+            <p id="chime-clue"></p>
+            <button type="button" id="chime-track">Track quest</button>
+          </details>
           <details class="growth" id="daily-panel"><summary>Daily challenges</summary><div id="daily-list"></div></details>
           <details class="growth"><summary>Companion</summary><label>Travel with <select id="companion"><option value="">Solo</option><option value="Pip">Pip · Sky fox</option><option value="Lumi">Lumi · Moon rabbit</option>
             <option value="Maple">Maple · Red panda</option>
             <option value="Mochi">Mochi · Calico kitten</option>
             <option value="Pebble">Pebble · Penguin</option>
-            <option value="Boba">Boba · Axolotl</option></select></label><p>Your companion follows you on foot and in flight and rests during duels.</p></details>
+            <option value="Boba">Boba · Axolotl</option></select></label><p>Your companion rests during duels.</p>
+            <label>Follow distance <select id="pet-distance"><option value="normal">Normal</option><option value="close">Stay close</option></select></label>
+            <label>Discovery hints <input type="checkbox" id="pet-hints"></label></details>
           <details class="growth"><summary>World settings</summary>
             <label>World events <input type="checkbox" id="events-enabled"></label>
             <button type="button" id="start-event">Start event</button>
             <label>Music <input type="range" id="realm-music" min="0" max="100" step="5"><output></output></label>
+            <label>Effects <input type="range" id="realm-effects" min="0" max="100" step="5"><output></output></label>
             <label>Ambience <input type="range" id="realm-ambience" min="0" max="100" step="5"><output></output></label>
             <label>Time of day <select id="realm-time"><option value="auto">Auto · 12 min cycle</option><option value="day">Noon</option><option value="dusk">Sunset</option><option value="night">Midnight</option></select></label>
             <label>Weather <select id="realm-weather"><option value="auto">Regional showers</option><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
@@ -348,6 +356,6 @@
       <button value="next" autofocus>Next →</button>
     </form>
   </dialog>
-  <script type="module" src="js/realm-adventure.js?v=daily115"></script>
+  <script type="module" src="js/realm-adventure.js?v=chime116"></script>
 </body>
 </html>
