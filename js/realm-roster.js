@@ -215,7 +215,7 @@ const FALLBACK_PRESETS = [
     "blurb": "Orange gi, blue sash and sky-high black spikes.",
     "visual": {
       "model": "glb",
-      "glb": "assets/arena/son_goku.glb",
+      "glb": "assets/realm/cast/son_goku.glb",
       "figure": "masculine",
       "hairStyle": "spiky",
       "outfitStyle": "gi",
@@ -239,7 +239,7 @@ const FALLBACK_PRESETS = [
     "blurb": "Lotus fighter with red ribbons and golden fire wheels.",
     "visual": {
       "model": "glb",
-      "glb": "assets/arena/nezha.glb",
+      "glb": "assets/realm/cast/nezha.glb",
       "figure": "masculine",
       "hairStyle": "bun",
       "outfitStyle": "gi",

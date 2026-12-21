@@ -434,7 +434,7 @@ def chibi_head(hero):
 built=0
 for hero in cast:
     # Shared Arena heroes are built by build-duo.py, with the same animation rig.
-    if hero['visual'].get('glb','').startswith('assets/arena/'):
+    if hero['id'] in ('son_goku','nezha') or hero['visual'].get('glb','').startswith('assets/arena/'):
         continue
     if opt.only and hero['id']!=opt.only:
         continue

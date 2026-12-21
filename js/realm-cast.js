@@ -95,9 +95,8 @@ function arenaDyes(mesh, id) {
 export async function loadModel(def) {
   // Resolve the canonical preset before consulting saved palette overrides.
   const shared=sharedHeroes.has(def.castId);
-  const url = shared ? 'assets/arena/'+def.castId+'.glb' :
-    def.castId ? 'assets/realm/cast/' + def.castId + '.glb' : def.visual.glb;
-  if (!shared && !/^assets\/realm\/cast\/[a-z_]+\.glb$/.test(url)) throw new Error('Unknown Realm character');
+  const url = def.castId ? 'assets/realm/cast/' + def.castId + '.glb' : def.visual.glb;
+  if (!/^assets\/realm\/cast\/[a-z_]+\.glb$/.test(url)) throw new Error('Unknown Realm character');
   const response = await fetch(url);
   if (!response.ok) throw new Error(url + ' HTTP ' + response.status);
   const {scene:root, animations} = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');

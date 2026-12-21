@@ -1,4 +1,4 @@
-"""Blender -b -P scripts/build-duo.py. Writes models beside ren_kai.glb and a Blender scene in cwd."""
+"""Blender -b -P scripts/build-duo.py. Writes shared Goku and Nezha GLBs beside ren_kai.glb."""
 import bpy as B,json,struct,sys
 from pathlib import Path
 from math import sin,cos,pi,sqrt
@@ -6,7 +6,7 @@ from mathutils import Vector
 # Pass the player-provided profile with -- /path/to/Goku_anime_profile.webp.
 ref=Path(sys.argv[-1]) if '--' in sys.argv else None
 if not ref:raise SystemExit('Supply the original 1029x2037 WebP after -- to build the current Goku model.')
-folder=Path(__file__).resolve().parents[1]/'assets/arena'
+folder=Path(__file__).resolve().parents[1]/'assets/realm/cast'
 B.ops.wm.read_factory_settings(use_empty=True)
 if ref:
     import tempfile
