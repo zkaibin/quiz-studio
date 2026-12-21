@@ -108,3 +108,29 @@ try {
 } finally {
   globalThis.fetch=originalFetch;
 }
+
+// Legacy save IDs and Motion Studio preset IDs are separate namespaces.
+const {arenaCast,buildArenaModel}=await import('../js/arena-cast.js');
+const {FIGHTERS,resolveFighterId}=await import('../js/arena-roster.js');
+const saved={goku:'ren_kai',son_goku:'son_goku',vegeta:'kael_voss',piccolo:'orin_quill',
+  frieza:'vesper_lane',android18:'mira_sol',nezha:'nezha'};
+for(const [id,slug] of Object.entries(saved)){
+  assert.equal(resolveFighterId(id,null),id);
+  assert.equal(arenaCast[id],slug,id);
+}
+for(const fighter of FIGHTERS){
+  const slug=arenaCast[fighter.id];
+  const preset=presets.find(p=>p.id===slug);
+  assert.equal(preset?.visual.glb,'assets/realm/cast/'+slug+'.glb',fighter.id);
+  assert.equal((await readFile('assets/arena/'+slug+'.webp')).toString('ascii',8,12),'WEBP',fighter.id);
+}
+globalThis.fetch=async request=>new Response(await readFile(new URL(request)));
+try {
+  const [a,b]=await Promise.all([buildArenaModel(FIGHTERS[0]),buildArenaModel(FIGHTERS[0])]);
+  assert.notEqual(a.root.children[0],b.root.children[0]);
+  a.animate(.1,{attack:'punch',attackProgress:.4});
+  assert.notEqual(a.root.rotation.y,b.root.rotation.y);
+  a.dispose();
+  b.animate(.1,{moving:true});
+  b.dispose();
+} finally { globalThis.fetch=originalFetch; }

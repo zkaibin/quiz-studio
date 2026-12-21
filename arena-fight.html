@@ -114,13 +114,15 @@
       <div class="panel">
         <p class="eyebrow">ROSTER</p>
         <h2>Pick your fighters</h2>
-        <p class="intro">Original roster first — Nezha is ready too. Add more universes later via the fighter catalog.</p>
+        <p class="intro">Choose both fighters, then preview their moves in Motion Studio.</p>
         <div class="pill-row" id="universe-filters" role="group" aria-label="Universe filter"></div>
         <p class="status-line" id="roster-status"></p>
         <label class="meta" for="p1-select" style="font-size:11px;font-weight:800;color:#708388;">PLAYER 1</label>
         <div class="fighter-list" id="p1-list"></div>
+        <button type="button" class="text-button" id="preview-1">Preview player 1 moves ↗</button>
         <label class="meta" for="p2-select" style="font-size:11px;font-weight:800;color:#708388;">PLAYER 2 / CPU</label>
         <div class="fighter-list" id="p2-list"></div>
+        <button type="button" class="text-button" id="preview-2">Preview player 2 moves ↗</button>
         <div class="pill-row" id="difficulty-row" role="group" aria-label="CPU difficulty">
           <button type="button" data-diff="easy">Easy</button>
           <button type="button" data-diff="normal" class="on">Normal</button>
@@ -166,6 +168,7 @@
       <div class="panel center" style="text-align:center;width:auto;padding:28px 40px;">
         <p class="eyebrow">FIGHT</p>
         <h2 id="countdown-num">3</h2>
+        <button id="cancel-load" class="text-button" type="button">Cancel</button>
       </div>
     </section>
 
@@ -191,6 +194,10 @@
       </div>
     </section>
   </main>
+  <dialog id="studio" aria-label="Motion Studio">
+    <button type="button" id="close-studio" class="text-button" autofocus>← Back to fighters</button>
+    <iframe id="studio-frame" title="Fighter motion preview"></iframe>
+  </dialog>
   <script type="module" src="js/arena-fight.js"></script>
 </body>
 </html>

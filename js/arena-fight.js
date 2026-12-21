@@ -537,16 +537,26 @@ import { arenaCast } from './arena-cast.js';
     fx.clear();
   }
 
-  async function spawnFighters() {
+  let loadVersion = 0;
+  let starting = false;
+  async function spawnFighters(version) {
     clearFighters();
-    const u1 = store.dojo.unlocked[p1Id] || [];
-    const u2 = store.dojo.unlocked[p2Id] || [];
-
-    p1 = await createFighter({ scene, fighterId: p1Id, side: 'p1', unlockedIds: u1, control: 'human' });
-    p2 = await createFighter({
-      scene, fighterId: p2Id, side: 'p2', unlockedIds: u2,
-      control: mode === 'pvp' ? 'human' : 'cpu'
+    // Stage both rigs offscreen. Cancelled requests must never join a later match.
+    const staging = new THREE.Group();
+    const load = (fighterId, side, control) => createFighter({
+      scene: staging, fighterId, side, control, unlockedIds: store.dojo.unlocked[fighterId] || []
     });
+    const pair = await Promise.allSettled([
+      load(p1Id, 'p1', 'human'), load(p2Id, 'p2', mode === 'pvp' ? 'human' : 'cpu')
+    ]);
+    const failed = pair.find(item => item.status === 'rejected');
+    if (version !== loadVersion || failed) {
+      for (const item of pair) if (item.status === 'fulfilled') disposeFighter(item.value, staging);
+      if (failed) throw failed.reason;
+      return;
+    }
+    [p1, p2] = pair.map(item => item.value);
+    scene.add(p1.model.root, p2.model.root);
     p1.model.setCamera?.(camera);
     p2.model.setCamera?.(camera);
     $('p1-name').textContent = p1.def.name;
@@ -574,13 +584,36 @@ import { arenaCast } from './arena-cast.js';
     }
   }
 
+  function cancelLoad() {
+    loadVersion++;
+    starting = false;
+    hide(countdown);
+    show(welcome);
+  }
+  $('cancel-load').onclick = cancelLoad;
+
   async function beginMatch() {
+    if (starting || running) return;
+    starting = true;
+    const version = ++loadVersion;
     audio.resume();
     audio.ui();
     hide(welcome); hide(roster); hide(dojo); hide(stagePick); hide(result); hide(pausedOverlay);
     $('countdown-num').textContent = '…';
     show(countdown);
-    await spawnFighters();
+    $('cancel-load').hidden = false;
+    try {
+      await spawnFighters(version);
+    } catch (error) {
+      if (version !== loadVersion) return;
+      console.error(error);
+      clearFighters();
+      cancelLoad();
+      setStatus('welcome-status', 'Fighters could not load. Check your connection and try again.', true);
+      return;
+    }
+    if (version !== loadVersion) return;
+    $('cancel-load').hidden = true;
     timeLeft = MATCH.ROUND_TIME;
     matchOver = false;
     paused = false;
@@ -600,11 +633,22 @@ import { arenaCast } from './arena-cast.js';
       await new Promise((r) => setTimeout(r, n === 'FIGHT' ? 500 : 700));
     }
     hide(countdown);
+    starting = false;
     running = true;
   }
 
   // ----- Events -----
   $('start-match').onclick = () => beginMatch();
+  const studio = $('studio');
+  for (const n of [1, 2]) {
+    $('preview-' + n).onclick = () => {
+      const hero = arenaCast[n === 1 ? p1Id : p2Id];
+      $('studio-frame').src = 'realm-cast.html?' + new URLSearchParams({hero, move: 'jab'});
+      studio.showModal();
+    };
+  }
+  $('close-studio').onclick = () => studio.close();
+  studio.onclose = () => $('studio-frame').removeAttribute('src');
   $('open-roster').onclick = () => {
     audio.resume(); audio.ui();
     hide(welcome); show(roster); renderUniverseFilters(); renderFighterLists(); setStatus('roster-status', '');
@@ -939,7 +983,7 @@ import { arenaCast } from './arena-cast.js';
       fx.update(dt, () => {});
     }
 
-    renderer.render(scene, camera);
+    if (!studio.open) renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
 

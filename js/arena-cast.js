@@ -8,9 +8,26 @@ export const arenaCast = {
   frieza:'vesper_lane', android18:'mira_sol'
 };
 
+// Keep only the last pair of downloads. Each fighter gets a fresh scene and mixer.
+const downloads = new Map();
+function fighterBytes(id) {
+  const url = new URL('../assets/realm/cast/'+arenaCast[id]+'.glb', import.meta.url);
+  let bytes = downloads.get(id);
+  if (!bytes) {
+    bytes = fetch(url, {signal: AbortSignal.timeout(20000)}).then(response => {
+      if (!response.ok) throw new Error(id+' HTTP '+response.status);
+      return response.arrayBuffer();
+    });
+    bytes.catch(() => { if (downloads.get(id) === bytes) downloads.delete(id); });
+  }
+  downloads.delete(id);
+  downloads.set(id, bytes);
+  if (downloads.size > 2) downloads.delete(downloads.keys().next().value);
+  return bytes;
+}
+
 export async function buildArenaModel(def) {
-  const {scene:body, animations} = await new GLTFLoader().loadAsync(
-    new URL('../assets/realm/cast/'+arenaCast[def.id]+'.glb', import.meta.url).href);
+  const {scene:body, animations} = await new GLTFLoader().parseAsync(await fighterBytes(def.id), '');
   const root = new T.Group();
   root.add(body);
   const height = new T.Box3().setFromObject(body,true).max.y;
