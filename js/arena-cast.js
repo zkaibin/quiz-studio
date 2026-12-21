@@ -4,14 +4,13 @@ import {GLTFLoader} from './vendor/three/GLTFLoader.js';
 
 export const arenaCast = {
   son_goku:'son_goku', nezha:'nezha',
-  goku:'ren_kai', vegeta:'kael_voss', gohan:'soren_vale', piccolo:'orin_quill',
-  trunks:'lior_ash', frieza:'vesper_lane', broly:'bram_holt', android18:'mira_sol',
-  krillin:'pim_reed', cell:'cinder_holt', majinbuu:'puff_marsh', android16:'holt_frame'
+  goku:'ren_kai', vegeta:'kael_voss', piccolo:'orin_quill',
+  frieza:'vesper_lane', android18:'mira_sol'
 };
 
 export async function buildArenaModel(def) {
   const {scene:body, animations} = await new GLTFLoader().loadAsync(
-    new URL('../assets/arena/'+arenaCast[def.id]+'.glb', import.meta.url).href);
+    new URL('../assets/realm/cast/'+arenaCast[def.id]+'.glb', import.meta.url).href);
   const root = new T.Group();
   root.add(body);
   const height = new T.Box3().setFromObject(body,true).max.y;

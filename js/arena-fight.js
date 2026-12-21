@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { FIGHTERS, UNIVERSES, getFighter, getSkill, allUnlockableFor, SPECIALS } from './arena-roster.js';
+import { FIGHTERS, UNIVERSES, getFighter, resolveFighterId, getSkill, allUnlockableFor, SPECIALS } from './arena-roster.js';
 import { createArenaWorld, STAGES } from './arena-world.js';
 import { createArenaFx } from './arena-fx.js';
 import { createArenaAudio } from './arena-audio.js';
@@ -39,12 +39,13 @@ import { arenaCast } from './arena-cast.js';
   setArenaSfx(audio);
   const store = createDojoStore();
 
-  let p1Id = 'goku';
-  let p2Id = 'vegeta';
+  const params = new URLSearchParams(location.search);
+  let p1Id = resolveFighterId(params.get('p1') || params.get('fighter') || params.get('hero'), 'goku');
+  let p2Id = resolveFighterId(params.get('p2'), 'vegeta');
   let mode = 'cpu'; // cpu | pvp
   let difficulty = 'normal';
   let universeFilter = 'all';
-  let dojoFighterId = 'goku';
+  let dojoFighterId = p1Id;
   let p1 = null;
   let p2 = null;
   let running = false;
@@ -944,8 +945,13 @@ import { arenaCast } from './arena-cast.js';
 
   // Boot
   store.ready.then(() => {
-    if (store.isOwned(store.dojo.selected)) p1Id = store.dojo.selected;
-    dojoFighterId = p1Id;
+    if (!params.get('p1') && !params.get('fighter') && !params.get('hero') && store.isOwned(store.dojo.selected)) {
+      p1Id = resolveFighterId(store.dojo.selected, 'goku');
+    } else {
+      p1Id = resolveFighterId(p1Id, 'goku');
+    }
+    p2Id = resolveFighterId(p2Id, 'vegeta');
+    dojoFighterId = resolveFighterId(p1Id, 'goku');
     previewNames();
     refreshPoints();
     if (store.loadError) {

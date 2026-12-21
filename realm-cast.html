@@ -34,7 +34,7 @@ list.push({name:'Pia Brook',id:'pia_brook'});
 for(const item of list) $('hero').add(new Option(item.name,item.id));
 function glbUrl(item){
  const custom=item.visual?.glb;
- if(custom) return custom;
+ if(custom && custom.startsWith('assets/realm/cast/')) return custom;
  return 'assets/realm/cast/'+item.id+'.glb';
 }
 const param=new URLSearchParams(location.search);
