@@ -1,11 +1,15 @@
 """Run from repo root with Python 3, numpy and scipy. Y up, faces +Z.
 Each pivot owns one vertex-colour mesh. Poses are baked locally, travel is game-driven.
 """
-import json, struct
+import argparse, json, struct
 from pathlib import Path
 from math import sin, cos, pi
 import numpy as np
 from scipy.spatial.transform import Rotation
+
+parser = argparse.ArgumentParser(description='Bake Realm Quest cast GLBs.')
+parser.add_argument('--only', default='', help='build one cast id, for example ren_kai')
+opt = parser.parse_args()
 
 out = Path('assets/realm/cast')
 out.mkdir(exist_ok=True)
@@ -194,9 +198,15 @@ def sculpt(hero):
         stack(ink,(-.084,.072,.074),(-.205,.051,.055))
         stack(wraps,(-.102,.071,.074),(-.19,.057,.061))
         stack(gold,(-.121,.07,.074),(-.135,.069,.073))
-        oval(skin,0,-.245,0,.068,.08,.066)
-        oval(skin,.048 if side=='L' else -.048,-.224,.042,.028,.049,.026)
-        for i in range(4):oval(skin,(i-1.5)*.027,-.267,.042,.019,.041,.027,6)
+        if key=='ren_kai':
+            # Closed fist on the same wrist pivot. Other heroes keep the open palm.
+            oval(skin,0,-.238,.008,.06,.066,.056)
+            oval(skin,0,-.272,.028,.056,.032,.038,8)
+            oval(skin,.038 if side=='L' else -.038,-.228,.034,.02,.028,.018)
+        else:
+            oval(skin,0,-.245,0,.068,.08,.066)
+            oval(skin,.048 if side=='L' else -.048,-.224,.042,.028,.049,.026)
+            for i in range(4):oval(skin,(i-1.5)*.027,-.267,.042,.019,.041,.027,6)
         joint(side+'Leg','Hips',[(-1 if side=='L' else 1)*.101,-.077,0])
         stack(pants,(.069,.091,.098),(-.07,.121,.133),(-.217,.124,.124),(-.28,.097,.102),
               (-.313,.112,.108),(-.399,.076,.078))
@@ -275,9 +285,126 @@ def pose(move,t):
             rot[side+name]=val
     return rot,[0,y,0]
 
-def animation(name,seconds):
+# Martial clips for the 14-joint rig. Shared by id so a later cast-wide rollout
+# is one call site. Only ren_kai uses them in this pilot.
+MARTIAL = {'idle','guard','block','punch','jab','cross','kick','frontkick','roundhouse','hit','hitreact'}
+
+def _smooth(u):
+    u=0 if u<0 else 1 if u>1 else u
+    return u*u*(3-2*u)
+
+def _mix(a,b,u):
+    u=_smooth(u)
+    out={}
+    for key,val in a.items():
+        other=b[key]
+        if isinstance(val,list):
+            out[key]=[val[i]+(other[i]-val[i])*u for i in range(3)]
+        else:
+            out[key]=val+(other-val)*u
+    return out
+
+def _keys(stops,t):
+    if t<=stops[0][0]: return stops[0][1]
+    for (t0,p0),(t1,p1) in zip(stops,stops[1:]):
+        if t<=t1:
+            return _mix(p0,p1,(t-t0)/max(1e-6,t1-t0))
+    return stops[-1][1]
+
+def _stance(breath=0, tight=0):
+    # Orthodox guard: left side forward, hips turned about 30 degrees.
+    b=breath
+    return dict(
+        y=.952+.008*b,
+        Hips=[3, 30+tight*2, 0],
+        Chest=[8+tight*2+b*1.4, 7, 0],
+        Head=[-4-b, -14, 0],
+        LArm=[-64, 30, 6], LElbow=[-126, 0, 0],
+        RArm=[-76, -36, -30], RElbow=[-104, 0, 0],
+        LLeg=[-18, 8, -5], LShin=[34, 0, 0], LFoot=[-15, -8, 0],
+        RLeg=[2, -18, 12], RShin=[18, 0, 0], RFoot=[-8, 28, 0],
+    )
+
+def martial_pose(move,t):
+    wave=sin(2*pi*t)
+    base=_stance(wave if move in ('idle','guard') else 0, 1 if move in ('guard','block') else 0)
+    if move=='idle':
+        pose=base
+        pose['Hips']=[3, 30+wave*2.2, wave*1.5]
+        pose['y']=.952+.01*wave
+    elif move=='guard':
+        pose=base
+        pose['LElbow']=[-132,0,0]; pose['RElbow']=[-112,0,0]
+    elif move=='block':
+        brace=_stance(0, 1)
+        brace.update(y=.938, Chest=[14, 4, 0], Head=[-8, -8, 0],
+            LArm=[-70, 22, 10], LElbow=[-136, 0, 0],
+            RArm=[-74, -24, -18], RElbow=[-128, 0, 0],
+            LShin=[42, 0, 0], RShin=[40, 0, 0])
+        pose=_mix(base, brace, sin(min(1,t*1.4)*pi) if t<0.72 else _smooth((1-t)/0.28))
+        if t>=0.72: pose=_mix(brace, _stance(), (t-0.72)/0.28)
+    elif move in ('jab','punch','cross'):
+        lead=move!='cross'
+        chamber=_stance()
+        extend=_stance()
+        if lead:
+            chamber.update(Hips=[4, 34, 0], Chest=[8, 12, 0],
+                LArm=[-48, 24, 10], LElbow=[-138, 0, 0])
+            extend.update(y=.948, Hips=[2, 16, 0], Chest=[6, -6, 0], Head=[-2, 4, 0],
+                LArm=[-92, 8, 4], LElbow=[-18, 0, 0],
+                RArm=[-74, -28, -22], RElbow=[-118, 0, 0],
+                RFoot=[-10, 8, 0], RLeg=[6, -8, 10])
+        else:
+            chamber.update(Hips=[4, 38, -2], Chest=[9, 16, 0],
+                RArm=[-58, -20, -16], RElbow=[-132, 0, 0])
+            extend.update(y=.946, Hips=[1, -4, 0], Chest=[5, -18, 0], Head=[-2, 10, 0],
+                RArm=[-94, -4, -6], RElbow=[-14, 0, 0],
+                LArm=[-68, 24, 8], LElbow=[-128, 0, 0],
+                RFoot=[-8, -6, 0], RLeg=[4, -4, 8], LLeg=[-14, 4, -4])
+        pose=_keys([(0, base),(0.16, chamber),(0.40, extend),(0.58, extend),(1, base)], t)
+    elif move in ('kick','frontkick'):
+        chamber=_stance()
+        chamber.update(y=.94, Chest=[10, 10, 0],
+            RLeg=[-88, 0, 6], RShin=[124, 0, 0], RFoot=[12, 0, 0],
+            LLeg=[-8, 4, -4], LShin=[28, 0, 0], LFoot=[-12, -4, 0])
+        extend=_stance()
+        extend.update(y=.95, Hips=[-4, 18, 0], Chest=[4, 8, -4],
+            RLeg=[-96, 0, 4], RShin=[10, 0, 0], RFoot=[-16, 0, 0],
+            LLeg=[-6, 2, -3], LShin=[24, 0, 0],
+            LArm=[-66, 26, 8], RArm=[-74, -30, -24])
+        pose=_keys([(0, base),(0.22, chamber),(0.46, extend),(0.64, chamber),(1, base)], t)
+    elif move=='roundhouse':
+        chamber=_stance()
+        chamber.update(y=.938, Hips=[2, 22, 0], Chest=[8, 14, 0],
+            RLeg=[-74, 0, -22], RShin=[122, 0, 0], RFoot=[8, -10, 0],
+            LLeg=[-10, 6, -6], LShin=[30, 0, 0])
+        extend=_stance()
+        extend.update(y=.948, Hips=[-2, 78, 0], Chest=[-6, 52, 10], Head=[-4, -28, 0],
+            RLeg=[-12, 0, -82], RShin=[8, 0, 0], RFoot=[-8, -16, 0],
+            LLeg=[-4, 8, -8], LShin=[26, 0, 0], LFoot=[-10, 18, 0],
+            LArm=[-68, 22, 8], LElbow=[-124, 0, 0],
+            RArm=[-72, -26, -20], RElbow=[-116, 0, 0])
+        pose=_keys([(0, base),(0.20, chamber),(0.46, extend),(0.66, chamber),(1, base)], t)
+    elif move in ('hit','hitreact'):
+        recoil=_stance()
+        recoil.update(y=.94, Hips=[-8, 18, -6], Chest=[-16, 8, -10], Head=[16, 12, 0],
+            LArm=[-40, 16, -8], LElbow=[-90, 0, 0],
+            RArm=[-36, -12, 16], RElbow=[-80, 0, 0],
+            LShin=[40, 0, 0], RShin=[38, 0, 0])
+        pose=_keys([(0, base),(0.28, recoil),(0.55, recoil),(1, base)], t)
+    else:
+        pose=base
+    y=pose.pop('y')
+    return pose,[0,y,0]
+
+def pose_for(hero_id, move, t):
+    if hero_id=='ren_kai' and move in MARTIAL:
+        return martial_pose(move, t)
+    return pose(move, t)
+
+def animation(name,seconds,hero_id=''):
     times=np.linspace(0,1,25)
-    frames=[pose(name,t) for t in times]
+    frames=[pose_for(hero_id,name,t) for t in times]
     timeline=accessor(times*seconds)
     samplers=[];channels=[]
     def track(node,path,values):
@@ -310,10 +437,14 @@ def chibi_head(hero):
     meshes.append(dict(primitives=[dict(attributes=attrs,indices=accessor(remap[indices],'H'),material=0)]))
     return points[:,1].max()
 
+built=0
 for hero in cast:
     # Shared Arena heroes are built by build-duo.py, with the same animation rig.
     if hero['visual'].get('glb','').startswith('assets/arena/'):
         continue
+    if opt.only and hero['id']!=opt.only:
+        continue
+    built+=1
     views=[];buf=bytearray();nodes=[];ids={};meshes=[];acc=[];pieces={}
     sculpt(hero)
     chibi=hero['id'].startswith('chibi_')
@@ -336,7 +467,7 @@ for hero in cast:
         nodes[ids[name]]['extras']=masks
         nodes[ids[name]]['mesh']=len(meshes)
         meshes.append(dict(primitives=[dict(attributes=dict(POSITION=p,COLOR_0=color),material=0)]))
-    clips=[animation(k,d) for k,d in durations.items()]
+    clips=[animation(k,d,hero['id']) for k,d in durations.items()]
     height=hero['visual']['height']
     scale=height/(2.258 if hero['visual']['hairStyle']=='spiky' else 2.14)
     if chibi:
@@ -351,3 +482,6 @@ for hero in cast:
     path=out/(hero['id']+'.glb')
     path.write_bytes(struct.pack('<4sIII4s',b'glTF',2,len(raw)+len(buf)+28,len(raw),b'JSON')+
                      raw+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
+    print('wrote', path)
+if opt.only and not built:
+    raise SystemExit('no cast id '+opt.only)
