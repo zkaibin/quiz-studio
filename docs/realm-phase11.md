@@ -2,7 +2,7 @@
 
 Use Missions after the tutorial. Press N to open the map when outdoors. Pick a landmark to track or use fast travel for a discovered stop. Tracking is temporary. Resume mission clears the pin.
 
-World settings has separate music and ambience volumes. Music defaults to 26 and ambience to 18 so action sound effects stay forward. A saved slider value, including mute at zero, is kept. The five scores cover town, coast, grove, mountain and cave regions. Ambience responds to region and storms. These settings leave action sound effects unchanged.
+World settings has separate music and ambience volumes. Music defaults to 25 and ambience to 20 so action sound effects stay forward. A saved slider value, including mute at zero, is kept. The five scores cover town, coast, grove, mountain and cave regions. Ambience responds to region and storms. These settings leave action sound effects unchanged.
 
 World events appear near the capital avenue, the western dock or Coral Quay. From World settings, start an event there, end it or disable future events. Catch a turquoise spirit for 10 XP or gather three stars for 15 XP. Each event lasts 60 seconds of active outdoor play. Leaving the area ends it without penalty. Manual starts have a 60 second cooldown.
 

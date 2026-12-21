@@ -2,8 +2,8 @@ import {createScore} from './realm-soundscape.js';
 // Procedural Realm Quest audio. Combat cues are layered Web Audio graphs —
 // no sample files — with a limiter so stacked hits stay clean.
 
-export const DEFAULT_MUSIC = 26;
-export const DEFAULT_AMBIENCE = 18;
+export const DEFAULT_MUSIC = 25;
+export const DEFAULT_AMBIENCE = 20;
 
 let ctx = null;
 let master = null;
