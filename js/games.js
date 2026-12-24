@@ -1845,10 +1845,123 @@ const stickFightCharacters = {
     }
 };
 
+const stickFightCast = {
+    goku: 'ren_kai',
+    vegeta: 'kael_voss',
+    piccolo: 'orin_quill',
+    frieza: 'vesper_lane',
+    android18: 'mira_sol'
+};
+
+function stickFightPortraitUrl(characterKey) {
+    const castId = stickFightCast[characterKey];
+    return castId ? `assets/arena/${castId}.webp` : '';
+}
+
 function getStickFightCharacterOptions(selectedKey) {
     return Object.entries(stickFightCharacters)
         .map(([key, character]) => `<option value="${key}"${key === selectedKey ? ' selected' : ''}>${character.name}</option>`)
         .join('');
+}
+
+function stickFightWants3D(mode) {
+    if (mode === 'stick') return false;
+    if (mode === '3d') return true;
+    const memory = navigator.deviceMemory;
+    const cores = navigator.hardwareConcurrency;
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+    if (memory && memory <= 2) return false;
+    if (cores && cores <= 2 && coarse) return false;
+    try {
+        const probe = document.createElement('canvas');
+        return !!(probe.getContext('webgl') || probe.getContext('experimental-webgl'));
+    } catch {
+        return false;
+    }
+}
+
+function stickFight3DSnapshot() {
+    return {
+        roundActive: stickFightState.roundActive,
+        winnerId: stickFightState.winnerId,
+        loserId: stickFightState.loserId,
+        groundY: stickFightConfig.groundY,
+        fighters: stickFightState.fighters.map(fighter => {
+            const attack = getStickFightAttackDefinition(fighter.attackType);
+            return {
+                id: fighter.id,
+                characterKey: fighter.characterKey,
+                x: fighter.x,
+                y: fighter.y,
+                vx: fighter.vx,
+                facing: fighter.facing,
+                attackType: fighter.attackType,
+                attackTimer: fighter.attackTimer,
+                attackDuration: attack?.timer || 0,
+                projectile: !!attack?.projectile,
+                hitFlash: fighter.hitFlash,
+                shielding: fighter.shielding
+            };
+        })
+    };
+}
+
+async function ensureStickFight3D() {
+    if (!stickFightState) return null;
+    if (stickFightState.view3d) return stickFightState.view3d;
+    if (stickFightState.view3dLoading) return stickFightState.view3dLoading;
+    stickFightState.view3dLoading = import('./stickfight-3d.js?v=1').then(async mod => {
+        if (!stickFightState) return null;
+        if (!mod.canUseWebGL()) throw new Error('WebGL unavailable');
+        const view = mod.createStickFight3D(stickFightState.arena, stickFightState.canvas);
+        stickFightState.view3d = view;
+        await view.syncSelections(stickFightState.characterSelections);
+        if (stickFightState) {
+            stickFightState.use3d = true;
+            resizeStickFightCanvas();
+        }
+        return view;
+    }).catch(error => {
+        console.warn('Stick Man Fighter 3D mode unavailable; using stick figures.', error);
+        if (stickFightState) {
+            stickFightState.use3d = false;
+            stickFightState.renderMode = 'stick';
+            stickFightState.view3dLoading = null;
+            setStickFightStatus('3D fighters could not load, so stick figures are on.');
+            syncStickFightUi();
+            drawStickFight();
+        }
+        return null;
+    });
+    return stickFightState.view3dLoading;
+}
+
+function disposeStickFight3D() {
+    if (!stickFightState?.view3d) return;
+    stickFightState.view3d.dispose();
+    stickFightState.view3d = null;
+    stickFightState.view3dLoading = null;
+    stickFightState.use3d = false;
+}
+
+function setStickFightRenderMode(mode) {
+    if (!stickFightState || !['auto', 'stick', '3d'].includes(mode)) return;
+    stickFightState.renderMode = mode;
+    localStorage.setItem('stickfight-render', mode);
+    const wants3d = stickFightWants3D(mode);
+    if (!wants3d) {
+        disposeStickFight3D();
+        syncStickFightUi();
+        drawStickFight();
+        return;
+    }
+    syncStickFightUi();
+    setStickFightStatus('Loading 3D fighters…');
+    ensureStickFight3D().then(view => {
+        if (!stickFightState || !view) return;
+        setStickFightStatus(stickFightState.roundActive ? stickFightState.statusText || 'Fight!' : 'Pick a mode and start the match.');
+        drawStickFight();
+    });
 }
 
 const stickFightAttackConfig = {
@@ -2055,10 +2168,18 @@ function initStickFight() {
                     <button class="btn mode-btn active" id="stickfight-p2-cpu" onclick="setStickFightControl('p2', 'cpu')">CPU</button>
                 </div>
                 <div class="stickfight-character-group">
+                    <img class="stickfight-portrait" id="stickfight-p1-portrait" alt="" width="44" height="44" hidden>
                     <label for="stickfight-p1-character">P1 Fighter</label>
                     <select id="stickfight-p1-character" onchange="setStickFightCharacter('p1', this.value)">${getStickFightCharacterOptions('goku')}</select>
+                    <img class="stickfight-portrait" id="stickfight-p2-portrait" alt="" width="44" height="44" hidden>
                     <label for="stickfight-p2-character">P2 Fighter</label>
                     <select id="stickfight-p2-character" onchange="setStickFightCharacter('p2', this.value)">${getStickFightCharacterOptions('vegeta')}</select>
+                </div>
+                <div class="stickfight-mode-group" id="stickfight-render-group">
+                    <span class="stickfight-difficulty-label">Fighters</span>
+                    <button class="btn mode-btn" id="stickfight-render-auto" onclick="setStickFightRenderMode('auto')">Auto</button>
+                    <button class="btn mode-btn" id="stickfight-render-3d" onclick="setStickFightRenderMode('3d')">3D fighters</button>
+                    <button class="btn mode-btn" id="stickfight-render-stick" onclick="setStickFightRenderMode('stick')">Stick figures</button>
                 </div>
                 <div class="stickfight-difficulty-group" id="stickfight-difficulty-group">
                     <span class="stickfight-difficulty-label">CPU Level</span>
@@ -2168,7 +2289,12 @@ function initStickFight() {
         gestureMoveTimeout: null,
         touchGesture: null,
         pseudoFullscreen: false,
-        renderScale: { x: 1, y: 1 }
+        renderScale: { x: 1, y: 1 },
+        renderMode: localStorage.getItem('stickfight-render') || 'auto',
+        use3d: false,
+        view3d: null,
+        view3dLoading: null,
+        statusText: ''
     };
 
     stickFightState.keydown = handleStickFightKeyDown;
@@ -2182,6 +2308,9 @@ function initStickFight() {
     syncStickFightUi();
     setStickFightMode('single');
     resizeStickFightCanvas();
+    if (stickFightWants3D(stickFightState.renderMode)) {
+        setStickFightRenderMode(stickFightState.renderMode);
+    }
 }
 
 function shouldEnableStickFightMobileMode() {
@@ -2238,6 +2367,9 @@ function setStickFightCharacter(playerId, characterKey) {
     stickFightState.characterSelections[playerId] = characterKey;
     syncStickFightUi();
     prepareStickFightRound();
+    if (stickFightState.view3d) {
+        stickFightState.view3d.syncSelections(stickFightState.characterSelections).then(() => drawStickFight());
+    }
 }
 
 function isStickFightCpu(playerId) {
@@ -2420,6 +2552,20 @@ function syncStickFightUi() {
     if (p2Cpu) p2Cpu.classList.toggle('active', isStickFightCpu('p2'));
     if (p1CharacterSelect) p1CharacterSelect.value = stickFightState.characterSelections.p1;
     if (p2CharacterSelect) p2CharacterSelect.value = stickFightState.characterSelections.p2;
+    [['p1', 'stickfight-p1-portrait'], ['p2', 'stickfight-p2-portrait']].forEach(([playerId, imageId]) => {
+        const image = document.getElementById(imageId);
+        if (!image) return;
+        const url = stickFightPortraitUrl(stickFightState.characterSelections[playerId]);
+        image.hidden = !url;
+        if (url && image.getAttribute('src') !== url) {
+            image.onerror = () => { image.hidden = true; };
+            image.src = url;
+        }
+    });
+    ['auto', '3d', 'stick'].forEach(mode => {
+        const button = document.getElementById(`stickfight-render-${mode}`);
+        if (button) button.classList.toggle('active', stickFightState.renderMode === mode);
+    });
 
     if (mobilePanel) {
         mobilePanel.classList.toggle('active', !!stickFightState.mobileMode);
@@ -2881,6 +3027,7 @@ function spawnStickFightEnergyPopup(fighter, amount) {
 }
 
 function setStickFightStatus(message) {
+    if (stickFightState) stickFightState.statusText = message;
     const status = document.getElementById('stickfight-status');
     if (status) status.textContent = message;
 }
@@ -2900,8 +3047,13 @@ function drawStickFight() {
     if (!stickFightState.fighters.length) return;
     stickFightState.projectiles.forEach(drawStickFightProjectile);
     stickFightState.effects.forEach(drawStickFightEffect);
-    stickFightState.fighters.forEach(drawStickFighter);
+    const view = stickFightState.use3d ? stickFightState.view3d : null;
+    stickFightState.fighters.forEach(fighter => {
+        if (view?.hasModel(fighter.id)) return;
+        drawStickFighter(fighter);
+    });
     drawStickFightResultOverlay();
+    if (view) view.render(stickFight3DSnapshot());
 }
 
 function drawStickFightBackdrop() {
@@ -3496,6 +3648,7 @@ function stopStickFight() {
     window.stickFightInterval = null;
     document.getElementById('modal-stickfight')?.classList.remove('stickfight-match-active');
     document.body.classList.remove('stickfight-phone-match');
+    disposeStickFight3D();
     stickFightState = null;
 }
 
@@ -3636,6 +3789,7 @@ function resizeStickFightCanvas() {
         x: stickFightState.canvas.width / stickFightConfig.width,
         y: stickFightState.canvas.height / stickFightConfig.height
     };
+    stickFightState.view3d?.resize();
     drawStickFight();
 }
 

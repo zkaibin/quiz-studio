@@ -694,6 +694,28 @@
             aspect-ratio: 9 / 4;
         }
 
+        .stickfight-3d-canvas {
+            position: absolute;
+            margin: 0;
+            border: 0;
+            aspect-ratio: auto;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .stickfight-portrait {
+            width: 44px;
+            height: 44px;
+            object-fit: cover;
+            border-radius: 12px;
+            border: 2px solid #cbd5e1;
+            background: #e2e8f0;
+        }
+
+        .stickfight-portrait[hidden] {
+            display: none !important;
+        }
+
         body.stickfight-fullscreen-active {
             overflow: hidden;
         }
@@ -1049,6 +1071,34 @@
             margin: 8px;
         }
 
+        @media (min-width: 901px) and (min-height: 501px) {
+            #modal-stickfight .modal-content {
+                max-width: 860px;
+                max-height: 96vh;
+                padding: 16px 22px 14px;
+            }
+            #modal-stickfight .game-title {
+                margin: 0;
+                font-size: 1.45em;
+            }
+            #modal-stickfight .game-subtitle {
+                margin: 2px 0 6px;
+            }
+            #modal-stickfight .stickfight-shell {
+                gap: 8px;
+            }
+            #modal-stickfight .stickfight-toolbar {
+                gap: 8px;
+            }
+            #modal-stickfight .fighter-panel {
+                padding: 8px 10px;
+            }
+            #modal-stickfight .stickfight-control-card {
+                padding: 8px 10px;
+                font-size: 0.82em;
+            }
+        }
+
         @media (max-width: 768px) {
             .header h1 { font-size: 2em; }
             .modal-content { padding: 25px; }
@@ -1166,6 +1216,10 @@
             #modal-stickfight.stickfight-match-active .stickfight-canvas {
                 width: auto;
                 max-width: 100%;
+                max-height: 100%;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-3d-canvas {
                 max-height: 100%;
             }
 
@@ -1412,7 +1466,7 @@
     <script src="js/game-sfx.js?v=1"></script>
     <script src="js/rewards.js?v=20"></script>
     <script src="js/game-learning.js?v=1"></script>
-    <script src="js/games.js?v=6"></script>
+    <script src="js/games.js?v=7"></script>
     <script type="module" src="js/firebase-config.js"></script>
     <script src="js/nav-auth.js?v=2"></script>
     <script src="js/site-shell.js?v=20"></script>
