@@ -4573,6 +4573,7 @@ let chengyuScore, chengyuTotal, chengyuCurrentIndex, chengyuAnswered;
 const CHENGYU_QUIZ_SIZE = 20;
 let chengyuLibraryCache = null;
 let chengyuActiveCategory = 'all';
+let chengyuShowEnglish = false;
 
 const CHENGYU_CATEGORY_META = {
     all: { label: '全部 All' },
@@ -4604,7 +4605,8 @@ function normalizeChengyuEntry(entry) {
         emoji: entry.emoji || '📚',
         meaning: entry.meaning || fallbackLabel,
         meaning_cn: entry.meaning_cn || fallbackLabelCn,
-        story: entry.story || `${entry.chengyu}：${entry.meaning_cn || fallbackLabelCn}`
+        story: entry.story || `${entry.chengyu}：${entry.meaning_cn || fallbackLabelCn}`,
+        story_en: entry.story_en || ''
     };
     const explicitCategory = normalizeChengyuCategory(entry.category);
     return {
@@ -4713,7 +4715,12 @@ async function initChengyu() {
             .cy-opt-btn.cy-correct { background:#10b981 !important; color:white !important; border-color:#10b981 !important; }
             .cy-opt-btn.cy-wrong { background:#ef4444 !important; color:white !important; border-color:#ef4444 !important; }
             .cy-status { text-align:center; font-size:1em; font-weight:600; min-height:24px; margin-bottom:6px; }
-            .cy-story { text-align:center; font-size:0.88em; color:#7f8c8d; font-style:italic; min-height:20px; margin-bottom:10px; padding:0 8px; }
+            .cy-story { text-align:left; font-size:0.9em; color:#475569; min-height:20px; margin:10px 0; padding:12px; background:#fff7ed; border-radius:12px; line-height:1.5; }
+            .cy-learn { display:none; }
+            .cy-learn.visible { display:block; }
+            .cy-learn p { margin:0 0 6px; }
+            .cy-toggle { padding:10px 14px; font-size:0.9em; }
+            .cy-opt-btn { min-height:44px; }
             .cy-next-btn { display:block; margin:0 auto; }
             .cy-toolbar { display:flex; justify-content:center; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
             .cy-filter-label { font-size:0.95em; color:#555; font-weight:600; }
@@ -4731,7 +4738,8 @@ async function initChengyu() {
                 <option value="intermediate">${CHENGYU_CATEGORY_META.intermediate.label}</option>
                 <option value="advanced">${CHENGYU_CATEGORY_META.advanced.label}</option>
             </select>
-            <button class="btn cy-filter-btn" onclick="startChengyuRound()">随机新题 New 20</button>
+            <button class="btn cy-filter-btn" type="button" onclick="startChengyuRound()">随机新题 New 20</button>
+            <button class="btn cy-toggle" type="button" id="cy-english-toggle" aria-pressed="false" onclick="toggleChengyuEnglish()">显示英文 Show English</button>
         </div>
         <div id="cy-empty" class="cy-empty" style="display:none;"></div>
         <div id="cy-main-panel">
@@ -4745,7 +4753,7 @@ async function initChengyu() {
             </div>
             <div class="cy-options" id="cy-options"></div>
             <div class="cy-status" id="cy-status"></div>
-            <div class="cy-story" id="cy-story"></div>
+            <div class="cy-story cy-learn" id="cy-story" aria-live="polite"></div>
             <button class="btn cy-next-btn" id="cy-next-btn" style="display:none;" onclick="nextChengyuQuestion()">下一题 Next ➡️</button>
         </div>
     `;
@@ -4768,14 +4776,25 @@ function renderChengyuQuestion() {
     document.getElementById('cy-characters').textContent = item.chengyu;
     document.getElementById('cy-pinyin').textContent = item.pinyin;
     document.getElementById('cy-status').textContent = '';
-    document.getElementById('cy-story').textContent = '';
+    const storyEl = document.getElementById('cy-story');
+    storyEl.replaceChildren();
+    storyEl.classList.remove('visible');
     const nextBtn = document.getElementById('cy-next-btn');
     if (nextBtn) nextBtn.style.display = 'none';
+    syncChengyuEnglishToggle();
 
-    // Build 4 options: the correct answer + 3 random wrong answers
+    // Wrong answers use other idioms' whole meanings, in the same language as the question options.
     const optionPool = (window._chengyuPool && window._chengyuPool.length >= 4) ? window._chengyuPool : queue;
-    const wrongPool = optionPool.filter(entry => entry.chengyu !== item.chengyu);
-    const wrongs = shuffleCopy(wrongPool).slice(0, 3);
+    const correctText = chengyuOptionText(item);
+    const wrongPool = optionPool.filter(entry => entry.chengyu !== item.chengyu && chengyuOptionText(entry) !== correctText);
+    const wrongs = [];
+    const used = new Set([correctText]);
+    shuffleCopy(wrongPool).forEach(entry => {
+        const text = chengyuOptionText(entry);
+        if (wrongs.length >= 3 || used.has(text)) return;
+        used.add(text);
+        wrongs.push(entry);
+    });
     const options = shuffleCopy([item, ...wrongs]);
 
     const optionsEl = document.getElementById('cy-options');
@@ -4783,14 +4802,32 @@ function renderChengyuQuestion() {
     options.forEach(opt => {
         const btn = document.createElement('button');
         btn.className = 'cy-opt-btn';
+        btn.type = 'button';
         btn.dataset.chengyu = opt.chengyu;
-        btn.innerHTML = `${opt.meaning}<br><small style="font-weight:400;color:inherit;opacity:0.85">${opt.meaning_cn}</small>`;
-        btn.onclick = () => answerChengyu(opt.chengyu, btn, item.chengyu, item.story);
+        btn.textContent = chengyuOptionText(opt);
+        btn.onclick = () => answerChengyu(opt.chengyu, btn, item);
         optionsEl.appendChild(btn);
     });
 }
 
-function answerChengyu(chosen, btn, correct, story) {
+function chengyuOptionText(entry) {
+    return chengyuShowEnglish ? entry.meaning : entry.meaning_cn;
+}
+
+function syncChengyuEnglishToggle() {
+    const toggle = document.getElementById('cy-english-toggle');
+    if (!toggle) return;
+    toggle.setAttribute('aria-pressed', chengyuShowEnglish ? 'true' : 'false');
+    toggle.textContent = chengyuShowEnglish ? '显示中文 Show Chinese' : '显示英文 Show English';
+}
+
+function toggleChengyuEnglish() {
+    chengyuShowEnglish = !chengyuShowEnglish;
+    syncChengyuEnglishToggle();
+    if (!chengyuAnswered) renderChengyuQuestion();
+}
+
+function answerChengyu(chosen, btn, item) {
     if (chengyuAnswered) return;
     chengyuAnswered = true;
     chengyuTotal++;
@@ -4800,7 +4837,7 @@ function answerChengyu(chosen, btn, correct, story) {
     const optionsEl = document.getElementById('cy-options');
     optionsEl.querySelectorAll('.cy-opt-btn').forEach(b => { b.disabled = true; });
 
-    if (chosen === correct) {
+    if (chosen === item.chengyu) {
         btn.classList.add('cy-correct');
         chengyuScore++;
         document.getElementById('cy-score').textContent = `得分 Score: ${chengyuScore}`;
@@ -4808,16 +4845,27 @@ function answerChengyu(chosen, btn, correct, story) {
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('cy-wrong');
-        const correctItem = window._chengyuQueue.find(c => c.chengyu === correct);
         optionsEl.querySelectorAll('.cy-opt-btn').forEach(b => {
-            if (b.dataset.chengyu === correct) b.classList.add('cy-correct');
+            if (b.dataset.chengyu === item.chengyu) b.classList.add('cy-correct');
         });
-        const correctMeaning = correctItem ? ` — ${correctItem.meaning}` : '';
-        statusEl.textContent = `❌ 答错了！The answer was: ${correct}${correctMeaning}`;
+        statusEl.textContent = `❌ 答错了！The answer was: ${item.chengyu}`;
         statusEl.style.color = '#ef4444';
     }
 
-    storyEl.textContent = `📖 ${story}`;
+    storyEl.replaceChildren();
+    const lines = [
+        `拼音 Pinyin: ${item.pinyin}`,
+        `意思 Meaning: ${item.meaning_cn}`,
+        `English: ${item.meaning}`,
+        `故事 Story: ${item.story}`,
+    ];
+    if (item.story_en) lines.push(item.story_en);
+    lines.forEach(text => {
+        const line = document.createElement('p');
+        line.textContent = text;
+        storyEl.appendChild(line);
+    });
+    storyEl.classList.add('visible');
 
     const nextBtn = document.getElementById('cy-next-btn');
     if (nextBtn) {
