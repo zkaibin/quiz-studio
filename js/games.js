@@ -21,6 +21,17 @@ function playGameSfx(name, arg) {
     if (window.GameSfx) window.GameSfx.play(name, arg);
 }
 
+function learningRewardHtml(score, total) {
+    if (!window.GameLearning) return '';
+    const requested = window.GameLearning.pointsForScore(score, Math.max(total, 1));
+    const result = window.GameLearning.awardGamePoints(Math.min(requested, 10));
+    return `<p class="reward-note">${window.GameLearning.rewardSummary(result)}</p>`;
+}
+
+function reviewMissedButton(game, starter) {
+    return window.GameLearning ? window.GameLearning.reviewButton(game, starter) : '';
+}
+
 function shuffleCopy(list, random = Math.random) {
     const arr = Array.isArray(list) ? list.slice() : [...list];
     for (let i = arr.length - 1; i > 0; i--) {
@@ -124,6 +135,7 @@ function cleanupGame(gameId) {
 
 // ============= TIC-TAC-TOE =============
 let tttBoard, tttPlayer, tttActive, tttVsCpu = true, tttCpuThinking = false;
+let tttCpuLevel = localStorage.getItem('ttt-cpu-level') || 'normal';
 
 function initTicTacToe() {
     tttBoard = Array(9).fill(null);
@@ -137,6 +149,15 @@ function initTicTacToe() {
         <div style="text-align:center; margin-bottom:12px;">
             <label style="margin-right:14px; cursor:pointer;"><input type="radio" name="ttt-mode" value="cpu" ${tttVsCpu ? 'checked' : ''} onchange="setTttMode(true)"> vs Computer</label>
             <label style="cursor:pointer;"><input type="radio" name="ttt-mode" value="hotseat" ${!tttVsCpu ? 'checked' : ''} onchange="setTttMode(false)"> 2 Players</label>
+        </div>
+        <div style="text-align:center; margin-bottom:12px;">
+            <label>CPU
+                <select id="ttt-cpu-level" onchange="setTttCpuLevel(this.value)">
+                    <option value="easy" ${tttCpuLevel === 'easy' ? 'selected' : ''}>Easy</option>
+                    <option value="normal" ${tttCpuLevel === 'normal' ? 'selected' : ''}>Normal</option>
+                    <option value="hard" ${tttCpuLevel === 'hard' ? 'selected' : ''}>Hard</option>
+                </select>
+            </label>
         </div>
         <div class="status-text" id="ttt-status">${tttVsCpu ? 'Your turn (X)' : "Player X's turn"}</div>
         <div class="ttt-board" id="ttt-board"></div>
@@ -163,6 +184,11 @@ function setTttMode(vsCpu) {
     tttVsCpu = !!vsCpu;
     localStorage.setItem('ttt-vs-cpu', tttVsCpu ? '1' : '0');
     resetTicTacToe();
+}
+
+function setTttCpuLevel(level) {
+    tttCpuLevel = ['easy', 'normal', 'hard'].includes(level) ? level : 'normal';
+    localStorage.setItem('ttt-cpu-level', tttCpuLevel);
 }
 
 function tttApplyMove(index, player) {
@@ -205,6 +231,8 @@ function tttFinishIfNeeded(player) {
 
 function tttBestCpuMove() {
     const empties = tttBoard.map((v, i) => (v ? null : i)).filter(v => v !== null);
+    if (tttCpuLevel === 'easy') return empties[Math.floor(Math.random() * empties.length)];
+    if (tttCpuLevel === 'normal' && Math.random() < 0.45) return empties[Math.floor(Math.random() * empties.length)];
     for (const i of empties) {
         tttBoard[i] = 'O';
         if (checkTTTWin()) { tttBoard[i] = null; return i; }
@@ -363,8 +391,16 @@ function shuffleMemoryDeck(items) {
     return deck;
 }
 
+let memoryPairCount = parseInt(localStorage.getItem('memory-pairs') || '8', 10);
+
+function setMemoryPairs(count) {
+    memoryPairCount = [4, 6, 8].includes(count) ? count : 8;
+    localStorage.setItem('memory-pairs', String(memoryPairCount));
+    initMemory();
+}
+
 function initMemory() {
-    const emojis = ['🎮', '🎯', '🎲', '🎪', '🎨', '🎭', '🎺', '🎸'];
+    const emojis = ['🎮', '🎯', '🎲', '🎪', '🎨', '🎭', '🎺', '🎸'].slice(0, memoryPairCount);
     memoryCards = shuffleMemoryDeck([...emojis, ...emojis]);
     memoryFlipped = [];
     memoryMatched = 0;
@@ -373,7 +409,12 @@ function initMemory() {
     
     const container = document.getElementById('game-memory');
     container.innerHTML = `
-        <div class="status-text" id="memory-status">Moves: 0 | Pairs: 0/8</div>
+        <div style="text-align:center; margin-bottom:10px;">
+            <button class="btn" onclick="setMemoryPairs(4)">Easy 4</button>
+            <button class="btn" onclick="setMemoryPairs(6)">Medium 6</button>
+            <button class="btn" onclick="setMemoryPairs(8)">Hard 8</button>
+        </div>
+        <div class="status-text" id="memory-status">Moves: 0 | Pairs: 0/${memoryPairCount}</div>
         <div class="memory-grid" id="memory-grid"></div>
         <div style="text-align: center; margin-top: 20px;">
             <button class="btn" onclick="initMemory()">New Game</button>
@@ -414,8 +455,8 @@ function flipMemory(index) {
                 cards[first].classList.add('matched');
                 cards[second].classList.add('matched');
                 memoryMatched++;
-                playGameSfx(memoryMatched === 8 ? 'win' : 'correct');
-                if (memoryMatched === 8) {
+                playGameSfx(memoryMatched === memoryPairCount ? 'win' : 'correct');
+                if (memoryMatched === memoryPairCount) {
                     const best = parseInt(localStorage.getItem('memory-best') || '9999', 10);
                     if (memoryMoves < best) {
                         localStorage.setItem('memory-best', String(memoryMoves));
@@ -424,13 +465,13 @@ function flipMemory(index) {
                     }
                     document.getElementById('memory-status').textContent = `🎉 Won in ${memoryMoves} moves!`;
                 } else {
-                    document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/8`;
+                    document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/${memoryPairCount}`;
                 }
             } else {
                 cards[first].classList.remove('flipped');
                 cards[second].classList.remove('flipped');
                 playGameSfx('wrong');
-                document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/8`;
+                document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/${memoryPairCount}`;
             }
             memoryFlipped = [];
             memoryLocked = false;
@@ -1192,9 +1233,17 @@ function scrambleWord(word) {
     return shuffled === word ? scrambleWord(word) : shuffled;
 }
 
-async function initScramble() {
+let scrambleReviewMode = false;
+let scrambleBuilt = '';
+let scrambleTileOrder = [];
+
+async function initScramble(review = false) {
     const library = await loadScrambleLibrary();
-    const queue = shuffleCopy(library).slice(0, Math.min(SCRAMBLE_QUIZ_SIZE, library.length));
+    scrambleReviewMode = !!review;
+    const missed = window.GameLearning ? window.GameLearning.missedItems('scramble') : [];
+    const queue = scrambleReviewMode && missed.length
+        ? missed.map((item) => ({ word: item.word, hint: item.hint || 'A common English word' }))
+        : shuffleCopy(library).slice(0, Math.min(SCRAMBLE_QUIZ_SIZE, library.length));
     window._scrambleQueue = queue;
 
     scrambleIndex = 0;
@@ -1216,6 +1265,8 @@ async function initScramble() {
         <div class="scramble-word" id="scramble-display"></div>
         <p class="scramble-hint" id="scramble-hint" style="min-height:1.4em;"></p>
         <input class="scramble-input" id="scramble-input" type="text" maxlength="20" placeholder="Type your answer…" autocomplete="off">
+        <div class="letter-answer" id="scramble-answer" hidden></div>
+        <div class="letter-tiles" id="scramble-tiles" hidden></div>
         <div style="text-align:center; margin-top: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap:wrap;">
             <button class="btn" onclick="checkScramble()">Submit</button>
             <button class="btn" style="background: linear-gradient(135deg,#0ea5e9,#0284c7);" onclick="revealScrambleHint()" id="scramble-hint-btn">Show Hint</button>
@@ -1252,31 +1303,85 @@ function nextScramble() {
 
     scrambleCurrentWord = entry.word;
     scrambleLocked = false;
+    scrambleBuilt = '';
     document.getElementById('scramble-progress').textContent = `Question ${scrambleIndex + 1} of ${queue.length}`;
-    document.getElementById('scramble-display').textContent = scrambleWord(entry.word).toUpperCase();
+    const scrambled = scrambleWord(entry.word);
+    document.getElementById('scramble-display').textContent = scrambled.toUpperCase();
     document.getElementById('scramble-hint').textContent = '';
     const hintBtn = document.getElementById('scramble-hint-btn');
     if (hintBtn) hintBtn.disabled = false;
     const input = document.getElementById('scramble-input');
-    if (input) { input.value = ''; input.focus(); }
+    const tiles = document.getElementById('scramble-tiles');
+    const answer = document.getElementById('scramble-answer');
+    if (isTouchGameUi() && tiles && answer) {
+        if (input) input.hidden = true;
+        tiles.hidden = false;
+        answer.hidden = false;
+        scrambleTileOrder = scrambled.split('');
+        renderScrambleTiles();
+    } else if (input) {
+        input.hidden = false;
+        if (tiles) tiles.hidden = true;
+        if (answer) answer.hidden = true;
+        input.value = '';
+        input.focus();
+    }
     document.getElementById('scramble-status').textContent = '';
+}
+
+function renderScrambleTiles() {
+    const tiles = document.getElementById('scramble-tiles');
+    const answer = document.getElementById('scramble-answer');
+    if (!tiles || !answer) return;
+    answer.textContent = scrambleBuilt.toUpperCase() || 'Tap letters';
+    tiles.replaceChildren();
+    scrambleTileOrder.forEach((letter, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'letter-tile';
+        btn.textContent = letter.toUpperCase();
+        btn.disabled = letter === '';
+        btn.onclick = () => {
+            if (scrambleLocked || !scrambleTileOrder[index]) return;
+            scrambleBuilt += scrambleTileOrder[index];
+            scrambleTileOrder[index] = '';
+            renderScrambleTiles();
+        };
+        tiles.appendChild(btn);
+    });
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'letter-tile';
+    undo.textContent = '⌫';
+    undo.onclick = () => {
+        if (!scrambleBuilt || scrambleLocked) return;
+        const last = scrambleBuilt.slice(-1);
+        scrambleBuilt = scrambleBuilt.slice(0, -1);
+        const empty = scrambleTileOrder.findIndex((letter) => letter === '');
+        if (empty >= 0) scrambleTileOrder[empty] = last;
+        renderScrambleTiles();
+    };
+    tiles.appendChild(undo);
 }
 
 function checkScramble() {
     if (scrambleLocked) return;
     const input = document.getElementById('scramble-input');
-    if (!input) return;
+    if (!input && !isTouchGameUi()) return;
     scrambleLocked = true;
-    const answer = input.value.trim().toLowerCase();
+    const answer = (isTouchGameUi() ? scrambleBuilt : (input ? input.value : '')).trim().toLowerCase();
     scrambleTotal++;
     const statusEl = document.getElementById('scramble-status');
+    const entry = (window._scrambleQueue || [])[scrambleIndex];
     if (answer === scrambleCurrentWord) {
         scrambleScore++;
         playGameSfx('correct');
+        if (window.GameLearning) window.GameLearning.clearMiss('scramble', scrambleCurrentWord);
         statusEl.textContent = '✅ Correct!';
         statusEl.style.color = '#10b981';
     } else {
         playGameSfx('wrong');
+        if (window.GameLearning) window.GameLearning.rememberMiss('scramble', { id: scrambleCurrentWord, word: scrambleCurrentWord, hint: entry && entry.hint });
         statusEl.textContent = `❌ The word was: ${scrambleCurrentWord.toUpperCase()}`;
         statusEl.style.color = '#ef4444';
     }
@@ -1310,29 +1415,78 @@ function endScramble() {
             <div style="font-size:4em; margin-bottom:12px;">${badge}</div>
             <h3 style="font-size:1.8em; color:#2c3e50; margin-bottom:10px;">Word Scramble Complete!</h3>
             <p style="font-size:1.2em; color:#7f8c8d; margin-bottom:20px;">You scored <strong style="color:#667eea;">${scrambleScore}</strong> out of <strong>${scrambleTotal}</strong>.</p>
+            ${learningRewardHtml(scrambleScore, scrambleTotal)}
             <button class="btn" onclick="initScramble()">Play New 20 🔁</button>
+            ${reviewMissedButton('scramble', 'initScramble(true)')}
         </div>
     `;
 }
 
 // ============= MATH CHALLENGE =============
 let mathScore, mathQuestionCount, mathTimeLeft, mathCorrectAnswer;
+let mathLevel = localStorage.getItem('math-level') || 'P4';
+let mathStreak = 0;
+let mathBestStreak = 0;
+let mathMissedTypes = {};
+let mathReviewMode = false;
+let mathCurrentQuestion = null;
 
-function generateMathQuestion(level) {
-    const ops = level < 5 ? ['+', '-'] : level < 10 ? ['+', '-', '*'] : ['+', '-', '*', '/'];
+function generateMathQuestion(levelName) {
+    const level = { P3: 3, P4: 4, P5: 5, P6: 6 }[levelName] || 4;
+    const ops = level <= 3 ? ['+', '-', '*'] : ['+', '-', '*', '/'];
     const op = ops[Math.floor(Math.random() * ops.length)];
     let a, b, answer;
-    if (op === '+') { a = Math.floor(Math.random() * (10 * level)) + 1; b = Math.floor(Math.random() * (10 * level)) + 1; answer = a + b; }
-    else if (op === '-') { a = Math.floor(Math.random() * (10 * level)) + 1; b = Math.floor(Math.random() * a) + 1; answer = a - b; }
-    else if (op === '*') { a = Math.floor(Math.random() * 12) + 1; b = Math.floor(Math.random() * 12) + 1; answer = a * b; }
-    else { b = Math.floor(Math.random() * 11) + 2; answer = Math.floor(Math.random() * 11) + 1; a = b * answer; }
-    return { question: `${a} ${op} ${b}`, answer };
+    if (op === '+') {
+        const max = level <= 3 ? 20 : level === 4 ? 100 : level === 5 ? 500 : 1000;
+        a = Math.floor(Math.random() * max) + 1;
+        b = Math.floor(Math.random() * max) + 1;
+        answer = a + b;
+    } else if (op === '-') {
+        const max = level <= 3 ? 20 : level === 4 ? 100 : level === 5 ? 500 : 1000;
+        a = Math.floor(Math.random() * max) + 1;
+        b = Math.floor(Math.random() * a) + 1;
+        answer = a - b;
+    } else if (op === '*') {
+        const max = level <= 3 ? 5 : level === 4 ? 10 : 12;
+        a = Math.floor(Math.random() * max) + 1;
+        b = Math.floor(Math.random() * max) + 1;
+        answer = a * b;
+    } else {
+        b = Math.floor(Math.random() * (level === 4 ? 5 : 11)) + 2;
+        answer = Math.floor(Math.random() * (level === 4 ? 5 : 12)) + 1;
+        a = b * answer;
+    }
+    const names = { '+': 'Addition', '-': 'Subtraction', '*': 'Multiplication', '/': 'Division' };
+    return { question: `${a} ${op} ${b}`, answer, type: names[op], id: `${a}${op}${b}` };
+}
+
+function chooseMathLevel(level) {
+    mathLevel = level;
+    localStorage.setItem('math-level', level);
+    startMathRound(false);
 }
 
 function initMathChallenge() {
+    const container = document.getElementById('game-mathchallenge');
+    if (!container) return;
+    if (window.mathTimer) clearInterval(window.mathTimer);
+    container.innerHTML = `
+        <p class="status-text">Choose a level for Singapore primary school.</p>
+        <div class="level-picker">
+            ${['P3', 'P4', 'P5', 'P6'].map((level) => `<button class="btn" type="button" onclick="chooseMathLevel('${level}')">${level}${mathLevel === level ? ' ✓' : ''}</button>`).join('')}
+        </div>
+        ${reviewMissedButton('math', 'startMathRound(true)')}
+    `;
+}
+
+function startMathRound(review = false) {
     mathScore = 0;
     mathQuestionCount = 0;
-    mathTimeLeft = 60;
+    mathTimeLeft = review ? 90 : 60;
+    mathStreak = 0;
+    mathBestStreak = 0;
+    mathMissedTypes = {};
+    mathReviewMode = !!review;
     if (window.mathTimer) clearInterval(window.mathTimer);
 
     const container = document.getElementById('game-mathchallenge');
@@ -1343,7 +1497,8 @@ function initMathChallenge() {
         </div>
         <div class="math-problem" id="math-problem">3</div>
         <div class="math-options" id="math-options"></div>
-        <div class="status-text" id="math-status" style="min-height:28px;">Best: ${localStorage.getItem('math-best') || '0'}</div>
+        <div class="status-text" id="math-status" style="min-height:28px;">${mathLevel} · Best: ${localStorage.getItem('math-best') || '0'}</div>
+        <div class="status-text" id="math-streak">Streak: 0</div>
     `;
 
     let countdown = 3;
@@ -1375,8 +1530,11 @@ function initMathChallenge() {
 
 function nextMathQuestion() {
     mathQuestionCount++;
-    const level = Math.min(Math.ceil(mathScore / 3) + 1, 10);
-    const { question, answer } = generateMathQuestion(level);
+    const missed = window.GameLearning ? window.GameLearning.missedItems('math') : [];
+    mathCurrentQuestion = mathReviewMode && missed.length
+        ? missed[(mathQuestionCount - 1) % missed.length]
+        : generateMathQuestion(mathLevel);
+    const { question, answer } = mathCurrentQuestion;
     mathCorrectAnswer = answer;
 
     const problemEl = document.getElementById('math-problem');
@@ -1422,13 +1580,30 @@ function answerMath(choice, btn) {
     if (choice === mathCorrectAnswer) {
         btn.classList.add('correct');
         mathScore++;
+        mathStreak++;
+        mathBestStreak = Math.max(mathBestStreak, mathStreak);
+        if (mathStreak > 0 && mathStreak % 3 === 0) {
+            mathScore++;
+            statusEl.textContent = `✅ Correct! Streak bonus +1`;
+        } else {
+            statusEl.textContent = '✅ Correct!';
+        }
         playGameSfx('correct');
+        if (window.GameLearning && mathCurrentQuestion) window.GameLearning.clearMiss('math', mathCurrentQuestion.id);
         document.getElementById('math-score').textContent = `Score: ${mathScore}`;
-        statusEl.textContent = '✅ Correct!';
+        const streakEl = document.getElementById('math-streak');
+        if (streakEl) streakEl.textContent = `Streak: ${mathStreak}`;
         statusEl.style.color = '#10b981';
         setTimeout(nextMathQuestion, 700);
     } else {
         btn.classList.add('wrong');
+        mathStreak = 0;
+        const streakEl = document.getElementById('math-streak');
+        if (streakEl) streakEl.textContent = 'Streak: 0';
+        if (mathCurrentQuestion) {
+            mathMissedTypes[mathCurrentQuestion.type] = (mathMissedTypes[mathCurrentQuestion.type] || 0) + 1;
+            if (window.GameLearning) window.GameLearning.rememberMiss('math', mathCurrentQuestion);
+        }
         playGameSfx('wrong');
         // Highlight correct answer
         optionsEl.querySelectorAll('.math-option-btn').forEach(b => {
@@ -1452,8 +1627,11 @@ function endMathChallenge() {
             <div style="font-size:4em; margin-bottom:15px;">${isRecord ? '🏅' : '🏆'}</div>
             <h3 style="font-size:1.8em; color:#2c3e50; margin-bottom:10px;">Time's Up!</h3>
             <p style="font-size:1.3em; color:#7f8c8d; margin-bottom:12px;">You scored <strong style="color:#0f766e;">${mathScore}</strong> out of <strong>${Math.max(0, mathQuestionCount - 1)}</strong> questions.</p>
-            <p style="color:#7f8c8d; margin-bottom:20px;">${isRecord ? 'New best score!' : `Best: ${Math.max(best, mathScore)}`}</p>
+            <p style="color:#7f8c8d; margin-bottom:12px;">${isRecord ? 'New best score!' : `Best: ${Math.max(best, mathScore)}`} · Best streak ${mathBestStreak}</p>
+            <p style="color:#7f8c8d; margin-bottom:12px;">Missed types: ${Object.keys(mathMissedTypes).length ? Object.entries(mathMissedTypes).map(([type, count]) => `${type} (${count})`).join(', ') : 'None'}</p>
+            ${learningRewardHtml(mathScore, Math.max(1, mathQuestionCount - 1))}
             <button class="btn" onclick="initMathChallenge()">Play Again</button>
+            ${reviewMissedButton('math', 'startMathRound(true)')}
         </div>
     `;
 }
@@ -3831,7 +4009,7 @@ function startHangmanRound() {
 
     const hintEl = document.getElementById('hangman-hint');
     if (hintEl) {
-        hintEl.textContent = hangmanWrong >= 3 ? `💡 ${hangmanHint}` : 'Hint unlocks after 3 misses · type letters on your keyboard';
+        hintEl.textContent = hangmanWrong >= 3 ? `💡 ${hangmanHint}` : (isTouchGameUi() ? 'Hint unlocks after 3 misses · tap the letters' : 'Hint unlocks after 3 misses · type letters on your keyboard');
     }
 
     const statusEl = document.getElementById('hangman-status');
@@ -3859,10 +4037,13 @@ function hangmanKeyHandler(e) {
     guessHangman(letter);
 }
 
-async function initHangman() {
+async function initHangman(review = false) {
     document.removeEventListener('keydown', hangmanKeyHandler);
     const library = await loadHangmanLibrary();
-    const queue = shuffleCopy(library).slice(0, Math.min(HANGMAN_QUIZ_SIZE, library.length));
+    const missed = window.GameLearning ? window.GameLearning.missedItems('hangman') : [];
+    const queue = review && missed.length
+        ? missed.map((item) => ({ word: item.word, hint: item.hint || 'A common English word' }))
+        : shuffleCopy(library).slice(0, Math.min(HANGMAN_QUIZ_SIZE, library.length));
     window._hangmanQueue = queue;
 
     hangmanIndex = 0;
@@ -3946,6 +4127,7 @@ function guessHangman(letter) {
             renderHangman();
             if (btn) btn.disabled = true;
             completeHangmanRound(true);
+            if (window.GameLearning) window.GameLearning.clearMiss('hangman', hangmanWord);
             playGameSfx('win');
             if (statusEl) { statusEl.textContent = '🎉 You won!'; statusEl.style.color = '#10b981'; }
             return;
@@ -3961,6 +4143,7 @@ function guessHangman(letter) {
             renderHangman();
             if (btn) btn.disabled = true;
             completeHangmanRound(false);
+            if (window.GameLearning) window.GameLearning.rememberMiss('hangman', { id: hangmanWord, word: hangmanWord, hint: hangmanHint });
             playGameSfx('lose');
             if (statusEl) {
                 statusEl.textContent = `💀 Game over! The word was: ${hangmanWord.toUpperCase()}`;
@@ -4017,7 +4200,9 @@ function endHangmanQuiz() {
             <div style="font-size:4em; margin-bottom:12px;">${badge}</div>
             <h3 style="font-size:1.8em; color:#2c3e50; margin-bottom:10px;">Hangman Complete!</h3>
             <p style="font-size:1.2em; color:#7f8c8d; margin-bottom:20px;">You solved <strong style="color:#667eea;">${hangmanScore}</strong> out of <strong>${hangmanTotal}</strong> words.</p>
+            ${learningRewardHtml(hangmanScore, hangmanTotal)}
             <button class="btn" onclick="initHangman()">Play New 20 🔁</button>
+            ${reviewMissedButton('hangman', 'initHangman(true)')}
         </div>
     `;
 }
@@ -4082,15 +4267,16 @@ async function loadKpopEmojiLibrary() {
 
 let kpopScore, kpopTotal, kpopCurrentIndex, kpopAnswered;
 
-async function initKpopEmoji() {
+async function initKpopEmoji(review = false) {
     const library = await loadKpopEmojiLibrary();
     const shuffled = shuffleCopy(library);
+    const missed = window.GameLearning ? window.GameLearning.missedItems('kpopemoji') : [];
 
     kpopScore = 0;
     kpopTotal = 0;
     kpopAnswered = false;
     kpopCurrentIndex = 0;
-    window._kpopQueue = shuffled.slice(0, Math.min(KPOP_QUIZ_SIZE, shuffled.length));
+    window._kpopQueue = review && missed.length ? missed : shuffled.slice(0, Math.min(KPOP_QUIZ_SIZE, shuffled.length));
 
     const container = document.getElementById('game-kpopemoji');
     if (!container) return;
@@ -4173,12 +4359,15 @@ function answerKpop(chosen, btn, correct) {
         btn.classList.add('kpop-correct');
         playGameSfx('correct');
         kpopScore++;
+        if (window.GameLearning) window.GameLearning.clearMiss('kpopemoji', correct);
         document.getElementById('kpop-score').textContent = `Score: ${kpopScore}`;
         statusEl.textContent = '✅ Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('kpop-wrong');
         playGameSfx('wrong');
+        const missedItem = (window._kpopQueue || [])[kpopCurrentIndex];
+        if (window.GameLearning && missedItem) window.GameLearning.rememberMiss('kpopemoji', { ...missedItem, id: correct });
         // Highlight correct answer
         optionsEl.querySelectorAll('.kpop-opt-btn').forEach(b => {
             if (b.textContent === correct) b.classList.add('kpop-correct');
@@ -4217,7 +4406,9 @@ function endKpopEmoji() {
             <p style="font-size:1.3em; color:#7f8c8d; margin-bottom:20px;">
                 You got <strong style="color:#667eea;">${kpopScore}</strong> out of <strong>${kpopTotal}</strong> correct!
             </p>
+            ${learningRewardHtml(kpopScore, kpopTotal)}
             <button class="btn" onclick="initKpopEmoji()">Play Again 🔁</button>
+            ${reviewMissedButton('kpopemoji', 'initKpopEmoji(true)')}
         </div>
         <style>
             .kpop-result { text-align:center; padding:20px; }
@@ -4306,15 +4497,16 @@ async function loadKpopIdolLibrary() {
 
 let kpopIdolScore, kpopIdolTotal, kpopIdolCurrentIndex, kpopIdolAnswered;
 
-async function initKpopIdol() {
+async function initKpopIdol(review = false) {
     const library = await loadKpopIdolLibrary();
     const shuffled = shuffleCopy(library);
+    const missed = window.GameLearning ? window.GameLearning.missedItems('kpopidol') : [];
 
     kpopIdolScore = 0;
     kpopIdolTotal = 0;
     kpopIdolAnswered = false;
     kpopIdolCurrentIndex = 0;
-    window._kpopIdolQueue = shuffled.slice(0, Math.min(KPOP_QUIZ_SIZE, shuffled.length));
+    window._kpopIdolQueue = review && missed.length ? missed : shuffled.slice(0, Math.min(KPOP_QUIZ_SIZE, shuffled.length));
 
     const container = document.getElementById('game-kpopidol');
     if (!container) return;
@@ -4397,12 +4589,15 @@ function answerKpopIdol(chosen, btn, correct) {
         btn.classList.add('idol-correct');
         playGameSfx('correct');
         kpopIdolScore++;
+        if (window.GameLearning) window.GameLearning.clearMiss('kpopidol', correct);
         document.getElementById('idol-score').textContent = `Score: ${kpopIdolScore}`;
         statusEl.textContent = '✅ Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('idol-wrong');
         playGameSfx('wrong');
+        const missedItem = (window._kpopIdolQueue || [])[kpopIdolCurrentIndex];
+        if (window.GameLearning && missedItem) window.GameLearning.rememberMiss('kpopidol', { ...missedItem, id: correct });
         optionsEl.querySelectorAll('.idol-opt-btn').forEach(b => {
             if (b.textContent === correct) b.classList.add('idol-correct');
         });
@@ -4440,7 +4635,9 @@ function endKpopIdol() {
             <p style="font-size:1.3em; color:#7f8c8d; margin-bottom:20px;">
                 You got <strong style="color:#e91e8c;">${kpopIdolScore}</strong> out of <strong>${kpopIdolTotal}</strong> correct!
             </p>
+            ${learningRewardHtml(kpopIdolScore, kpopIdolTotal)}
             <button class="btn" onclick="initKpopIdol()">Play Again 🔁</button>
+            ${reviewMissedButton('kpopidol', 'initKpopIdol(true)')}
         </div>
         <style>
             .idol-result { text-align:center; padding:20px; }
@@ -4618,6 +4815,7 @@ const CHENGYU_QUIZ_SIZE = 20;
 let chengyuLibraryCache = null;
 let chengyuActiveCategory = 'all';
 let chengyuShowEnglish = false;
+let chengyuReviewMode = false;
 
 const CHENGYU_CATEGORY_META = {
     all: { label: '全部 All' },
@@ -4659,16 +4857,17 @@ function normalizeChengyuEntry(entry) {
     };
 }
 
-function buildChengyuQueue(categoryKey) {
+function buildChengyuQueue(categoryKey, review = false) {
     const fullLibrary = window._chengyuLibrary || [];
     const pool = categoryKey === 'all'
         ? fullLibrary
         : fullLibrary.filter(item => item.category === categoryKey);
     const shuffled = shuffleCopy(pool);
     const quizSize = Math.min(CHENGYU_QUIZ_SIZE, shuffled.length);
+    const missed = window.GameLearning ? window.GameLearning.missedItems('chengyu') : [];
 
     window._chengyuPool = pool;
-    window._chengyuQueue = shuffled.slice(0, quizSize);
+    window._chengyuQueue = review && missed.length ? missed : shuffled.slice(0, quizSize);
 
     chengyuScore = 0;
     chengyuTotal = 0;
@@ -4679,7 +4878,8 @@ function buildChengyuQueue(categoryKey) {
 function startChengyuRound() {
     const categorySelect = document.getElementById('cy-category');
     chengyuActiveCategory = categorySelect ? categorySelect.value : 'all';
-    buildChengyuQueue(chengyuActiveCategory);
+    buildChengyuQueue(chengyuActiveCategory, chengyuReviewMode);
+    chengyuReviewMode = false;
 
     const emptyEl = document.getElementById('cy-empty');
     const panelEl = document.getElementById('cy-main-panel');
@@ -4730,6 +4930,11 @@ async function loadChengyuLibrary() {
     }
 
     return chengyuLibraryCache;
+}
+
+async function startChengyuReview() {
+    chengyuReviewMode = true;
+    await initChengyu();
 }
 
 async function initChengyu() {
@@ -4885,12 +5090,14 @@ function answerChengyu(chosen, btn, item) {
         btn.classList.add('cy-correct');
         playGameSfx('correct');
         chengyuScore++;
+        if (window.GameLearning) window.GameLearning.clearMiss('chengyu', item.chengyu);
         document.getElementById('cy-score').textContent = `得分 Score: ${chengyuScore}`;
         statusEl.textContent = '✅ 答对了！Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('cy-wrong');
         playGameSfx('wrong');
+        if (window.GameLearning) window.GameLearning.rememberMiss('chengyu', { ...item, id: item.chengyu });
         optionsEl.querySelectorAll('.cy-opt-btn').forEach(b => {
             if (b.dataset.chengyu === item.chengyu) b.classList.add('cy-correct');
         });
@@ -4944,7 +5151,9 @@ function endChengyu() {
             <p style="font-size:1.3em; color:#7f8c8d; margin-bottom:20px;">
                 你答对了 <strong style="color:#e74c3c;">${chengyuScore}</strong> / <strong>${chengyuTotal}</strong> 题！
             </p>
+            ${learningRewardHtml(chengyuScore, chengyuTotal)}
             <button class="btn" onclick="initChengyu()">再玩一次 Play Again 🔁</button>
+            ${reviewMissedButton('chengyu', 'startChengyuReview()')}
         </div>
         <style>
             .cy-result { text-align:center; padding:20px; }

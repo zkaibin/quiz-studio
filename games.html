@@ -427,6 +427,8 @@
             border-radius: 15px;
         }
 
+        .scramble-input[hidden], .letter-tiles[hidden], .letter-answer[hidden] { display: none !important; }
+
         .scramble-input {
             width: 100%;
             max-width: 300px;
@@ -1002,6 +1004,51 @@
             color: #10b981;
         }
 
+        .points-chip {
+            margin: 12px 0 0;
+            color: #ecfdf5;
+            font-weight: 700;
+        }
+
+        .level-picker, .letter-tiles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin: 12px 0;
+        }
+
+        .letter-tile {
+            min-width: 44px;
+            min-height: 44px;
+            border: 2px solid #cbd5e1;
+            border-radius: 10px;
+            background: #f8fafc;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .letter-answer {
+            min-height: 44px;
+            margin: 10px auto;
+            padding: 10px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            text-align: center;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+        }
+
+        .reward-note {
+            color: #0f766e;
+            font-weight: 700;
+            margin: 8px 0 16px;
+        }
+
+        .review-missed-btn {
+            margin: 8px;
+        }
+
         @media (max-width: 768px) {
             .header h1 { font-size: 2em; }
             .modal-content { padding: 25px; }
@@ -1208,6 +1255,7 @@
             <h1>Games</h1>
             <p>City Driving leads the hub — plus Monster Siege, Rubik’s Cube, learning quizzes, and arcade breaks between study sessions.</p>
             <button class="sound-toggle" type="button" data-sound-toggle>Sound</button>
+            <p class="points-chip">Points ⭐ <strong data-points-total>0</strong></p>
         </header>
 
         <section class="games-section" aria-labelledby="featured-title">
@@ -1362,7 +1410,9 @@
     <div id="game-modals"></div>
 
     <script src="js/game-sfx.js?v=1"></script>
-    <script src="js/games.js?v=5"></script>
+    <script src="js/rewards.js?v=20"></script>
+    <script src="js/game-learning.js?v=1"></script>
+    <script src="js/games.js?v=6"></script>
     <script type="module" src="js/firebase-config.js"></script>
     <script src="js/nav-auth.js?v=2"></script>
     <script src="js/site-shell.js?v=20"></script>
