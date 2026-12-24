@@ -98,7 +98,7 @@
   }
 
   function dockWidget(widget) {
-    var host = document.getElementById('qsSiteNav') || document.querySelector('.topbar');
+    var host = document.getElementById('qsSiteNav') || document.getElementById('qs-auth-slot') || document.querySelector('.topbar');
     if (!host || widget.parentElement === host) return false;
     host.appendChild(widget);
     widget.classList.add('qs-auth-docked');
