@@ -998,6 +998,170 @@
             .stickfight-touch-btn {
                 min-height: 56px;
             }
+        }
+
+        @media (max-width: 900px), (max-height: 500px) {
+            #modal-stickfight.stickfight-match-active {
+                padding: 0;
+                align-items: stretch;
+                overflow: hidden;
+            }
+
+            #modal-stickfight.stickfight-match-active .modal-content {
+                width: 100%;
+                max-width: none;
+                height: 100dvh;
+                max-height: 100dvh;
+                border-radius: 0;
+                padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+            }
+
+            #modal-stickfight.stickfight-match-active .game-title,
+            #modal-stickfight.stickfight-match-active .game-subtitle,
+            #modal-stickfight.stickfight-match-active .stickfight-toolbar,
+            #modal-stickfight.stickfight-match-active .stickfight-controls,
+            #modal-stickfight.stickfight-match-active .score-display,
+            #modal-stickfight.stickfight-match-active .stickfight-mobile-hint {
+                display: none;
+            }
+
+            #modal-stickfight.stickfight-match-active .close-btn {
+                top: max(8px, env(safe-area-inset-top, 0px));
+                right: max(8px, env(safe-area-inset-right, 0px));
+                z-index: 4;
+            }
+
+            #modal-stickfight.stickfight-match-active #game-stickfight,
+            #modal-stickfight.stickfight-match-active .stickfight-shell {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-health {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px;
+                padding-right: 48px;
+            }
+
+            #modal-stickfight.stickfight-match-active .fighter-panel {
+                padding: 6px 8px;
+            }
+
+            #modal-stickfight.stickfight-match-active .fighter-name {
+                font-size: 0.82em;
+                margin-bottom: 0;
+            }
+
+            #modal-stickfight.stickfight-match-active .fighter-subtitle,
+            #modal-stickfight.stickfight-match-active .fighter-guard {
+                display: none;
+            }
+
+            #modal-stickfight.stickfight-match-active .bar-label {
+                margin-top: 2px;
+                margin-bottom: 1px;
+                font-size: 0.62em;
+            }
+
+            #modal-stickfight.stickfight-match-active .health-bar {
+                height: 8px;
+                margin-bottom: 3px;
+            }
+
+            #modal-stickfight.stickfight-match-active .energy-bar {
+                height: 6px;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-status {
+                min-height: 0;
+                font-size: 0.78em;
+                line-height: 1.25;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-arena {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6px;
+                border-radius: 12px;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-canvas {
+                width: auto;
+                max-width: 100%;
+                max-height: 100%;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-mobile-panel.active {
+                display: grid;
+                gap: 6px;
+                padding: 8px;
+                border-radius: 12px;
+                flex: 0 0 auto;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-mobile-layout {
+                grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+                gap: 6px;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-touch-btn {
+                min-width: 44px;
+                min-height: 44px;
+                border-radius: 12px;
+                font-size: 0.86em;
+                box-shadow: none;
+            }
+        }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+            #modal-stickfight.stickfight-match-active .stickfight-shell {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(220px, 34%);
+                grid-template-rows: auto minmax(0, 1fr);
+                gap: 6px;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-health {
+                grid-column: 1 / -1;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-status {
+                display: none;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-arena {
+                grid-column: 1;
+                grid-row: 2;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-mobile-panel.active {
+                grid-column: 2;
+                grid-row: 2;
+                align-content: stretch;
+                overflow: hidden;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-mobile-layout {
+                grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+                height: 100%;
+            }
+
+            #modal-stickfight.stickfight-match-active .stickfight-touch-btn {
+                min-height: 44px;
+                font-size: 0.78em;
+            }
+        }
+
+        @media (max-width: 768px) {
             .hangman-layout {
                 flex-direction: column;
                 align-items: center;
@@ -1174,7 +1338,7 @@
 
     <div id="game-modals"></div>
 
-    <script src="js/games.js?v=2"></script>
+    <script src="js/games.js?v=3"></script>
     <script type="module" src="js/firebase-config.js"></script>
     <script src="js/nav-auth.js?v=2"></script>
     <script src="js/site-shell.js?v=20"></script>

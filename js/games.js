@@ -1978,6 +1978,26 @@ function shouldEnableStickFightMobileMode() {
     );
 }
 
+function shouldUseStickFightPhoneMatchLayout() {
+    return typeof window !== 'undefined'
+        && !!stickFightState?.roundActive
+        && !!window.matchMedia?.('(max-width: 900px), (max-height: 500px)').matches;
+}
+
+function syncStickFightMatchLayout() {
+    const modal = document.getElementById('modal-stickfight');
+    const active = shouldUseStickFightPhoneMatchLayout();
+    if (modal) modal.classList.toggle('stickfight-match-active', active);
+    if (stickFightState?.shell) stickFightState.shell.classList.toggle('stickfight-phone-match', active);
+    document.body.classList.toggle('stickfight-phone-match', active);
+    if (!active && modal) {
+        modal.scrollTop = 0;
+        const content = modal.querySelector('.modal-content');
+        if (content) content.scrollTop = 0;
+    }
+    resizeStickFightCanvas();
+}
+
 function setStickFightMode(mode) {
     if (!stickFightState) return;
     stickFightState.controlModes = mode === 'duo'
@@ -2064,6 +2084,7 @@ function prepareStickFightRound() {
     if (!stickFightState) return;
     resetStickFightRoundState();
     setStickFightStatus('Pick a mode and start the match.');
+    syncStickFightMatchLayout();
 }
 
 function startStickFightRound() {
@@ -2077,6 +2098,7 @@ function startStickFightRound() {
     const difficulty = getStickFightDifficultyProfile();
     const controlSummary = `${isStickFightCpu('p1') ? 'CPU' : 'Human'} versus ${isStickFightCpu('p2') ? 'CPU' : 'Human'}`;
     setStickFightStatus(`Fight! ${stickFightState.fighters[0].name} versus ${stickFightState.fighters[1].name} (${controlSummary}${isStickFightCpu('p1') || isStickFightCpu('p2') ? `, ${difficulty.label}` : ''}).`);
+    syncStickFightMatchLayout();
     drawStickFight();
 }
 
@@ -2126,6 +2148,7 @@ function toggleStickFightMobileMode(forceValue) {
     stickFightState.mobileMode = typeof forceValue === 'boolean' ? forceValue : !stickFightState.mobileMode;
     releaseStickFightInputs('p1');
     syncStickFightUi();
+    syncStickFightMatchLayout();
 }
 
 function syncStickFightUi() {
@@ -3163,6 +3186,7 @@ function drawStickFightResultOverlay() {
 function finishStickFight(result, message) {
     if (!stickFightState) return;
     stickFightState.roundActive = false;
+    syncStickFightMatchLayout();
     stickFightState.matchResult = null;
     stickFightState.winnerId = result === 'draw' ? null : result;
     stickFightState.loserId = result === 'p1' ? 'p2' : result === 'p2' ? 'p1' : null;
@@ -3256,6 +3280,8 @@ function stopStickFight() {
         exitStickFightFullscreen().catch(() => {});
     }
     window.stickFightInterval = null;
+    document.getElementById('modal-stickfight')?.classList.remove('stickfight-match-active');
+    document.body.classList.remove('stickfight-phone-match');
     stickFightState = null;
 }
 
@@ -3268,31 +3294,45 @@ function bindStickFightMobileControls() {
         const inputType = button.dataset.stickfightInput;
         const attackType = button.dataset.stickfightAttack;
 
+        const heldPointers = new Set();
+
+        const refreshHeldInput = () => {
+            if (!stickFightState || !inputType) return;
+            stickFightState.inputs.p1[inputType] = heldPointers.size > 0;
+            button.classList.toggle('active', heldPointers.size > 0);
+        };
+
         const onPointerDown = (event) => {
             if (!stickFightState?.mobileMode) return;
             event.preventDefault();
+            try { button.setPointerCapture(event.pointerId); } catch (error) { /* capture is optional */ }
+            heldPointers.add(event.pointerId);
             if (inputType) {
-                stickFightState.inputs.p1[inputType] = true;
+                refreshHeldInput();
             } else if (attackType) {
                 queueStickFightAttack('p1', attackType);
+                button.classList.add('active');
             }
         };
 
         const onPointerUp = (event) => {
-            if (!stickFightState?.mobileMode || !inputType) return;
+            if (!stickFightState?.mobileMode) return;
             event.preventDefault();
-            stickFightState.inputs.p1[inputType] = false;
+            heldPointers.delete(event.pointerId);
+            if (inputType) {
+                refreshHeldInput();
+            } else if (heldPointers.size === 0) {
+                button.classList.remove('active');
+            }
         };
 
         button.addEventListener('pointerdown', onPointerDown);
         button.addEventListener('pointerup', onPointerUp);
         button.addEventListener('pointercancel', onPointerUp);
-        button.addEventListener('pointerleave', onPointerUp);
         cleanup.push(() => {
             button.removeEventListener('pointerdown', onPointerDown);
             button.removeEventListener('pointerup', onPointerUp);
             button.removeEventListener('pointercancel', onPointerUp);
-            button.removeEventListener('pointerleave', onPointerUp);
         });
     });
 
@@ -3328,13 +3368,13 @@ function bindStickFightMobileControls() {
 
 function bindStickFightViewport() {
     if (!stickFightState) return;
-    const onResize = () => resizeStickFightCanvas();
+    const onResize = () => syncStickFightMatchLayout();
     const onFullscreenChange = () => {
         stickFightState.pseudoFullscreen = false;
         stickFightState.shell.classList.remove('stickfight-fullscreen');
         document.body.classList.remove('stickfight-fullscreen-active');
         syncStickFightUi();
-        resizeStickFightCanvas();
+        syncStickFightMatchLayout();
     };
     window.addEventListener('resize', onResize);
     document.addEventListener('fullscreenchange', onFullscreenChange);
@@ -3352,13 +3392,21 @@ function resizeStickFightCanvas() {
     if (!stickFightState?.canvas || !stickFightState.arena) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const fullscreen = isStickFightFullscreen();
+    const phoneMatch = shouldUseStickFightPhoneMatchLayout();
     let displayWidth = Math.max(320, stickFightState.arena.clientWidth - 6);
-    if (!fullscreen) {
+    if (!fullscreen && !phoneMatch) {
         displayWidth = Math.min(displayWidth, stickFightConfig.width);
     }
     let displayHeight = displayWidth * (stickFightConfig.height / stickFightConfig.width);
-    if (fullscreen) {
-        const maxHeight = Math.max(240, window.innerHeight - 190);
+    if (fullscreen || phoneMatch) {
+        const maxHeight = phoneMatch
+            ? Math.max(96, stickFightState.arena.clientHeight - 12)
+            : Math.max(240, window.innerHeight - 190);
+        const maxWidth = phoneMatch
+            ? Math.max(160, stickFightState.arena.clientWidth - 12)
+            : displayWidth;
+        displayWidth = Math.min(displayWidth, maxWidth);
+        displayHeight = displayWidth * (stickFightConfig.height / stickFightConfig.width);
         if (displayHeight > maxHeight) {
             displayHeight = maxHeight;
             displayWidth = displayHeight * (stickFightConfig.width / stickFightConfig.height);
