@@ -90,6 +90,7 @@ function cleanupGame(gameId) {
     if (gameId === 'snake') {
         if (window.snakeInterval) clearInterval(window.snakeInterval);
         document.removeEventListener('keydown', snakeKey);
+        if (snakeCanvas && snakeCanvas._swipeCleanup) snakeCanvas._swipeCleanup();
         snakeRunning = false;
     }
     if (gameId === 'whack' && window.whackInterval) {
@@ -490,13 +491,32 @@ function makeGuess() {
 let snakeCanvas, snakeCtx, snake, snakeFood, snakeDirection, snakeNextDirection, snakeScore, snakeRunning;
 let snakeCell = 20, snakeSize = 360, snakeTickMs = 130;
 
+function isTouchGameUi() {
+    return typeof window !== 'undefined' && (
+        window.matchMedia?.('(pointer: coarse)').matches ||
+        window.matchMedia?.('(hover: none)').matches
+    );
+}
+
+function snakeMoveHint() {
+    return isTouchGameUi()
+        ? 'Swipe the board or use the arrows to move'
+        : 'Use Arrow Keys or buttons below to move';
+}
+
+function snakeStartPrompt() {
+    return isTouchGameUi()
+        ? 'Score: 0 — swipe or tap an arrow to start!'
+        : 'Score: 0 — press an arrow key to start!';
+}
+
 function initSnake() {
     const container = document.getElementById('game-snake');
     const maxSide = Math.min(360, Math.max(240, Math.floor((container.clientWidth || 360) - 24)));
     snakeSize = Math.floor(maxSide / 20) * 20;
     snakeCell = 20;
     container.innerHTML = `
-        <div class="snake-info">Use Arrow Keys or buttons below to move</div>
+        <div class="snake-info">${snakeMoveHint()}</div>
         <div class="status-text" id="snake-status">Press Start to play!</div>
         <canvas id="snake-canvas" class="snake-canvas" width="${snakeSize}" height="${snakeSize}" style="max-width:100%; height:auto;"></canvas>
         <div class="snake-controls">
@@ -518,6 +538,36 @@ function initSnake() {
     
     snakeCanvas = document.getElementById('snake-canvas');
     snakeCtx = snakeCanvas.getContext('2d');
+    setupSnakeSwipe(snakeCanvas);
+}
+
+function setupSnakeSwipe(canvas) {
+    if (!canvas) return;
+    if (canvas._swipeCleanup) canvas._swipeCleanup();
+    let startX = 0, startY = 0, tracking = false;
+    const onStart = (e) => {
+        tracking = true;
+        startX = e.clientX;
+        startY = e.clientY;
+    };
+    const onEnd = (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) < 24) return;
+        if (Math.abs(dx) > Math.abs(dy)) snakeBtnDir(dx > 0 ? 'right' : 'left');
+        else snakeBtnDir(dy > 0 ? 'down' : 'up');
+    };
+    const onCancel = () => { tracking = false; };
+    canvas.addEventListener('pointerdown', onStart);
+    canvas.addEventListener('pointerup', onEnd);
+    canvas.addEventListener('pointercancel', onCancel);
+    canvas._swipeCleanup = () => {
+        canvas.removeEventListener('pointerdown', onStart);
+        canvas.removeEventListener('pointerup', onEnd);
+        canvas.removeEventListener('pointercancel', onCancel);
+    };
 }
 
 function snakeRefreshTick() {
@@ -536,7 +586,7 @@ function startSnake() {
     snakeRunning = true;
     
     placeSnakeFood();
-    document.getElementById('snake-status').textContent = 'Score: 0 — press an arrow key to start!';
+    document.getElementById('snake-status').textContent = snakeStartPrompt();
     
     document.removeEventListener('keydown', snakeKey);
     document.addEventListener('keydown', snakeKey);
@@ -1813,7 +1863,7 @@ function initStickFight() {
                     <div class="fighter-name" id="stickfight-p1-name">Ren Kai</div>
                     <div class="fighter-subtitle" id="stickfight-p1-subtitle">Dawn Wave • Gathered Star</div>
                     <div class="bar-label"><span>Blood</span><span id="stickfight-p1-health-value">100 / 100</span></div>
-                    <div class="health-bar"><div class="health-fill" id="stickfight-p1-health"></div></div>
+                    <div class="health-bar"><div class="health-fill" id="stickfight-p1-health" style="width: 100%"></div></div>
                     <div class="bar-label"><span>Energy</span><span id="stickfight-p1-energy-value">100 / 100</span></div>
                     <div class="energy-bar"><div class="energy-fill" id="stickfight-p1-energy" style="width: 100%"></div></div>
                     <div class="fighter-guard" id="stickfight-p1-guard">Guard ready</div>
@@ -1822,7 +1872,7 @@ function initStickFight() {
                     <div class="fighter-name" id="stickfight-p2-name">Kael Voss CPU</div>
                     <div class="fighter-subtitle" id="stickfight-p2-subtitle">Pride Lance • Burst Star</div>
                     <div class="bar-label"><span>Blood</span><span id="stickfight-p2-health-value">100 / 100</span></div>
-                    <div class="health-bar"><div class="health-fill" id="stickfight-p2-health"></div></div>
+                    <div class="health-bar"><div class="health-fill" id="stickfight-p2-health" style="width: 100%"></div></div>
                     <div class="bar-label"><span>Energy</span><span id="stickfight-p2-energy-value">100 / 100</span></div>
                     <div class="energy-bar"><div class="energy-fill" id="stickfight-p2-energy" style="width: 100%"></div></div>
                     <div class="fighter-guard" id="stickfight-p2-guard">Guard ready</div>
@@ -1936,7 +1986,7 @@ function setStickFightMode(mode) {
     stickFightState.mode = mode;
 
     syncStickFightUi();
-    startStickFightRound();
+    prepareStickFightRound();
 }
 
 function setStickFightControl(playerId, controlMode) {
@@ -1946,14 +1996,14 @@ function setStickFightControl(playerId, controlMode) {
         ? 'single'
         : 'custom';
     syncStickFightUi();
-    startStickFightRound();
+    prepareStickFightRound();
 }
 
 function setStickFightCharacter(playerId, characterKey) {
     if (!stickFightState || !['p1', 'p2'].includes(playerId) || !stickFightCharacters[characterKey]) return;
     stickFightState.characterSelections[playerId] = characterKey;
     syncStickFightUi();
-    startStickFightRound();
+    prepareStickFightRound();
 }
 
 function isStickFightCpu(playerId) {
@@ -1965,11 +2015,11 @@ function setStickFightDifficulty(level) {
     stickFightState.difficulty = level;
     syncStickFightUi();
     if (isStickFightCpu('p1') || isStickFightCpu('p2')) {
-        startStickFightRound();
+        prepareStickFightRound();
     }
 }
 
-function startStickFightRound() {
+function resetStickFightRoundState() {
     if (!stickFightState) return;
 
     if (stickFightState.victoryLoop) clearInterval(stickFightState.victoryLoop);
@@ -1980,7 +2030,7 @@ function startStickFightRound() {
     stickFightState.endingFall = false;
     stickFightState.victoryFrame = 0;
     stickFightState.timeLeft = stickFightConfig.roundTime;
-    stickFightState.roundActive = true;
+    stickFightState.roundActive = false;
     stickFightState.inputs.p1 = { left: false, right: false, jump: false, shield: false };
     stickFightState.inputs.p2 = { left: false, right: false, jump: false, shield: false };
     if (stickFightState.tapTimeout) clearTimeout(stickFightState.tapTimeout);
@@ -2003,10 +2053,28 @@ function startStickFightRound() {
     ];
 
     if (stickFightState.loop) clearInterval(stickFightState.loop);
+    stickFightState.loop = null;
+    window.stickFightInterval = null;
+
+    updateStickFightHud();
+    drawStickFight();
+}
+
+function prepareStickFightRound() {
+    if (!stickFightState) return;
+    resetStickFightRoundState();
+    setStickFightStatus('Pick a mode and start the match.');
+}
+
+function startStickFightRound() {
+    if (!stickFightState) return;
+    resetStickFightRoundState();
+    stickFightState.roundActive = true;
     stickFightState.loop = setInterval(updateStickFight, 1000 / 60);
     window.stickFightInterval = stickFightState.loop;
 
     updateStickFightHud();
+    const difficulty = getStickFightDifficultyProfile();
     const controlSummary = `${isStickFightCpu('p1') ? 'CPU' : 'Human'} versus ${isStickFightCpu('p2') ? 'CPU' : 'Human'}`;
     setStickFightStatus(`Fight! ${stickFightState.fighters[0].name} versus ${stickFightState.fighters[1].name} (${controlSummary}${isStickFightCpu('p1') || isStickFightCpu('p2') ? `, ${difficulty.label}` : ''}).`);
     drawStickFight();
@@ -3728,7 +3796,7 @@ async function initHangman() {
     container.innerHTML = `
         <div class="score-display" id="hangman-score" style="margin-bottom:10px;">Score: 0 / 0</div>
         <div class="status-text" id="hangman-progress" style="margin-bottom:12px;">Question 1 of ${queue.length}</div>
-        <div style="display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; justify-content:center;">
+        <div class="hangman-layout">
             <pre class="hangman-drawing" id="hangman-drawing"></pre>
             <div style="flex:1; min-width:200px;">
                 <p class="scramble-hint" id="hangman-hint"></p>
