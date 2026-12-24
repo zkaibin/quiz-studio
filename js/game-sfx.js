@@ -89,8 +89,40 @@
     simon(index) {
       const freqs = [329.63, 261.63, 220, 164.81];
       tone(freqs[index] || 220, 0.26, 'sine', 0.09);
+    },
+    fire() { tone(720, 0.04, 'square', 0.035, 0, 540); },
+    hit() { tone(240, 0.07, 'triangle', 0.06, 0, 140); },
+    hurt() { tone(140, 0.12, 'sawtooth', 0.05, 0, 80); },
+    dash() { tone(180, 0.1, 'sine', 0.06, 0, 420); },
+    pickup() { tone(880, 0.07, 'sine', 0.05, 0, 1180); },
+    boss() {
+      tone(110, 0.22, 'sawtooth', 0.06, 0, 70);
+      tone(220, 0.18, 'triangle', 0.05, 0.08, 160);
     }
   };
+
+  let musicTimer = null;
+  let musicStep = 0;
+  const musicNotes = [196, 233.08, 261.63, 293.66, 261.63, 233.08, 196, 174.61];
+
+  function startMusic() {
+    if (musicTimer || !unlocked) return;
+    const tick = () => {
+      if (muted || !unlocked) return;
+      const note = musicNotes[musicStep % musicNotes.length];
+      tone(note, 0.26, 'triangle', 0.03);
+      if (musicStep % 2 === 0) tone(note / 2, 0.36, 'sine', 0.025);
+      musicStep += 1;
+      record('music', !muted);
+    };
+    tick();
+    musicTimer = setInterval(tick, 340);
+  }
+
+  function stopMusic() {
+    if (musicTimer) clearInterval(musicTimer);
+    musicTimer = null;
+  }
 
   function play(name, arg) {
     const preset = presets[name];
@@ -129,6 +161,7 @@
     if (master && context) {
       master.gain.setTargetAtTime(muted ? 0 : 0.2, context.currentTime, 0.02);
     }
+    if (muted) stopMusic();
     syncButtons();
     listeners.forEach((listener) => listener(muted));
     return muted;
@@ -172,6 +205,8 @@
     syncButtons,
     mountToggles,
     onMuteChange(listener) { listeners.add(listener); },
+    startMusic,
+    stopMusic,
     log
   };
   global.__gameSfxLog = log;
