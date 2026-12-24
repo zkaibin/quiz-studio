@@ -96,6 +96,10 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
     moves: document.getElementById('rk-moves'),
     time: document.getElementById('rk-time'),
     best: document.getElementById('rk-best'),
+    bestLabel: document.getElementById('rk-best-label'),
+    recent: document.getElementById('rk-recent'),
+    recentLabel: document.getElementById('rk-recent-label'),
+    avg: document.getElementById('rk-avg'),
     last: document.getElementById('rk-last'),
     scramble: document.getElementById('rk-scramble'),
     net: document.getElementById('rk-net'),
@@ -112,10 +116,46 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
     return `rubik-best-${size}`;
   }
 
+  function recentKeyForSize() {
+    return `rubik-recent-${size}`;
+  }
+
+  function readRecentTimes() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(recentKeyForSize()) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map(Number).filter((value) => Number.isFinite(value) && value > 0).slice(-5);
+    } catch (error) {
+      return [];
+    }
+  }
+
   function loadBestTime() {
-    if (!refs.best) return;
-    const raw = localStorage.getItem(bestKeyForSize());
-    refs.best.textContent = raw ? `${Number(raw).toFixed(2)}s` : '—';
+    const label = `${size}×${size}`;
+    if (refs.bestLabel) refs.bestLabel.textContent = `Best ${label}`;
+    if (refs.recentLabel) refs.recentLabel.textContent = `Last 5 · ${label}`;
+    if (refs.best) {
+      const raw = localStorage.getItem(bestKeyForSize());
+      refs.best.textContent = raw ? `${Number(raw).toFixed(2)}s` : '—';
+    }
+    const recent = readRecentTimes();
+    if (refs.recent) {
+      refs.recent.textContent = recent.length ? recent.map((value) => `${value.toFixed(2)}s`).join(' · ') : '—';
+    }
+    if (refs.avg) {
+      refs.avg.textContent = recent.length
+        ? `${(recent.reduce((sum, value) => sum + value, 0) / recent.length).toFixed(2)}s`
+        : '—';
+    }
+  }
+
+  function recordSolveTime(seconds) {
+    const best = Number(localStorage.getItem(bestKeyForSize()) || 'Infinity');
+    if (seconds < best) localStorage.setItem(bestKeyForSize(), String(seconds));
+    const recent = readRecentTimes();
+    recent.push(seconds);
+    localStorage.setItem(recentKeyForSize(), JSON.stringify(recent.slice(-5)));
+    loadBestTime();
   }
 
   function stopTimer(finalize = false) {
@@ -126,14 +166,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
       timerRunning = false;
     }
     if (refs.time) refs.time.textContent = formatTime(timerElapsedMs);
-    if (finalize && size === 3 && timerElapsedMs > 0) {
-      const best = Number(localStorage.getItem(bestKeyForSize()) || 'Infinity');
-      const seconds = timerElapsedMs / 1000;
-      if (seconds < best) {
-        localStorage.setItem(bestKeyForSize(), String(seconds));
-        loadBestTime();
-      }
-    }
+    if (finalize && timerElapsedMs > 0) recordSolveTime(timerElapsedMs / 1000);
   }
 
   function tickTimer() {
@@ -279,7 +312,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
     camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     camera.position.set(4.4, 4.2, 5.8);
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     coarsePointerQuery = window.matchMedia('(pointer: coarse)');
     updateRendererPixelRatio();
     if (typeof coarsePointerQuery.addEventListener === 'function') {
@@ -378,13 +411,30 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
     controls.update();
   }
 
+  function frameCube() {
+    if (!camera || !controls) return;
+    const extent = 1.28;
+    const fov = (camera.fov * Math.PI) / 180;
+    const fit = Math.max(0.55, Math.min(1, camera.aspect || 1));
+    const fill = (camera.aspect || 1) < 1.15 ? 0.8 : 0.78;
+    const distance = (extent / Math.tan(fov / 2)) / (fill * fit);
+    const offset = camera.position.clone().sub(controls.target);
+    if (offset.lengthSq() < 0.01) offset.set(4.4, 4.2, 5.8);
+    offset.setLength(distance);
+    camera.position.copy(controls.target).add(offset);
+    controls.minDistance = distance * 0.72;
+    controls.maxDistance = distance * 1.7;
+    controls.update();
+  }
+
   function resize() {
     const rect = refs.mount.getBoundingClientRect();
-    const width = Math.max(320, Math.floor(rect.width));
-    const height = Math.max(300, Math.floor(rect.height));
+    const width = Math.max(160, Math.floor(rect.width));
+    const height = Math.max(160, Math.floor(rect.height));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    frameCube();
   }
 
   function clearGroup(group) {
@@ -689,10 +739,12 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
         lastMove = model.moveLabel(descriptor);
 
         if (model.isSolved()) {
-          stopTimer(true);
+          stopTimer(false);
           const countedSolve = entry.options.countMove !== false && moveCount > 0 && timerElapsedMs > 0;
           if (countedSolve && !celebratingSolve) {
             celebratingSolve = true;
+            recordSolveTime(timerElapsedMs / 1000);
+            if (window.GameSfx) window.GameSfx.play('cubeSolve');
             const timeLabel = formatTime(timerElapsedMs);
             setStatus(`Solved in ${moveCount} moves · ${timeLabel}s!`, 'success');
           } else if (entry.options.message) {
@@ -726,6 +778,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
   }
 
   function applyMove(move, options) {
+    playCubeSfx('cubeTurn');
     queueMove(move, { countMove: true, tone: 'active', ...(options || {}) });
   }
 
@@ -738,6 +791,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
       return;
     }
     refs.algInput.value = '';
+    playCubeSfx('cubeTurn');
     queueMoves(moves, { countMove: true, message: `Applied ${moves.length} moves`, tone: 'active' });
   }
 
@@ -756,8 +810,13 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
     refreshUI();
   }
 
+  function playCubeSfx(name) {
+    if (window.GameSfx) window.GameSfx.play(name);
+  }
+
   function scrambleCube() {
     if (processingQueue || animation) return;
+    playCubeSfx('tap');
     resetCube();
     const seed = seedForScramble();
     const sequence = Core.generateScramble(size, { seed });
@@ -806,6 +865,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
     const previous = history.pop();
     const inv = Core.inverseMove(previous, size);
     redoStack.push(previous);
+    playCubeSfx('cubeTurn');
     queueMove(inv, { countMove: false, message: `Undo ${model.moveLabel(previous)}`, tone: 'active' });
     moveCount = Math.max(0, moveCount - 1);
     refreshUI();
@@ -814,6 +874,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
   function redo() {
     if (processingQueue || animation || !redoStack.length) return;
     const next = redoStack.pop();
+    playCubeSfx('cubeTurn');
     queueMove(next, { countMove: false, message: `Redo ${model.moveLabel(next)}`, tone: 'active' });
     history.push(next);
     moveCount += 1;
@@ -1048,6 +1109,7 @@ window.THREE = { ...THREE_NAMESPACE, OrbitControls };
       if (!Number.isInteger(next) || next < 2 || next > 10) return;
       size = next;
       resetCube();
+      frameCube();
     });
     refs.scrambleBtn.addEventListener('click', scrambleCube);
     refs.resetBtn.addEventListener('click', resetCube);

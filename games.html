@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Noto+Sans+SC:wght@400;900&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css?v=24">
-    <link rel="stylesheet" href="css/games.css?v=3">
+    <link rel="stylesheet" href="css/games.css?v=4">
     <style>
         /* Modal Overlay */
         .game-modal {
@@ -78,12 +78,34 @@
             transform: rotate(90deg);
         }
 
+        .sound-toggle {
+            min-width: 44px;
+            min-height: 44px;
+            padding: 8px 14px;
+            border: 0;
+            border-radius: 999px;
+            background: #0f766e;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .sound-toggle[aria-pressed="true"] {
+            background: #334155;
+        }
+
+        .modal-sound {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+        }
+
         .game-title {
             text-align: center;
             color: #2c3e50;
             font-size: 2em;
             margin-bottom: 10px;
-            padding: 0 52px;
+            padding: 0 88px;
             overflow-wrap: break-word;
         }
 
@@ -1185,6 +1207,7 @@
             <p class="header-kicker">Quiz Studio</p>
             <h1>Games</h1>
             <p>City Driving leads the hub — plus Monster Siege, Rubik’s Cube, learning quizzes, and arcade breaks between study sessions.</p>
+            <button class="sound-toggle" type="button" data-sound-toggle>Sound</button>
         </header>
 
         <section class="games-section" aria-labelledby="featured-title">
@@ -1338,7 +1361,8 @@
 
     <div id="game-modals"></div>
 
-    <script src="js/games.js?v=4"></script>
+    <script src="js/game-sfx.js?v=1"></script>
+    <script src="js/games.js?v=5"></script>
     <script type="module" src="js/firebase-config.js"></script>
     <script src="js/nav-auth.js?v=2"></script>
     <script src="js/site-shell.js?v=20"></script>

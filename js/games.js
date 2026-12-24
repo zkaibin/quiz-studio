@@ -17,6 +17,10 @@ const gameModals = {
     chengyu: { title: '🀄 成语游戏', subtitle: '猜猜成语的意思！' }
 };
 
+function playGameSfx(name, arg) {
+    if (window.GameSfx) window.GameSfx.play(name, arg);
+}
+
 function shuffleCopy(list, random = Math.random) {
     const arr = Array.isArray(list) ? list.slice() : [...list];
     for (let i = arr.length - 1; i > 0; i--) {
@@ -52,12 +56,14 @@ function createGameModal(gameId) {
     modal.innerHTML = `
         <div class="modal-content">
             <button class="close-btn" onclick="closeGame('${gameId}')">×</button>
+            <button class="sound-toggle modal-sound" type="button" data-sound-toggle>Sound</button>
             <h2 class="game-title">${gameInfo.title}</h2>
             <p class="game-subtitle">${gameInfo.subtitle}</p>
             <div id="game-${gameId}"></div>
         </div>
     `;
     container.appendChild(modal);
+    if (window.GameSfx) window.GameSfx.mountToggles();
     
     // Close on outside click
     modal.addEventListener('click', (e) => {
@@ -165,6 +171,7 @@ function tttApplyMove(index, player) {
     cells[index].textContent = player;
     cells[index].classList.add(player.toLowerCase());
     cells[index].disabled = true;
+    playGameSfx('move');
 }
 
 function tttFinishIfNeeded(player) {
@@ -176,6 +183,7 @@ function tttFinishIfNeeded(player) {
             ? (player === 'X' ? '🎉 You win!' : '💻 Computer wins!')
             : `🎉 Player ${player} wins!`;
         document.getElementById('ttt-status').textContent = label;
+        playGameSfx(tttVsCpu && player !== 'X' ? 'lose' : 'win');
         winPattern.forEach(i => cells[i].classList.add('winner'));
         const key = `ttt-${player.toLowerCase()}`;
         const score = parseInt(localStorage.getItem(key) || '0') + 1;
@@ -186,6 +194,7 @@ function tttFinishIfNeeded(player) {
     if (tttBoard.every(cell => cell)) {
         tttActive = false;
         document.getElementById('ttt-status').textContent = "🤝 It's a draw!";
+        playGameSfx('tap');
         const score = parseInt(localStorage.getItem('ttt-draw') || '0') + 1;
         localStorage.setItem('ttt-draw', score);
         updateTTTScores();
@@ -311,14 +320,17 @@ function playRPS(player) {
         if (player === comp) {
             result = "It's a tie!";
             key = 'rps-tie';
+            playGameSfx('tap');
         } else if ((player === 'rock' && comp === 'scissors') ||
                    (player === 'paper' && comp === 'rock') ||
                    (player === 'scissors' && comp === 'paper')) {
             result = '🎉 You win!';
             key = 'rps-player';
+            playGameSfx('win');
         } else {
             result = 'Computer wins!';
             key = 'rps-comp';
+            playGameSfx('lose');
         }
 
         resultEl.innerHTML = `
@@ -390,6 +402,7 @@ function flipMemory(index) {
     
     card.classList.add('flipped');
     memoryFlipped.push(index);
+    playGameSfx('tap');
     
     if (memoryFlipped.length === 2) {
         memoryMoves++;
@@ -401,6 +414,7 @@ function flipMemory(index) {
                 cards[first].classList.add('matched');
                 cards[second].classList.add('matched');
                 memoryMatched++;
+                playGameSfx(memoryMatched === 8 ? 'win' : 'correct');
                 if (memoryMatched === 8) {
                     const best = parseInt(localStorage.getItem('memory-best') || '9999', 10);
                     if (memoryMoves < best) {
@@ -415,6 +429,7 @@ function flipMemory(index) {
             } else {
                 cards[first].classList.remove('flipped');
                 cards[second].classList.remove('flipped');
+                playGameSfx('wrong');
                 document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/8`;
             }
             memoryFlipped = [];
@@ -466,6 +481,7 @@ function makeGuess() {
     
     if (guess === guessTarget) {
         guessActive = false;
+        playGameSfx('win');
         document.getElementById('guess-status').textContent = `🎉 Correct in ${guessAttempts} attempts!`;
         document.getElementById('guess-hint').textContent = `The number was ${guessTarget}!`;
         input.disabled = true;
@@ -477,9 +493,11 @@ function makeGuess() {
             document.getElementById('guess-hint').textContent += ' 🏆 New record!';
         }
     } else if (guess < guessTarget) {
+        playGameSfx('wrong');
         document.getElementById('guess-status').textContent = `Attempt ${guessAttempts}`;
         document.getElementById('guess-hint').textContent = '📈 Too low! Try higher.';
     } else {
+        playGameSfx('wrong');
         document.getElementById('guess-status').textContent = `Attempt ${guessAttempts}`;
         document.getElementById('guess-hint').textContent = '📉 Too high! Try lower.';
     }
@@ -631,6 +649,7 @@ function updateSnake() {
             document.getElementById('snake-best').textContent = snakeScore;
         }
         document.getElementById('snake-status').textContent = `💀 Game Over! Score: ${snakeScore} — press Start to retry`;
+        playGameSfx('lose');
         return;
     }
     
@@ -639,6 +658,7 @@ function updateSnake() {
     // Check food
     if (head.x === snakeFood.x && head.y === snakeFood.y) {
         snakeScore++;
+        playGameSfx('score');
         document.getElementById('snake-status').textContent = `Score: ${snakeScore}`;
         placeSnakeFood();
         snakeRefreshTick();
@@ -687,6 +707,10 @@ function ensureSimonAudio() {
 }
 
 function playSimonTone(index) {
+    if (window.GameSfx) {
+        window.GameSfx.play('simon', index);
+        return;
+    }
     const ctx = ensureSimonAudio();
     if (!ctx) return;
     const freqs = [329.63, 261.63, 220, 164.81];
@@ -777,6 +801,7 @@ function simonClick(index) {
     if (simonPlayerSeq[currentIndex] !== simonSequence[currentIndex]) {
         simonPlaying = false;
         simonLocked = true;
+        playGameSfx('lose');
         document.getElementById('simon-status').textContent = `Game Over! Reached level ${simonLevel}`;
         const best = parseInt(localStorage.getItem('simon-best') || '0');
         if (simonLevel > best) {
@@ -788,6 +813,7 @@ function simonClick(index) {
     
     if (simonPlayerSeq.length === simonSequence.length) {
         simonLocked = true;
+        playGameSfx('correct');
         document.getElementById('simon-status').textContent = `Nice! Get ready…`;
         setTimeout(nextSimonRound, 700);
     }
@@ -835,8 +861,10 @@ function startWhack() {
                 whackCombo++;
                 whackScore += whackCombo;
                 hole.classList.remove('active');
+                playGameSfx('score');
                 document.getElementById('whack-status').textContent = whackStatusText();
             } else {
+                playGameSfx('tap');
                 whackCombo = 0;
                 document.getElementById('whack-status').textContent = whackStatusText();
             }
@@ -856,6 +884,7 @@ function whackUpdate() {
         whackActive = false;
         clearInterval(window.whackInterval);
         document.querySelectorAll('.mole-hole').forEach(h => h.classList.remove('active'));
+        playGameSfx('win');
         document.getElementById('whack-status').textContent = `Game Over! Score: ${whackScore}`;
         const best = parseInt(localStorage.getItem('whack-best') || '0');
         if (whackScore > best) {
@@ -1011,8 +1040,10 @@ function apply2048Move(direction) {
     const moved = slide2048(direction);
     if (moved && JSON.stringify(grid2048) !== oldGrid) {
         addTile2048();
-        if (!won2048 && grid2048.some(row => row.some(v => v >= 2048))) won2048 = true;
+        const justWon = !won2048 && grid2048.some(row => row.some(v => v >= 2048));
+        if (justWon) won2048 = true;
         if (!canMove2048()) over2048 = true;
+        playGameSfx(over2048 ? 'lose' : justWon ? 'win' : 'move');
         render2048();
     }
 }
@@ -1241,9 +1272,11 @@ function checkScramble() {
     const statusEl = document.getElementById('scramble-status');
     if (answer === scrambleCurrentWord) {
         scrambleScore++;
+        playGameSfx('correct');
         statusEl.textContent = '✅ Correct!';
         statusEl.style.color = '#10b981';
     } else {
+        playGameSfx('wrong');
         statusEl.textContent = `❌ The word was: ${scrambleCurrentWord.toUpperCase()}`;
         statusEl.style.color = '#ef4444';
     }
@@ -1389,12 +1422,14 @@ function answerMath(choice, btn) {
     if (choice === mathCorrectAnswer) {
         btn.classList.add('correct');
         mathScore++;
+        playGameSfx('correct');
         document.getElementById('math-score').textContent = `Score: ${mathScore}`;
         statusEl.textContent = '✅ Correct!';
         statusEl.style.color = '#10b981';
         setTimeout(nextMathQuestion, 700);
     } else {
         btn.classList.add('wrong');
+        playGameSfx('wrong');
         // Highlight correct answer
         optionsEl.querySelectorAll('.math-option-btn').forEach(b => {
             if (parseInt(b.textContent) === mathCorrectAnswer) b.classList.add('correct');
@@ -1411,6 +1446,7 @@ function endMathChallenge() {
     const best = parseInt(localStorage.getItem('math-best') || '0', 10);
     const isRecord = mathScore > best;
     if (isRecord) localStorage.setItem('math-best', String(mathScore));
+    playGameSfx(isRecord || mathScore > 0 ? 'win' : 'lose');
     container.innerHTML = `
         <div style="text-align:center; padding: 30px;">
             <div style="font-size:4em; margin-bottom:15px;">${isRecord ? '🏅' : '🏆'}</div>
@@ -1689,7 +1725,7 @@ function ensureStickFightAudio() {
 }
 
 function playStickFightTone(frequency, duration, type = 'square', volume = 0.12, delay = 0, endFrequency = frequency) {
-    if (!stickFightAudio.sfxEnabled || !ensureStickFightAudio()) return;
+    if (!stickFightAudio.sfxEnabled || (window.GameSfx && window.GameSfx.isMuted()) || !ensureStickFightAudio()) return;
     const context = stickFightAudio.context;
     const start = context.currentTime + delay;
     const oscillator = context.createOscillator();
@@ -1707,7 +1743,7 @@ function playStickFightTone(frequency, duration, type = 'square', volume = 0.12,
 }
 
 function playStickFightNoise(duration = 0.08, volume = 0.14, filterFrequency = 900) {
-    if (!stickFightAudio.sfxEnabled || !ensureStickFightAudio()) return;
+    if (!stickFightAudio.sfxEnabled || (window.GameSfx && window.GameSfx.isMuted()) || !ensureStickFightAudio()) return;
     const context = stickFightAudio.context;
     const buffer = context.createBuffer(1, context.sampleRate * duration, context.sampleRate);
     const data = buffer.getChannelData(0);
@@ -1786,11 +1822,11 @@ function playStickFightMusicVoice(frequency, duration, type, volume, delay = 0) 
 }
 
 function scheduleStickFightMusic() {
-    if (!stickFightAudio.musicEnabled || !ensureStickFightAudio() || stickFightAudio.musicTimer) return;
+    if (!stickFightAudio.musicEnabled || (window.GameSfx && window.GameSfx.isMuted()) || !ensureStickFightAudio() || stickFightAudio.musicTimer) return;
     const bassNotes = [73.42, 73.42, 87.31, 65.41, 73.42, 73.42, 98, 65.41];
     const melody = [293.66, 349.23, 440, 523.25, 440, 349.23, 293.66, 261.63];
     const playNote = () => {
-        if (!stickFightAudio.musicEnabled) return;
+        if (!stickFightAudio.musicEnabled || (window.GameSfx && window.GameSfx.isMuted())) return;
         const step = stickFightAudio.musicStep % bassNotes.length;
         playStickFightMusicVoice(bassNotes[step], 0.42, 'sawtooth', 0.11);
         playStickFightMusicVoice(melody[step], 0.22, 'square', 0.045);
@@ -3902,6 +3938,7 @@ function guessHangman(letter) {
     const statusEl = document.getElementById('hangman-status');
 
     if (hangmanWord.includes(letter)) {
+        playGameSfx('correct');
         if (btn) btn.classList.add('right-key');
         // Check win
         const allRevealed = hangmanWord.split('').every(l => hangmanGuessed.has(l));
@@ -3909,11 +3946,13 @@ function guessHangman(letter) {
             renderHangman();
             if (btn) btn.disabled = true;
             completeHangmanRound(true);
+            playGameSfx('win');
             if (statusEl) { statusEl.textContent = '🎉 You won!'; statusEl.style.color = '#10b981'; }
             return;
         }
     } else {
         hangmanWrong++;
+        playGameSfx('wrong');
         if (btn) btn.classList.add('wrong-key');
         const hintEl = document.getElementById('hangman-hint');
         if (hintEl && hangmanWrong >= 3) hintEl.textContent = `💡 ${hangmanHint}`;
@@ -3922,6 +3961,7 @@ function guessHangman(letter) {
             renderHangman();
             if (btn) btn.disabled = true;
             completeHangmanRound(false);
+            playGameSfx('lose');
             if (statusEl) {
                 statusEl.textContent = `💀 Game over! The word was: ${hangmanWord.toUpperCase()}`;
                 statusEl.style.color = '#ef4444';
@@ -4131,12 +4171,14 @@ function answerKpop(chosen, btn, correct) {
 
     if (chosen === correct) {
         btn.classList.add('kpop-correct');
+        playGameSfx('correct');
         kpopScore++;
         document.getElementById('kpop-score').textContent = `Score: ${kpopScore}`;
         statusEl.textContent = '✅ Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('kpop-wrong');
+        playGameSfx('wrong');
         // Highlight correct answer
         optionsEl.querySelectorAll('.kpop-opt-btn').forEach(b => {
             if (b.textContent === correct) b.classList.add('kpop-correct');
@@ -4353,12 +4395,14 @@ function answerKpopIdol(chosen, btn, correct) {
 
     if (chosen === correct) {
         btn.classList.add('idol-correct');
+        playGameSfx('correct');
         kpopIdolScore++;
         document.getElementById('idol-score').textContent = `Score: ${kpopIdolScore}`;
         statusEl.textContent = '✅ Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('idol-wrong');
+        playGameSfx('wrong');
         optionsEl.querySelectorAll('.idol-opt-btn').forEach(b => {
             if (b.textContent === correct) b.classList.add('idol-correct');
         });
@@ -4839,12 +4883,14 @@ function answerChengyu(chosen, btn, item) {
 
     if (chosen === item.chengyu) {
         btn.classList.add('cy-correct');
+        playGameSfx('correct');
         chengyuScore++;
         document.getElementById('cy-score').textContent = `得分 Score: ${chengyuScore}`;
         statusEl.textContent = '✅ 答对了！Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('cy-wrong');
+        playGameSfx('wrong');
         optionsEl.querySelectorAll('.cy-opt-btn').forEach(b => {
             if (b.dataset.chengyu === item.chengyu) b.classList.add('cy-correct');
         });
@@ -4890,6 +4936,7 @@ function endChengyu() {
     const pct = Math.round((chengyuScore / chengyuTotal) * 100);
     let medal = pct === 100 ? '🥇' : pct >= 80 ? '🥈' : pct >= 60 ? '🥉' : '📚';
     let msg = pct === 100 ? '成语大师！Chengyu Master!' : pct >= 80 ? '非常棒！Excellent!' : pct >= 60 ? '还不错！Good job!' : '继续加油！Keep practising!';
+    playGameSfx(pct >= 60 ? 'win' : 'lose');
     container.innerHTML = `
         <div class="cy-result">
             <div class="big-emoji">${medal}</div>

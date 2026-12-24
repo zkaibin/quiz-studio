@@ -29,6 +29,10 @@ body.games-hub .container {
         linear-gradient(155deg, #041820 0%, #0b3b44 42%, #0f766e 100%);
 }
 
+body.games-hub .header .sound-toggle {
+    margin-top: 14px;
+}
+
 .games-atmosphere::after {
     content: "";
     position: absolute;

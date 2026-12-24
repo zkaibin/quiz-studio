@@ -34,6 +34,7 @@
               <option value="2.6">Turbo</option>
             </select>
           </label>
+          <button id="rk-sound-btn" class="btn dark sound-toggle" type="button" data-sound-toggle>Sound</button>
         </div>
       </div>
 
@@ -48,8 +49,13 @@
           <div class="stats">
             <div class="stat"><div class="k">Moves</div><div id="rk-moves" class="v">0</div></div>
             <div class="stat"><div class="k">Time</div><div id="rk-time" class="v">0.00</div></div>
-            <div class="stat"><div class="k">Best 3×3</div><div id="rk-best" class="v">—</div></div>
+            <div class="stat"><div class="k" id="rk-best-label">Best 3×3</div><div id="rk-best" class="v">—</div></div>
             <div class="stat"><div class="k">Last Move</div><div id="rk-last" class="v">—</div></div>
+          </div>
+          <div class="solve-stats" id="rk-solve-stats">
+            <div class="k" id="rk-recent-label">Last 5 · 3×3</div>
+            <div id="rk-recent" class="recent-times">—</div>
+            <div class="avg-line">Average of 5: <strong id="rk-avg">—</strong></div>
           </div>
           <div class="face-pad" id="rk-face-pad" aria-label="Face turn buttons">
             <button type="button" data-move="U">U</button>
@@ -100,6 +106,7 @@
     </section>
   </div>
 
+  <script src="js/game-sfx.js"></script>
   <script src="js/rubiks-cube-core.js"></script>
   <script type="module" src="js/rubiks-cube.js"></script>
   
