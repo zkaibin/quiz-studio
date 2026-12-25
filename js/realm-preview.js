@@ -1,6 +1,6 @@
 import * as T from './vendor/three/three.module.min.js';
 import { OrbitControls } from './vendor/three/OrbitControls.js';
-import { loadModel } from './realm-cast.js?craft103';
+import { loadModel } from './realm-cast.js?faces104';
 
 const dialog = document.getElementById('avatar-preview');
 const stage = dialog.querySelector('#preview-stage');
@@ -69,15 +69,13 @@ export async function previewAvatar(def) {
     play.onclick = () => playback(!playing);
     move.onchange = () => {
       model.setPower(move.value === 'dawn');
-      model.mixer.stopAllAction();
-      model.mixer.clipAction(clips.find(c => c.name === move.value)).reset().setLoop(T.LoopRepeat,Infinity).play();
-      model.mixer.update(0);
+      model.previewPose(move.value);
       playback(true);
     };
     const clock = new T.Clock();
     renderer.setAnimationLoop(() => {
       const dt = clock.getDelta();
-      if (playing) model.mixer.update(Math.min(dt,.1)*Number(speed.value));
+      if (playing) model.animate(Math.min(dt,.1)*Number(speed.value),{forcePose:true});
       renderer.render(scene,camera);
     });
     tip.textContent = 'Drag to rotate · Pinch or scroll to zoom';

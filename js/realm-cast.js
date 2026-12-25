@@ -1,3 +1,4 @@
+import {facialRig} from './realm-faces.js';
 import {wardrobeRig} from './realm-wear.js?craft103';
 // The GLB owns joint placement, movement and timing. World travel and damage
 // stay in the simulation, so a clip can never move a player's collision body.
@@ -95,9 +96,8 @@ function arenaDyes(mesh, id) {
 export async function loadModel(def) {
   // Resolve the canonical preset before consulting saved palette overrides.
   const shared=sharedHeroes.has(def.castId);
-  const url = shared ? 'assets/arena/'+def.castId+'.glb' :
-    def.castId ? 'assets/realm/cast/' + def.castId + '.glb' : def.visual.glb;
-  if (!shared && !/^assets\/realm\/cast\/[a-z_]+\.glb$/.test(url)) throw new Error('Unknown Realm character');
+  const url = def.castId ? 'assets/realm/cast/' + def.castId + '.glb' : def.visual.glb;
+  if (!/^assets\/realm\/cast\/[a-z_]+\.glb$/.test(url)) throw new Error('Unknown Realm character');
   const response = await fetch(url);
   if (!response.ok) throw new Error(url + ' HTTP ' + response.status);
   const {scene:root, animations} = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
@@ -108,7 +108,7 @@ export async function loadModel(def) {
   const power={value:0};
   const paint=castMaterial(power);
   const originals=new Set();
-  const giTint={value:new T.Color(visual.outfit ?? 0xff900d)};
+  const giTint={value:new T.Color(visual.outfit ?? (def.castId==='nezha' ? 0xed3043 : 0xff900d))};
   const meshes = [];
   root.traverse(node => {
     if (!node.isMesh) return;
@@ -118,7 +118,18 @@ export async function loadModel(def) {
       // Keep the original unlit face. Recolour only orange cloth in the
       // lower atlas, preserving the neck, blue undershirt and emblem.
       node.material.toneMapped=false;
-      node.material.onBeforeCompile=shader=>{
+      if(def.castId==='nezha') node.material.onBeforeCompile=shader=>{
+        // Preserve the gold embroidery and skin between the red vest panels.
+        shader.uniforms.vestTint=giTint;
+        shader.fragmentShader='uniform vec3 vestTint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          vec3 c=diffuseColor.rgb;
+          float red=1.-smoothstep(.08,.25,c.g/max(.001,c.r));
+          vec3 dyed=max(vec3(0.),c+(vestTint-vec3(.847,.03,.056))*c.r);
+          diffuseColor.rgb=mix(c,dyed,red);
+        `);
+      };
+      else node.material.onBeforeCompile=shader=>{
         shader.uniforms.giTint=giTint;
         shader.fragmentShader='uniform vec3 giTint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
           #include <map_fragment>
@@ -157,6 +168,7 @@ export async function loadModel(def) {
   dye('hair',visual.hair);
   const gear=wardrobeRig(root);
   gear.wear(def.gear);
+  const expression=shared && facialRig(root,def.castId);
   let current, powered=false, repeat=false;
   function setAnim(name) {
     const next = actions.get(name);
@@ -175,6 +187,7 @@ export async function loadModel(def) {
       next.crossFadeFrom(current,once ? .045 : flight ? .18 : .105,false);
     }
     current=next;
+    if(expression) expression(name,powered,mixer.time);
   }
   setAnim('idle');
   function animate(dt,state={}) {
@@ -190,6 +203,7 @@ export async function loadModel(def) {
       current.timeScale += (cadence-current.timeScale) * (1-Math.exp(-16*dt));
     }
     mixer.update(dt);
+    if(expression) expression(current.getClip().name,powered,mixer.time);
   }
   function setPower(on) {
     if (powered===on) return;
@@ -199,7 +213,15 @@ export async function loadModel(def) {
     dye('outfit',on ? visual.aura : visual.outfit);
     if (on && current.getClip().name==='idle') setAnim('dawn');
   }
+  function previewPose(name) {
+    mixer.stopAllAction();
+    current=undefined;
+    repeat=true;
+    setAnim(name);
+    animate(0,{forcePose:true});
+  }
   return {
+    previewPose,
     wear:gear.wear,
     root,height,mixer,animations,kind:'glb',url,setAnim,animate,setPower,
     get anim(){return current.getClip().name;},

@@ -96,6 +96,15 @@ try {
     assert.equal(player.anim,'walk');
     player.animate(.15,{horizSpeed:0});
     assert.equal(player.anim,'idle');
+    if (['son_goku','nezha'].includes(preset.id)) {
+      assert.equal(player.url,preset.visual.glb);
+      assert.ok(player.root.getObjectByName('Head').children.some(m=>m.material?.map));
+      for(const pose of ['punch','hit','victory','idle']) {
+        player.previewPose(pose);
+        player.animate(.55,{forcePose:true});
+        assert.equal(player.anim,pose);
+      }
+    }
     player.dispose();
   }
   for (const id of ['city_echo','forest_echo','peak_echo']){

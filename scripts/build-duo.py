@@ -5,10 +5,37 @@ from math import sin,cos,pi,sqrt
 from mathutils import Vector
 # Pass the player-provided profile with -- /path/to/Goku_anime_profile.webp.
 ref=Path(sys.argv[-1]) if '--' in sys.argv else None
+reuse='--realm-goku' in sys.argv
 if not ref:raise SystemExit('Supply the original 1029x2037 WebP after -- to build the current Goku model.')
 folder=Path(__file__).resolve().parents[1]/'assets/arena'
 B.ops.wm.read_factory_settings(use_empty=True)
-if ref:
+realm='--realm-nezha' in sys.argv
+if realm:
+    import tempfile
+    image=B.data.images.load(str(ref))
+    if tuple(image.size)!=(576,975):raise ValueError('Expected 576x975 portrait')
+    # Embed just the rows used by the portrait and vest UVs.
+    import numpy as np
+    pixels=np.empty(576*975*4,dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    image=B.data.images.new('Portrait and vest',width=576,height=720,alpha=False)
+    image.pixels.foreach_set(pixels[-576*720*4:])
+    with tempfile.TemporaryDirectory() as directory:
+        image.filepath_raw=str(Path(directory)/'portrait.png')
+        image.file_format='PNG'
+        image.save()
+        texture=Path(image.filepath_raw).read_bytes()
+    folder=folder.parent/'realm/cast'
+elif reuse:
+    # Retain the player-supplied atlas without requiring the full profile.
+    data=(folder/'son_goku.glb').read_bytes()
+    offset=20+int.from_bytes(data[12:16],'little')
+    model=json.loads(data[20:offset])
+    view=model['bufferViews'][model['images'][0]['bufferView']]
+    start=offset+8+view['byteOffset']
+    texture=data[start:start+view['byteLength']]
+    folder=folder.parent/'realm/cast'
+elif ref:
     import tempfile
     image=B.data.images.load(str(ref))
     if tuple(image.size)!=(1029,2037):raise ValueError('Expected 1029 x 2037 profile')
@@ -102,7 +129,7 @@ def export(key):
             v['byteOffset']=len(new);new.extend(data);new.extend(bytes(-len(new)%4))
             a['bufferView']=len(views);views.append(v);ids[old]=len(access);access.append(a)
         d[k]=ids[old]
-    if hero and ref:
+    if realm or (hero and ref):
         g['images']=[dict(bufferView=len(views),mimeType='image/png')]
         views.append(dict(buffer=0,byteOffset=len(new),byteLength=len(texture)))
         new.extend(texture);new.extend(bytes(-len(new)%4))
@@ -141,7 +168,7 @@ def patch(pts):
     for i in range(1,len(pts)-1):
         for j in (0,i,i+1):
             u,v=pts[j][1]
-            UV[start]=((u-280)/464,(v-238)/680)
+            UV[start]=(u/576,v/720) if realm else ((u-280)/464,(v-238)/680)
             start+=1
 
 def goku_head():
@@ -157,9 +184,12 @@ def goku_head():
              (.20,.114,.115,.008,411,603,338),
              (.248,.104,.097,.002,413,591,299),
              (.286,.066,.061,0,450,560,264)],skin,48)
+    ears=len(V)
     for s in [-1,1]:
         oval(skin,s*.108,.10,.003,.035,.054,.029,18)
         tube('a8573d',[(s*.11,.108,.033),(s*.126,.127,.028),(s*.132,.103,.03),(s*.118,.078,.03)],[.002,.005,.004,.001])
+    if reuse:
+        V[ears:]=[(x*.925,.112+(y-.112)*.79,z) for x,y,z in V[ears:]]
     oval(black,0,.228,-.052,.161,.145,.161,28)
     oval(black,0,.139,-.069,.136,.101,.111,24)
     # Curved, tapered spikes with elliptical sections. Paths run from roots
@@ -194,6 +224,7 @@ def goku_head():
         ((698,320,-58),(842,380,-91),67),
         ((628,414,-82),(750,453,-97),46)]:
         x=426 if tip[0]<400 else 575 if tip[0]>600 else 507
+        if reuse:w*=1.22
         spike([(x,323 if tip[1]>260 else 273,-51),mid,tip],w,True)
     for s in [-1,1]:
         spike([(512,297,-95),(512+s*104,298,-233),(512+s*182,340,-346)],83)
@@ -203,9 +234,11 @@ def goku_head():
                       ((494,241,65),(557,310,139),(521,376,125),24),
                       ((535,260,54),(613,312,91),(574,379,104),31)]:
         spike([a,b,c],w,True)
-    for s in [-1,1]:
+    for s in ([] if reuse else [-1,1]):
         tube(black,[(s*.057,.258,.048),(s*.245,.313,-.034),(s*.36,.319,-.052)],[.006,.002,.0001])
     V[:]=[(x*1.075,y*1.065-.021,z*1.075) for x,y,z in V]
+    if reuse:
+        V[:]=[(x*1.21,y*1.18-.033,z*1.18) for x,y,z in V]
     finish('Head')
 
 def goku_top():
@@ -373,16 +406,21 @@ def costume():
             hoop(gold,0,-.068,.03,.154,.156,.018,True)
             tube('ff6523',[(0,-.074,-.09),(0,-.049,-.158),(0,.012,-.279)],[.047,.052,0])
         finish(side+'Foot')
-for hero in (True,False):
+for hero in ([False] if realm else [True] if reuse else (True,False)):
     UV={};V=[];C=[];faces=[]
     g=json.loads(source[20:end]);buf=bytearray(source[end+8:])
-    scale=(.92 if ref else .823) if hero else .749
+    scale=(.92 if ref else .823) if hero else (.674 if realm else .749)
     next(n for n in g['nodes'] if n['name']=='Rig')['scale']=[scale]*3
     skin='ffbf94' if hero else 'ffd2ab'
     suit='ff900d' if hero else 'ed3043'
     pants=suit if hero else '312849'
     belt=blue if hero else gold
+    if realm:
+        path=Path(__file__).with_name('realm-nezha.py')
+        exec(compile(path.read_text(),str(path),'exec'))
+        export('nezha')
+        continue
     if hero and ref:goku_head()
     else:head()
     costume();export('son_goku' if hero else 'nezha')
-B.ops.wm.save_as_mainfile(filepath=str(Path.cwd()/'Arena-Duo.blend'),compress=True)
+if not (realm or reuse):B.ops.wm.save_as_mainfile(filepath=str(Path.cwd()/'Arena-Duo.blend'),compress=True)
