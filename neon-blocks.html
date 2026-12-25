@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Neon Blocks - Quiz Studio</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2270%22>🟦</text></svg>">
+  <link rel="stylesheet" href="css/neon-blocks.css?v=1">
+</head>
+<body class="no-site-shell">
+  <div class="app">
+    <header class="topbar">
+      <a class="back-btn" href="games.html">← Games</a>
+      <div class="brand">
+        <h1>Neon Blocks</h1>
+        <p>Stack, clear, and chase the glow</p>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" type="button" data-sound-toggle>Sound</button>
+        <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause">Pause</button>
+        <div id="qs-auth-slot"></div>
+      </div>
+    </header>
+
+    <div class="modes" role="group" aria-label="Game mode">
+      <button class="mode-btn" type="button" data-mode="marathon" aria-pressed="true">Marathon</button>
+      <button class="mode-btn" type="button" data-mode="sprint" aria-pressed="false">Sprint 40</button>
+      <button class="mode-btn" type="button" data-mode="ultra" aria-pressed="false">Ultra 2:00</button>
+    </div>
+
+    <section class="stage" id="stage" aria-label="Neon Blocks playfield">
+      <aside class="rail hold-rail" aria-label="Hold and stats">
+        <h2>Hold</h2>
+        <canvas class="mini" id="hold-canvas" width="120" height="120" aria-label="Held piece"></canvas>
+        <div class="stat"><span>Score</span><strong id="score-text">0</strong></div>
+        <div class="stat"><span>Lines</span><strong id="lines-text">0</strong></div>
+        <div class="stat"><span>Level</span><strong id="level-text">1</strong></div>
+        <div class="stat"><span id="time-label">Time</span><strong id="time-text">0:00</strong></div>
+      </aside>
+
+      <div class="board-wrap">
+        <canvas id="board" aria-label="Neon Blocks board"></canvas>
+        <div class="banner" id="banner" aria-live="polite"></div>
+        <div class="overlay" id="start-overlay">
+          <div>
+            <h2>Ready to drop?</h2>
+            <p>Clear lines with the seven neon pieces. Hold, ghost, and wall kicks included.</p>
+            <p class="desktop-hint">Arrows move · Z/X/Up rotate · Space slam · C hold · P pause</p>
+            <p class="mobile-hint">Tap rotate · drag to shift · swipe down to drop · flick to slam</p>
+            <div class="overlay-actions">
+              <button class="primary-btn" id="start-btn" type="button">Play</button>
+            </div>
+            <ol id="high-scores"></ol>
+          </div>
+        </div>
+        <div class="overlay" id="pause-overlay" hidden>
+          <div>
+            <h2>Paused</h2>
+            <p>The well is waiting.</p>
+            <div class="overlay-actions">
+              <button class="primary-btn" id="resume-btn" type="button">Resume</button>
+              <button class="ghost-btn" id="restart-from-pause" type="button">Restart</button>
+            </div>
+          </div>
+        </div>
+        <div class="overlay" id="over-overlay" hidden>
+          <div>
+            <h2 id="over-title">Well topped out</h2>
+            <p id="over-stats"></p>
+            <p id="reward-note"></p>
+            <ol id="high-scores-end"></ol>
+            <div class="overlay-actions">
+              <button class="primary-btn" id="again-btn" type="button">Play again</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="rail next-rail" aria-label="Next pieces">
+        <h2>Next</h2>
+        <div class="next-stack" id="next-stack"></div>
+      </aside>
+    </section>
+
+    <div class="pad" aria-label="Touch controls">
+      <button class="pad-btn" id="btn-hold" type="button">Hold</button>
+      <button class="pad-btn" id="btn-ccw" type="button" aria-label="Rotate counter-clockwise">CCW</button>
+      <button class="pad-btn" id="btn-cw" type="button" aria-label="Rotate clockwise">CW</button>
+      <button class="pad-btn" id="btn-soft" type="button">Soft</button>
+      <button class="pad-btn" id="btn-hard" type="button">Slam</button>
+    </div>
+  </div>
+
+  <script src="js/neon-blocks-core.js?v=1"></script>
+  <script src="js/game-sfx.js?v=1"></script>
+  <script src="js/rewards.js?v=20"></script>
+  <script src="js/game-learning.js?v=1"></script>
+  <script src="js/neon-blocks.js?v=1"></script>
+  <script type="module" src="js/firebase-config.js"></script>
+  <script src="js/nav-auth.js?v=2"></script>
+</body>
+</html>
