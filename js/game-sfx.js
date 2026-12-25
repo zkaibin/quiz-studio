@@ -98,6 +98,19 @@
     boss() {
       tone(110, 0.22, 'sawtooth', 0.06, 0, 70);
       tone(220, 0.18, 'triangle', 0.05, 0.08, 160);
+    },
+    rotate() { tone(480, 0.05, 'triangle', 0.05, 0, 620); },
+    lock() { tone(180, 0.07, 'sine', 0.06, 0, 120); },
+    slam() { tone(140, 0.1, 'square', 0.045, 0, 70); },
+    hold() { tone(390, 0.08, 'sine', 0.06, 0, 520); },
+    line() {
+      tone(523.25, 0.08, 'triangle', 0.07);
+      tone(659.25, 0.1, 'sine', 0.07, 0.06);
+    },
+    quad() {
+      tone(392, 0.1, 'triangle', 0.08);
+      tone(523.25, 0.1, 'triangle', 0.08, 0.08);
+      tone(783.99, 0.18, 'sine', 0.09, 0.16);
     }
   };
 
