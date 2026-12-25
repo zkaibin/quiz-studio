@@ -32,6 +32,11 @@ const loader=new GLTFLoader(), clock=new T.Clock();
 const list=(await (await fetch('data/realm/avatars.json')).json()).presets;
 list.push({name:'Pia Brook',id:'pia_brook'});
 for(const item of list) $('hero').add(new Option(item.name,item.id));
+function glbUrl(item){
+ const custom=item.visual?.glb;
+ if(custom && custom.startsWith('assets/realm/cast/')) return custom;
+ return 'assets/realm/cast/'+item.id+'.glb';
+}
 const param=new URLSearchParams(location.search);
 if(list.some(a=>a.id===param.get('hero'))) $('hero').value=param.get('hero');
 let model,mixer,action,clips=[],version=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,7 +64,8 @@ function change(){
 }
 async function load(){
  const id=$('hero').value,request=++version;
- const url='assets/realm/cast/'+id+'.glb';
+ const item=list.find(a=>a.id===id);
+ const url=glbUrl(item);
  const gltf=await loader.loadAsync(url);
  if(request!==version)return;
  if(model){

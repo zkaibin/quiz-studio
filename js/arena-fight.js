@@ -1,5 +1,6 @@
+import { ladderFor } from './arena-ladder.js';
 import * as THREE from './vendor/three/three.module.min.js';
-import { FIGHTERS, UNIVERSES, getFighter, getSkill, allUnlockableFor, SPECIALS } from './arena-roster.js';
+import { FIGHTERS, UNIVERSES, getFighter, resolveFighterId, getSkill, allUnlockableFor, SPECIALS } from './arena-roster.js';
 import { createArenaWorld, STAGES } from './arena-world.js';
 import { createArenaFx } from './arena-fx.js';
 import { createArenaAudio } from './arena-audio.js';
@@ -39,12 +40,19 @@ import { arenaCast } from './arena-cast.js';
   setArenaSfx(audio);
   const store = createDojoStore();
 
-  let p1Id = 'goku';
-  let p2Id = 'vegeta';
+  const params = new URLSearchParams(location.search);
+  let p1Id = resolveFighterId(params.get('p1') || params.get('fighter') || params.get('hero'), 'goku');
+  let p2Id = resolveFighterId(params.get('p2'), 'vegeta');
   let mode = 'cpu'; // cpu | pvp
   let difficulty = 'normal';
+  let activity = 'match';
+  let ladder;
+  let drillTime = 0, lastHit = -Infinity, streak = 0, damage = 0;
+  let inputs = [];
+  const practice = () => activity === 'practice';
+  const localDuel = () => activity === 'match' && mode === 'pvp';
   let universeFilter = 'all';
-  let dojoFighterId = 'goku';
+  let dojoFighterId = p1Id;
   let p1 = null;
   let p2 = null;
   let running = false;
@@ -198,6 +206,10 @@ import { arenaCast } from './arena-cast.js';
   function previewNames() {
     $('preview-p1').textContent = getFighter(p1Id).name;
     $('preview-p2').textContent = getFighter(p2Id).name;
+    $('versus-label').textContent = mode === 'pvp' ? 'Player 2' : 'CPU';
+    const run = ladderFor(p1Id);
+    $('ladder-progress').textContent = (run.badge ? '★ Master · ' : '') +
+      'Rival ' + (run.stage + 1) + '/3 · ' + run.rival.name + ' · ' + run.difficulty;
   }
 
   function rebuildWorld(nextStageId) {
@@ -437,7 +449,7 @@ import { arenaCast } from './arena-cast.js';
     $('p1-en-val').textContent = Math.ceil(p1.energy);
     $('p2-hp-val').textContent = Math.ceil(p2.hp);
     $('p2-en-val').textContent = Math.ceil(p2.energy);
-    $('timer').textContent = String(Math.max(0, Math.ceil(timeLeft)));
+    $('timer').textContent = practice() ? '∞' : String(Math.max(0, Math.ceil(timeLeft)));
     renderSkillTray();
   }
 
@@ -465,7 +477,9 @@ import { arenaCast } from './arena-cast.js';
       axisZ
     };
 
-    if (mode === 'pvp') {
+    if (practice() && $('dummy').value !== 'fight') {
+      p2.input = {guard: $('dummy').value === 'guard'};
+    } else if (localDuel()) {
       p2.input = {
         left: keys.has(','),
         right: keys.has('.'),
@@ -484,10 +498,12 @@ import { arenaCast } from './arena-cast.js';
         axisZ: 0
       };
     } else {
-      updateCpu(p2, p1, difficulty);
+      updateCpu(p2, p1, ladder?.difficulty || difficulty);
     }
 
     // Edge-trigger attacks from held keys: combat reads booleans each frame; throttle via cooldown
+    const previous = p1.attackTimer;
+    const health = p2.hp;
     updateFighter(p1, dt, world.bounds, true);
     updateFighter(p2, dt, world.bounds, true);
     // Keep fighters squared up so retreat doesn't flip the Kung Fu lead
@@ -498,6 +514,40 @@ import { arenaCast } from './arena-cast.js';
       p2.model?.setFacing?.(p2.facing);
     }
     resolveCombat(p1, p2, fx, dt);
+    if (practice()) {
+      drillTime += dt;
+      if (p1.attackTimer > previous && p1.attackId) {
+        inputs.push(getSkill(p1.attackId).label);
+        inputs = inputs.slice(-3);
+        $('drill-log').textContent = inputs.join(' → ');
+      }
+      if (health > p2.hp) {
+        const gap = drillTime - lastHit;
+        if (gap > 1.25 || p2.blocked) streak = damage = 0;
+        lastHit = drillTime;
+        damage += health - p2.hp;
+        streak++;
+        const label = p2.blocked ? 'Blocked' : streak + ' hit' + (streak > 1 ? 's' : '');
+        $('drill-log').textContent = inputs.join(' → ') + ' · ' + label + ' · ' +
+          Math.round(damage) + ' dmg' + (streak > 1 ? ' · '+Math.round(gap*1000)+' ms' : '');
+        if (p2.blocked) lastHit = -Infinity;
+      }
+      if (!p1.alive || !p2.alive) resetDrill(false);
+    }
+  }
+
+  function resetDrill(clear = true) {
+    fx.clear();
+    resetFighter(p1, 'p1');
+    resetFighter(p2, 'p2');
+    p1.x = -1;
+    p2.x = 1;
+    for (const f of [p1,p2]) f.model.root.position.x = f.x;
+    inputs = [];
+    drillTime = 0;
+    lastHit = -Infinity;
+    if (clear) $('drill-log').textContent = 'Land hits within 1.25 s to chain them';
+
   }
 
   async function endMatch(outcome) {
@@ -510,6 +560,7 @@ import { arenaCast } from './arena-cast.js';
     let award = draw ? MATCH.DRAW_POINTS : won ? MATCH.WIN_POINTS : MATCH.LOSS_POINTS;
     if (won) audio.victory();
     else if (!draw) audio.defeat();
+    if (won && ladder) ladder.advance();
     await store.recordMatch({ won });
     const total = await store.awardPoints(award);
     refreshPoints();
@@ -520,7 +571,14 @@ import { arenaCast } from './arena-cast.js';
       : won
         ? `${p1.def.name} wins the round!`
         : `${p2.def.name} takes the win. Train harder in the Dojo.`;
+    const champion = ladder && won && ladder.stage === 2;
+    $('result-again').textContent = ladder && won ? (champion ? 'Replay ladder' : 'Next rival') : 'Fight again';
+    if (champion) $('result-title').textContent = '★ Ladder master';
+    if (ladder) $('result-summary').textContent += champion ? ' Mastery badge earned for '+p1.def.name+'.'
+      : ' Next up · ' + ladderFor(p1Id).rival.name + ' · ' + ladderFor(p1Id).difficulty;
+    previewNames();
     $('result-points').textContent = `+${award} points · balance ${total}`;
+    $('fight-tools').hidden = true;
     matchHud.hidden = true;
     skillTray.hidden = true;
     if (cameraRail) cameraRail.hidden = true;
@@ -536,20 +594,30 @@ import { arenaCast } from './arena-cast.js';
     fx.clear();
   }
 
-  async function spawnFighters() {
+  let loadVersion = 0;
+  let starting = false;
+  async function spawnFighters(version) {
     clearFighters();
-    const u1 = store.dojo.unlocked[p1Id] || [];
-    const u2 = store.dojo.unlocked[p2Id] || [];
-
-    p1 = await createFighter({ scene, fighterId: p1Id, side: 'p1', unlockedIds: u1, control: 'human' });
-    p2 = await createFighter({
-      scene, fighterId: p2Id, side: 'p2', unlockedIds: u2,
-      control: mode === 'pvp' ? 'human' : 'cpu'
+    // Stage both rigs offscreen. Cancelled requests must never join a later match.
+    const staging = new THREE.Group();
+    const load = (fighterId, side, control) => createFighter({
+      scene: staging, fighterId, side, control, unlockedIds: store.dojo.unlocked[fighterId] || []
     });
+    const pair = await Promise.allSettled([
+      load(p1Id, 'p1', 'human'), load(ladder?.rival.id || p2Id, 'p2', localDuel() ? 'human' : 'cpu')
+    ]);
+    const failed = pair.find(item => item.status === 'rejected');
+    if (version !== loadVersion || failed) {
+      for (const item of pair) if (item.status === 'fulfilled') disposeFighter(item.value, staging);
+      if (failed) throw failed.reason;
+      return;
+    }
+    [p1, p2] = pair.map(item => item.value);
+    scene.add(p1.model.root, p2.model.root);
     p1.model.setCamera?.(camera);
     p2.model.setCamera?.(camera);
     $('p1-name').textContent = p1.def.name;
-    $('p2-name').textContent = p2.def.name + (mode === 'cpu' ? ' · CPU' : '');
+    $('p2-name').textContent = p2.def.name + (localDuel() ? '' : ' · CPU');
     const s1 = (p1.loadout.specials || []).map((id) => SPECIALS[id]?.label || getSkill(id)?.label).filter(Boolean);
     const s2 = (p2.loadout.specials || []).map((id) => SPECIALS[id]?.label || getSkill(id)?.label).filter(Boolean);
     $('p1-sub').textContent = s1.length ? s1.join(' · ') : 'Punch · Kick';
@@ -573,13 +641,42 @@ import { arenaCast } from './arena-cast.js';
     }
   }
 
-  async function beginMatch() {
+  function cancelLoad() {
+    loadVersion++;
+    starting = false;
+    hide(countdown);
+    show(welcome);
+  }
+  $('cancel-load').onclick = cancelLoad;
+
+  async function beginMatch(kind = activity) {
+    if (starting || running) return;
+    activity = kind;
+    ladder = activity === 'ladder' ? ladderFor(p1Id) : null;
+    starting = true;
+    const version = ++loadVersion;
     audio.resume();
     audio.ui();
     hide(welcome); hide(roster); hide(dojo); hide(stagePick); hide(result); hide(pausedOverlay);
     $('countdown-num').textContent = '…';
     show(countdown);
-    await spawnFighters();
+    $('cancel-load').hidden = false;
+    try {
+      await spawnFighters(version);
+    } catch (error) {
+      if (version !== loadVersion) return;
+      console.error(error);
+      clearFighters();
+      cancelLoad();
+      setStatus('welcome-status', 'Fighters could not load. Check your connection and try again.', true);
+      return;
+    }
+    if (version !== loadVersion) return;
+    $('cancel-load').hidden = true;
+    $('round-label').textContent = ladder ? 'RIVAL '+(ladder.stage+1)+'/3 · '+ladder.difficulty.toUpperCase()
+      : practice() ? 'PRACTICE' : 'ROUND 1';
+    $('training').hidden = $('drill-log').hidden = !practice();
+    if (practice()) resetDrill();
     timeLeft = MATCH.ROUND_TIME;
     matchOver = false;
     paused = false;
@@ -593,17 +690,36 @@ import { arenaCast } from './arena-cast.js';
     syncHud();
     audio.startCrowd();
 
-    for (const n of [3, 2, 1, 'FIGHT']) {
+    for (const n of practice() ? [] : [3, 2, 1, 'FIGHT']) {
       $('countdown-num').textContent = n;
       audio.countdown(n);
       await new Promise((r) => setTimeout(r, n === 'FIGHT' ? 500 : 700));
     }
     hide(countdown);
+    starting = false;
+    $('fight-tools').hidden = false;
     running = true;
   }
 
   // ----- Events -----
-  $('start-match').onclick = () => beginMatch();
+  $('start-match').onclick = () => beginMatch('match');
+  $('practice').onclick = () => beginMatch('practice');
+  $('ladder').onclick = () => beginMatch('ladder');
+  $('reset-drill').onclick = () => resetDrill();
+  $('dummy').onchange = () => resetDrill();
+  $('pause-fight').onclick = () => {
+    if (running) { paused = true; show(pausedOverlay); }
+  };
+  const studio = $('studio');
+  for (const n of [1, 2]) {
+    $('preview-' + n).onclick = () => {
+      const hero = arenaCast[n === 1 ? p1Id : p2Id];
+      $('studio-frame').src = 'realm-cast.html?' + new URLSearchParams({hero, move: 'jab'});
+      studio.showModal();
+    };
+  }
+  $('close-studio').onclick = () => studio.close();
+  studio.onclose = () => $('studio-frame').removeAttribute('src');
   $('open-roster').onclick = () => {
     audio.resume(); audio.ui();
     hide(welcome); show(roster); renderUniverseFilters(); renderFighterLists(); setStatus('roster-status', '');
@@ -631,6 +747,7 @@ import { arenaCast } from './arena-cast.js';
     audio.ui(); audio.stopCrowd();
     paused = false; running = false; matchOver = true;
     hide(pausedOverlay); clearFighters();
+    $('fight-tools').hidden = true;
     matchHud.hidden = true; skillTray.hidden = true;
     if (cameraRail) cameraRail.hidden = true;
     setTouchChrome(false);
@@ -898,7 +1015,7 @@ import { arenaCast } from './arena-cast.js';
       // Keep fight camera + idle Kung Fu poses during countdown / pause
       if (running && !paused) {
         applyInputs(dt);
-        timeLeft -= dt;
+        if (!practice()) timeLeft -= dt;
         syncHud();
       } else if (!paused) {
         // Countdown: settle into ready stance before FIGHT
@@ -921,7 +1038,7 @@ import { arenaCast } from './arena-cast.js';
       camera.lookAt(camTarget);
 
       if (running && !paused) {
-        if (!p1.alive || !p2.alive || timeLeft <= 0) {
+        if (!practice() && (!p1.alive || !p2.alive || timeLeft <= 0)) {
           let outcome = 'draw';
           if (p1.alive && !p2.alive) outcome = 'p1';
           else if (!p1.alive && p2.alive) outcome = 'p2';
@@ -938,14 +1055,19 @@ import { arenaCast } from './arena-cast.js';
       fx.update(dt, () => {});
     }
 
-    renderer.render(scene, camera);
+    if (!studio.open) renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
 
   // Boot
   store.ready.then(() => {
-    if (store.isOwned(store.dojo.selected)) p1Id = store.dojo.selected;
-    dojoFighterId = p1Id;
+    if (!params.get('p1') && !params.get('fighter') && !params.get('hero') && store.isOwned(store.dojo.selected)) {
+      p1Id = resolveFighterId(store.dojo.selected, 'goku');
+    } else {
+      p1Id = resolveFighterId(p1Id, 'goku');
+    }
+    p2Id = resolveFighterId(p2Id, 'vegeta');
+    dojoFighterId = resolveFighterId(p1Id, 'goku');
     previewNames();
     refreshPoints();
     if (store.loadError) {

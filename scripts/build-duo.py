@@ -1,4 +1,4 @@
-"""Blender -b -P scripts/build-duo.py. Writes models beside ren_kai.glb and a Blender scene in cwd."""
+"""Blender -b -P scripts/build-duo.py. Writes shared Goku and Nezha GLBs beside ren_kai.glb."""
 import bpy as B,json,struct,sys
 from pathlib import Path
 from math import sin,cos,pi,sqrt
@@ -7,7 +7,7 @@ from mathutils import Vector
 ref=Path(sys.argv[-1]) if '--' in sys.argv else None
 reuse='--realm-goku' in sys.argv
 if not ref:raise SystemExit('Supply the original 1029x2037 WebP after -- to build the current Goku model.')
-folder=Path(__file__).resolve().parents[1]/'assets/arena'
+folder=Path(__file__).resolve().parents[1]/'assets/realm/cast'
 B.ops.wm.read_factory_settings(use_empty=True)
 realm='--realm-nezha' in sys.argv
 if realm:
@@ -25,7 +25,6 @@ if realm:
         image.file_format='PNG'
         image.save()
         texture=Path(image.filepath_raw).read_bytes()
-    folder=folder.parent/'realm/cast'
 elif reuse:
     # Retain the player-supplied atlas without requiring the full profile.
     data=(folder/'son_goku.glb').read_bytes()
@@ -34,7 +33,6 @@ elif reuse:
     view=model['bufferViews'][model['images'][0]['bufferView']]
     start=offset+8+view['byteOffset']
     texture=data[start:start+view['byteLength']]
-    folder=folder.parent/'realm/cast'
 elif ref:
     import tempfile
     image=B.data.images.load(str(ref))

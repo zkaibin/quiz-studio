@@ -21,7 +21,8 @@
   var SKIP_SHELL = {
     'city-driving.html': true,
     'monster-siege.html': true,
-    'rubiks-cube.html': true
+    'rubiks-cube.html': true,
+    'neon-blocks.html': true
   };
 
   function currentPage() {

@@ -1,6 +1,8 @@
 // Progression for City Driving: smash scoring, free-roam missions, daily challenge,
 // personal bests / ghosts, streaks and milestones. Local-first; optional cloud merge.
 
+import { deliveryRoute } from './city-delivery.js';
+import { currentCity } from './city-map.js';
 import { coastPath, coastPose } from './city-coast.js';
 import { CARS } from './city-cars.js';
 import { CITIES, CITY_BY_ID } from './city-cities.js';
@@ -45,6 +47,7 @@ const jobs = [
 ].map(job => ({...job, kind: 'job', target: job.stops.length}));
 
 export function jobPose(job, drive, index = -1) {
+  if (job.kind==='courier') return deliveryRoute(currentCity(),job.scenic)[index+1];
   const x = index < 0 ? job.depot : job.stops[index][0];
   const direction = job.stops[0][0] > job.depot ? 1 : -1;
   const point = coastPath.find(p => p.x === x);
@@ -73,6 +76,10 @@ export function rivalPose(elapsed, drive) {
 const MISSIONS = [
   ...events,
   ...jobs,
+  {id:'courier',name:'Direct',kind:'courier',depot:true,target:2,reward:25,
+    blurb:'Collect the parcel and deliver it to the next landmark.'},
+  {id:'courier_scenic',name:'Scenic',kind:'courier',depot:true,target:3,reward:35,scenic:true,
+    blurb:'Visit an extra landmark on the way to the same destination.'},
   { id: 'first_run', name: 'First run', stage: 1, kind: 'road', target: 500,
     timeLimit: 0, reward: 8, blurb: 'Drive 500 m on the ground.' },
   { id: 'steady', name: 'Steady hand', stage: 2, kind: 'pace', target: 25,
@@ -258,13 +265,17 @@ export function listMissions() {
 export function createMissionTracker(missionId, drive = 'left') {
   const mission = missionById(missionId);
   const visited = new Set();
+  const route = mission.kind==='courier' ? deliveryRoute(currentCity(),mission.scenic) : null;
+  const nextStop=index=>route ? route[index+1] : jobPose(mission,drive,index);
+  let clean=true;
+  let bearing='';
   let progress = 0;
   let elapsed = 0;
   let failed = false;
   let complete = false;
-  let stop = mission.depot ? jobPose(mission, drive, 0) : null;
+  let stop = mission.depot ? nextStop(0) : null;
   let hold = 0;
-  let metres = stop ? Math.abs(mission.depot - stop.x) : 0;
+  let metres = route ? Math.hypot(stop.x-route[0].x,stop.z-route[0].z) : stop ? Math.abs(mission.depot - stop.x) : 0;
   let behind = false;
   let deadline = mission.timeLimit;
   let previousX = mission.depot;
@@ -276,13 +287,18 @@ export function createMissionTracker(missionId, drive = 'left') {
       const dx = stop.x - ctx.x, dz = stop.z - ctx.z;
       metres = Math.hypot(dx, dz);
       behind = dx * Math.sin(ctx.heading) - dz * Math.cos(ctx.heading) < 0;
+      if (route) {
+        if (ctx.crashes || ctx.smashHits || ctx.violations || !ctx.grounded) clean=false;
+        const lateral=dx*Math.cos(ctx.heading)+dz*Math.sin(ctx.heading);
+        bearing=behind?'Behind':Math.abs(lateral)<metres*.24?'Ahead':lateral>0?'Right':'Left';
+      }
       if (mission.kind === 'event') {
         if (!ctx.grounded || elapsed > deadline + 1e-8) failed = true;
         if (!failed && previousX < stop.x && ctx.x >= stop.x && Math.abs(dz) <= 9) {
           progress++;
           complete = progress === mission.target;
           if (!complete && mission.id === 'gates') deadline += 11;
-          stop = complete ? null : jobPose(mission, drive, progress);
+          stop = complete ? null : nextStop(progress);
           if (stop) metres = Math.hypot(stop.x-ctx.x,stop.z-ctx.z);
         }
         previousX = ctx.x;
@@ -294,10 +310,11 @@ export function createMissionTracker(missionId, drive = 'left') {
         progress++;
         hold = 0;
         complete = progress === mission.target;
-        stop = complete ? null : jobPose(mission, drive, progress);
+        stop = complete ? null : nextStop(progress);
         if (stop) {
           metres = Math.hypot(stop.x - ctx.x, stop.z - ctx.z);
           behind = false;
+          bearing = '';
         }
       }
     } else if (mission.stage) {
@@ -333,6 +350,7 @@ export function createMissionTracker(missionId, drive = 'left') {
   function status() {
     return {
       mission, stop: failed ? null : stop,
+      cleanBonus: route && clean && complete ? 10 : 0,
       progress,
       elapsed,
       complete,
@@ -353,6 +371,11 @@ export function createMissionTracker(missionId, drive = 'left') {
       }
       const action = metres <= 9 ? (hold ? 'Hold' : 'Stop') : (behind ? 'Behind ' : '') + Math.ceil(metres) + ' m';
       const timer = mission.timeLimit ? ' · ' + Math.ceil(mission.timeLimit - elapsed) + 's' : '';
+      if (route) {
+        const task=progress===0?'Collect':progress===mission.target-1?'Deliver':'Visit';
+        const cue=metres<=9?action:bearing+' '+Math.ceil(metres)+' m';
+        return task+' · '+stop.name+' · '+cue+(clean?' · +10 clean':'');
+      }
       return mission.stops[progress][1] + ' · ' + action + timer;
     }
     if (mission.kind === 'pace') return '35–75 km/h · ' + Math.floor(progress) + ' / 25 s';
@@ -371,7 +394,17 @@ export function createMissionTracker(missionId, drive = 'left') {
     return `${mission.name} · ${(progress / 1000).toFixed(2)} / ${(mission.target / 1000).toFixed(1)} km`;
   }
 
-  return { tick, status, reset: () => { progress = 0; elapsed = 0; failed = false; complete = false; visited.clear(); } };
+  return { tick, status, reset: () => {
+    progress = elapsed = hold = 0;
+    failed = complete = behind = false;
+    clean = true;
+    bearing = '';
+    deadline = mission.timeLimit;
+    previousX = mission.depot;
+    stop = mission.depot ? nextStop(0) : null;
+    metres = route ? Math.hypot(stop.x-route[0].x,stop.z-route[0].z) : stop ? Math.abs(mission.depot-stop.x) : 0;
+    visited.clear();
+  } };
 }
 
 export function dailyChallengeFor(date = new Date()) {

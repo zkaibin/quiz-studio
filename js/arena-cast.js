@@ -4,14 +4,30 @@ import {GLTFLoader} from './vendor/three/GLTFLoader.js';
 
 export const arenaCast = {
   son_goku:'son_goku', nezha:'nezha',
-  goku:'ren_kai', vegeta:'kael_voss', gohan:'soren_vale', piccolo:'orin_quill',
-  trunks:'lior_ash', frieza:'vesper_lane', broly:'bram_holt', android18:'mira_sol',
-  krillin:'pim_reed', cell:'cinder_holt', majinbuu:'puff_marsh', android16:'holt_frame'
+  goku:'ren_kai', vegeta:'kael_voss', piccolo:'orin_quill',
+  frieza:'vesper_lane', android18:'mira_sol'
 };
 
+// Keep only the last pair of downloads. Each fighter gets a fresh scene and mixer.
+const downloads = new Map();
+function fighterBytes(id) {
+  const url = new URL('../assets/realm/cast/'+arenaCast[id]+'.glb', import.meta.url);
+  let bytes = downloads.get(id);
+  if (!bytes) {
+    bytes = fetch(url, {signal: AbortSignal.timeout(20000)}).then(response => {
+      if (!response.ok) throw new Error(id+' HTTP '+response.status);
+      return response.arrayBuffer();
+    });
+    bytes.catch(() => { if (downloads.get(id) === bytes) downloads.delete(id); });
+  }
+  downloads.delete(id);
+  downloads.set(id, bytes);
+  if (downloads.size > 2) downloads.delete(downloads.keys().next().value);
+  return bytes;
+}
+
 export async function buildArenaModel(def) {
-  const {scene:body, animations} = await new GLTFLoader().loadAsync(
-    new URL('../assets/arena/'+arenaCast[def.id]+'.glb', import.meta.url).href);
+  const {scene:body, animations} = await new GLTFLoader().parseAsync(await fighterBytes(def.id), '');
   const root = new T.Group();
   root.add(body);
   const height = new T.Box3().setFromObject(body,true).max.y;

@@ -366,7 +366,7 @@ export function mergeStatics(root, track = null) {
     const pos = new Float32Array(verts * 3);
     const nor = new Float32Array(verts * 3);
     const uvs = new Float32Array(verts * 2);
-    const ind = new Uint32Array(idx);
+    const ind = verts < 65535 ? new Uint16Array(idx) : new Uint32Array(idx);
     let vo = 0; let io = 0;
     const spans = [];
     for (const { mesh, count, triCount } of prepared) {
@@ -376,9 +376,11 @@ export function mergeStatics(root, track = null) {
       n.getNormalMatrix(m);
       for (let i = 0; i < count; i++) {
         v.fromBufferAttribute(geo.attributes.position, i).applyMatrix4(m);
-        pos.set([v.x, v.y, v.z], (vo + i) * 3);
+        // Avoid allocating two scratch arrays per vertex while streaming a block.
+        const k = (vo + i) * 3;
+        pos[k] = v.x; pos[k+1] = v.y; pos[k+2] = v.z;
         v.fromBufferAttribute(geo.attributes.normal, i).applyMatrix3(n).normalize();
-        nor.set([v.x, v.y, v.z], (vo + i) * 3);
+        nor[k] = v.x; nor[k+1] = v.y; nor[k+2] = v.z;
         uvs[(vo + i) * 2] = geo.attributes.uv.getX(i);
         uvs[(vo + i) * 2 + 1] = geo.attributes.uv.getY(i);
       }

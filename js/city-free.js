@@ -9,7 +9,7 @@ import {
   usesOrganicLayout, groundHeight, avenueX, streetZ
 } from './city-map.js';
 import {
-  sampleAvenueRibbon, sampleStreetRibbon, ribbonGeometry
+  HILL_PEAK, sampleAvenueRibbon, sampleStreetRibbon, ribbonGeometry
 } from './city-terrain.js';
 const WALK_OUTER = FACE + 2.5;
 import { createEffects, createCars } from './city-smash.js';
@@ -128,12 +128,16 @@ export function createFreeCity({ scene, kit }) {
     // Earth hills: tessellate so we can lift vertices to the height field.
     const city = currentCity();
     const planet = !!city.planet;
-    const hills = usesOrganicLayout(city);
+    const hills = usesOrganicLayout(city) && HILL_PEAK !== 0;
     const segW = planet || hills ? Math.max(1, Math.ceil(Math.abs(w) / (hills ? 8 : 3.5))) : 1;
     const segD = planet || hills ? Math.max(1, Math.ceil(Math.abs(d) / (hills ? 8 : 3.5))) : 1;
     const geo = new THREE.PlaneGeometry(w, d, segW, segD);
     const uv = geo.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / tile, uv.getY(k) * d / tile);
+    const origin = parent.userData.chunkOrigin;
+    const lawn = mat===parkMat && usesOrganicLayout(city);
+    const u0 = lawn ? origin.x+x0 : 0;
+    const v0 = lawn ? -origin.z-z1 : 0;
+    for (let k=0; k<uv.count; k++) uv.setXY(k,(u0+uv.getX(k)*w)/tile,(v0+uv.getY(k)*d)/tile);
     const m = new THREE.Mesh(geo, mat);
     m.rotation.x = -Math.PI / 2;
     m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
@@ -154,7 +158,6 @@ export function createFreeCity({ scene, kit }) {
         const wx = chunkOrigin.x + ox + lx;
         const wz = chunkOrigin.z + oz - ly;
         // Keep mesh.y as a layer bias so underlay / walk / park stay separated (avoids z-fight).
-        if(mat===parkMat) uv.setXY(k,wx/tile,-wz/tile);
         pos.setZ(k, groundHeight(wx, wz));
       }
       pos.needsUpdate = true;
@@ -231,7 +234,19 @@ export function createFreeCity({ scene, kit }) {
       const w = new THREE.Vector3(side * (ROAD_HALF - 1.5), 0, z);
       f.updateWorldMatrix(true, false);
       w.applyMatrix4(f.matrixWorld);
-      cars.addParked(chunk.key, id, w.x, w.z, -f.rotation.y + facing);
+      let angle = facing - f.rotation.y;
+      const city = currentCity();
+      if (usesOrganicLayout(city)) {
+        // Follow the same curved road as the ribbon, including its local tangent.
+        if (f.rotation.y === 0) {
+          w.x += avenueX(chunk.i,w.z,city) - chunk.i*P;
+          angle -= Math.atan((avenueX(chunk.i,w.z+1,city)-avenueX(chunk.i,w.z-1,city))/2);
+        } else {
+          w.z += streetZ(chunk.j,w.x,city) - chunk.j*P;
+          angle += Math.atan((streetZ(chunk.j,w.x+1,city)-streetZ(chunk.j,w.x-1,city))/2);
+        }
+      }
+      cars.addParked(chunk.key, id, w.x, w.z, angle);
     }
   }
 

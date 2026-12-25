@@ -4,6 +4,24 @@ const assert = (cond, msg) => {
 };
 
 async function main() {
+  const {playGesture,playNotes,playReply}=await import('../js/realm-pet-play.js');
+  const touchSurface=new EventTarget();
+  const point=(x,y)=>({pointerId:1,clientX:x,clientY:y});
+  const send=(type,x=0,y=0)=>touchSurface.dispatchEvent(Object.assign(new Event(type),point(x,y)));
+  const reactions=[];
+  const begin=()=>playGesture(point(0,0),action=>reactions.push(action),touchSurface);
+  begin(); send('pointerup',3,2);
+  begin(); send('pointerup',40,2);
+  begin(); send('pointermove',40,2); send('pointerup');
+  begin(); send('pointerup',0,-50);
+  for(const reason of ['pointercancel','lostpointercapture','blur','pointerdown']) {
+    begin(); send(reason); send('pointerup');
+  }
+  assert(reactions.join()==='tap,stroke,tickle,leap','pet gestures and interruptions');
+  assert(playReply('Pip','leap',0)!==playReply('Boba','leap',0),'pet-specific tricks');
+  assert(playReply('Pip','hug',0)!==playReply('Pip','hug',1),'vary cuddle replies');
+  assert(playNotes([[500,0,.1]],'tickle').length===4,'four-note giggle');
+
   const progress = await import('../js/realm-progress.js');
   const missions = await import('../js/realm-missions.js');
   const roster = await import('../js/realm-roster.js');
@@ -63,6 +81,38 @@ async function main() {
   const combat = await import('../js/realm-combat.js');
   assert(typeof combat.createCombatant === 'function', 'native combat export');
   assert(typeof combat.updateCombatant === 'function', 'combat update export');
+
+  const {advanceChime,chimeStep}=await import('../js/realm-chime.js');
+  for(const pet of ['', 'Boba']) {
+    let flags={pet,chimeTracking:true};
+    advanceChime(flags,1);
+    assert(chimeStep(flags)===0,'cannot skip the ribbon');
+    advanceChime(flags,0);
+    flags=progress.saveProgress({flags}).flags;
+    assert(chimeStep(flags)===1 && flags.pet===pet,'first checkpoint persists');
+    advanceChime(flags,1);
+    assert(!advanceChime(flags,2,false) && chimeStep(flags)===2,'loss permits retry');
+    assert(advanceChime(flags,2,true)===40 && !flags.chimeTracking,'guardian reward');
+    flags=progress.saveProgress({flags}).flags;
+    flags.chimeTracking=true;
+    assert(!advanceChime(flags,2,true) && chimeStep(flags)===3,'no repeat XP after reload');
+  }
+  const {mixLevel}=await import('../js/realm-audio.js');
+  assert(mixLevel({},'effects')===100 && mixLevel({effects:0},'effects')===0,'effects volume');
+  for(const fps of [30,60]) {
+    const cpu={alive:true,x:6,stamina:100,attackTimer:0,input:{},cooldown:{}};
+    const player={alive:true,x:0,y:0};
+    combat.updateCombatCpu(cpu,player,'forest_echo',1/fps);
+    assert(cpu.tactics.move==='special','forest ranged response');
+    assert(combat.updateCombatCpu(cpu,player,'forest_echo',1/fps).includes('Fly or guard'),'blast warning');
+    for(let n=0;n<fps && !cpu.input.special;n++) combat.updateCombatCpu(cpu,player,'forest_echo',1/fps);
+    assert(cpu.input.special,'warning leads to committed attack');
+    assert(!combat.evaded(cpu,player),'standing still does not count as dodging');
+    player.y=2;
+    assert(combat.evaded(cpu,player),'leaving the line of fire');
+    cpu.attackHit=true;
+    assert(!combat.evaded(cpu,player),'no dodge after contact');
+  }
 
   const h0 = world.sampleHeight(0, 0);
   const hM = world.sampleHeight(40, 220);

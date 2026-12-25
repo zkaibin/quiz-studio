@@ -7,6 +7,10 @@ The GLBs contain articulated rigid meshes with local transform tracks, baked ver
 Run from the repository root with Python 3, NumPy and SciPy to regenerate the files.
 
     python scripts/build-realm-cast.py
+    python scripts/build-realm-cast.py --only ren_kai
+    python scripts/build-arena.py
+
+Shared fighters live only in `assets/realm/cast/`. Realm Quest, Arena Clash and Motion Studio load that same GLB path.
 
 Check clip playback, motion bounds and runtime loading with Node 24.
 

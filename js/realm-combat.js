@@ -117,6 +117,7 @@ export function resetCombatant(c, side) {
   c.airborne = false;
   c.attackTimer = 0;
   c.attackId = null;
+  c.tactics = null;
   c.attackHit = false;
   c.cooldown = {};
   c.stun = 0;
@@ -294,12 +295,16 @@ export function resolveRealmCombat(a, b, fx, dt) {
     if (atk.control === 'cpu') dmg *= 0.6;
     const knock = id === 'special' ? 8 : id === 'dash' ? 7 : 4.5;
     const lift = id === 'kick' ? 5 : id === 'special' ? 3 : 1.5;
+    const guarded = !!def.guarding;
     const dealt = applyHit(atk, def, dmg, knock, lift);
     fx?.flash?.(def.x, def.y + 1.1, atk.def?.visual?.aura || 0x38bdf8);
     fx?.spark?.(def.x, def.y + 1.1);
     if (dealt > 0) {
       fx?.number?.(def.x, def.y + 1.6, Math.round(dealt));
-      hits.push({ x: def.x, y: def.y + 1.5, dmg: dealt, victim: def.id, id });
+      hits.push({
+        x: def.x, y: def.y + 1.5, dmg: dealt, victim: def.id, id,
+        guarded, ko: !def.alive
+      });
     }
   }
 
@@ -342,7 +347,8 @@ export function updateCombatCpu(cpu, foe, bossId, dt) {
     state.wind-=dt;
     if (state.wind>0) {
       const name = state.move==='dash' || state.move==='special' ? style.title : state.move;
-      return name.toUpperCase()+' · Guard! '+state.wind.toFixed(1);
+      const defense=state.move==='special'?'Fly or guard':state.move==='dash'?'Jump or guard':'Back up or guard';
+      return name.toUpperCase()+' · '+defense+' · '+state.wind.toFixed(1)+'s';
     }
     input[state.move]=true;
     state.step++;
@@ -355,15 +361,26 @@ export function updateCombatCpu(cpu, foe, bossId, dt) {
     if (bossId==='forest_echo' && distance<1.4) input[dx>0?'left':'right']=true;
     return input.guard ? 'Guarding' : '';
   }
-  const move = style.moves[state.step % style.moves.length];
+  // Punish repeated retreats with a ranged move, but always warn before release.
+  const move = distance>5 && style.moves.includes('special') && cpu.stamina>=30 &&
+    !cpu.cooldown.special ? 'special' : style.moves[state.step % style.moves.length];
   if (distance > (move==='dash' ? 3.4 : move==='special' ? 7.5 : 1.75)) {
     input[dx>0?'right':'left']=true;
   } else if (!state.wait) {
     cpu.vx=0;
     state.move = cpu.stamina<30 || cpu.cooldown[move]>0 ? 'punch' : move;
     state.wind = style.warning;
+    state.targetX=foe.x;
+    state.targetY=foe.y;
   }
   return '';
+}
+
+// Only count a dodge when the player actually moved out of a committed attack.
+export function evaded(cpu,player) {
+  const plan=cpu.tactics;
+  return !!plan && cpu.alive && player.alive && !cpu.attackHit && !cpu.stun &&
+    !player.stun && !player.guarding && Math.hypot(player.x-plan.targetX,player.y-plan.targetY)>.9;
 }
 
 export function createBattleFx(scene) {

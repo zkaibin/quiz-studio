@@ -154,21 +154,28 @@ export function createCityFlow({ scene, rand = Math.random }) {
     // Keep a small highway reserve while leaving a full downtown bubble.
     const cap=targets()+(highway?Math.min(6,count):0);
     const missing=cap-agents.length;
-    let needed=count-agents.filter(a=>a.highway).length;
+    if(missing<=0) return;
+    let needed=count;
+    if(highway) for(const a of agents) if(a.highway) needed--;
     if(needed<=0&&coast&&pz<=-260) return;
     for(let tries=0;tries<Math.min(60,missing*3)&&agents.length<cap;tries++){
       if(needed>0){
-        if(spawnCoast(road.s)) needed--;
+        if(spawnCoast(road.s,px,pz)) needed--;
       }else if(!coast||pz> -260) spawnNear(px,pz);
       else break;
     }
   }
 
-  function spawnCoast(origin){
+  function spawnCoast(origin,px,pz){
     const s=origin+(rand()-0.5)*900;
     const dir=rand()<0.5?-1:1;
     if(s<12||s>coastLength-12||Math.abs(origin-s)<(seeded?315:38)||
        agents.some(o=>o.highway&&o.dir===dir&&Math.abs(o.s-s)<26)) return false;
+    // Along-road distance overestimates separation on the headland bends.
+    if(seeded){
+      const point=coastPose(s,0);
+      if(Math.hypot(px-point.x,pz-point.z)<335) return false;
+    }
     const patrol=serial++%14===3;
     const type=patrol?'sedan':pickWeighted(rand,TYPE_WEIGHTS);
     const fleet=vehicle(type,patrol);

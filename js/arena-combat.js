@@ -1,7 +1,7 @@
 // Fighter entities, melee/projectile combat, and simple CPU AI.
 import { getFighter, getSkill, resolveLoadout, SPECIALS } from './arena-roster.js';
 import {arenaCast, buildArenaModel} from './arena-cast.js';
-import { buildFighterModel } from './arena-vrm.js';
+const buildFighterModel = async def => (await import('./arena-vrm.js')).buildFighterModel(def);
 
 const MAX_HP = 100;
 const MAX_ENERGY = 100;
@@ -121,7 +121,7 @@ function tryMeleeHit(attacker, defender, skill, fx) {
   const dy = defender.y - attacker.y;
   const reach = skill.reach || 1.5;
   if (Math.sign(dx || attacker.facing) !== attacker.facing && Math.abs(dx) > 0.4) return;
-  if (Math.abs(dx) > reach || Math.abs(dy) > 1.4) return;
+  if (Math.hypot(dx, defender.z-attacker.z) > reach || Math.abs(defender.z-attacker.z) > 0.95 || Math.abs(dy) > 1.4) return;
   attacker.attackHit = true;
   applyHit(attacker, defender, skill, fx);
 }
@@ -146,14 +146,16 @@ function applyHit(attacker, defender, skill, fx) {
   defender.hp = Math.max(0, defender.hp - dmg);
   defender.vx = Math.sign(defender.x - attacker.x || attacker.facing) * kb;
   defender.vy = Math.max(defender.vy, lift);
-  defender.stun = 0.28;
+  defender.stun = wasGuarding ? 0.12 : 0.28;
+  defender.blocked = wasGuarding;
   defender.invuln = 0.12;
-  defender.guarding = false;
+  defender.guarding = wasGuarding;
   if (skill.energyGain) attacker.energy = Math.min(MAX_ENERGY, attacker.energy + skill.energyGain);
-  const hx = (attacker.x + defender.x) / 2;
-  const hy = attacker.y + 1.1;
-  fx.emitSparks(hx, hy, 0, attacker.def.visual.aura, 12);
-  fx.emitFlash(hx, hy, 0, attacker.def.visual.aura, 0.9);
+  const hx = defender.x - attacker.facing * 0.28;
+  const hy = defender.y + 1.1;
+  const color = wasGuarding ? 0x72deff : attacker.def.visual.aura;
+  fx.emitSparks(hx, hy, defender.z, color, wasGuarding ? 5 : 12);
+  fx.emitFlash(hx, hy, defender.z, color, wasGuarding ? 0.45 : 0.9);
   if (defender.hp <= 0) {
     defender.alive = false;
     defender.hp = 0;
@@ -200,7 +202,7 @@ export function updateFighter(f, dt, bounds, keysActive) {
   }
 
   const input = f.input;
-  f.guarding = !!(input.guard || input.down) && f.loadout.hasGuard && f.attackTimer <= 0 && f.stun <= 0;
+  f.guarding = !!(input.guard || input.down) && f.loadout.hasGuard && f.attackTimer <= 0 && (f.stun <= 0 || f.blocked);
 
   if (f.stun <= 0 && f.attackTimer <= 0 && !f.charge) {
     if (keysActive) {
@@ -297,14 +299,14 @@ export function updateFighter(f, dt, bounds, keysActive) {
     attack: f.attackId,
     attackHand: f.attackHand || 'lead',
     attackProgress,
-    hurt: f.stun > 0.1,
+    hurt: !f.blocked && f.stun > 0.1,
     charging: !!f.charge,
     aura: f.charge ? 0.4 : 0
   });
 }
 
 export function resolveCombat(a, b, fx, dt) {
-  // Melee active windows ~ middle of attack
+  // The Arena rig reaches its strike pose at 30% of the attack timeline.
   for (const pair of [[a, b], [b, a]]) {
     const [atk, def] = pair;
     if (!atk.attackId || atk.attackTimer <= 0) continue;
@@ -312,7 +314,7 @@ export function resolveCombat(a, b, fx, dt) {
     if (!skill || skill.kind !== 'melee') continue;
     const total = skill.duration || 0.4;
     const progress = 1 - atk.attackTimer / total;
-    if (progress > 0.25 && progress < 0.75) tryMeleeHit(atk, def, skill, fx);
+    if (progress >= 0.30 && progress <= 0.56) tryMeleeHit(atk, def, skill, fx);
   }
 
   // Spawn charged projectiles
@@ -347,9 +349,11 @@ export function resolveCombat(a, b, fx, dt) {
       const dx = target.x - proj.mesh.position.x;
       const dy = (target.y + 1.0) - proj.mesh.position.y;
       const hitR = proj.radius + 0.55;
-      if (dx * dx + dy * dy < hitR * hitR) {
+      const dz = target.z - proj.mesh.position.z;
+      if (dx * dx + dy * dy + dz * dz < hitR * hitR) {
         proj.hit = true;
         const pseudo = {
+          kind: proj.kind,
           damage: proj.damage,
           knockback: proj.knockback,
           lift: 3.5,
@@ -357,7 +361,6 @@ export function resolveCombat(a, b, fx, dt) {
         };
         const attacker = proj.owner === a.id ? a : b;
         applyHit(attacker, target, pseudo, fx);
-        fx.emitFlash(proj.mesh.position.x, proj.mesh.position.y, 0, proj.mesh.material.color.getHex(), 1.3);
       }
     }
   });
@@ -381,6 +384,7 @@ export function updateCpu(cpu, foe, difficulty = 'normal') {
     axisX: 0, axisZ: 0
   };
 
+  cpu.input.axisZ = Math.max(-1, Math.min(1, (foe.z - cpu.z) * 1.5));
   const aggro = difficulty === 'easy' ? 0.55 : difficulty === 'hard' ? 0.92 : 0.75;
   const preferSpecial = difficulty === 'hard' ? 0.45 : 0.28;
 
@@ -390,20 +394,20 @@ export function updateCpu(cpu, foe, difficulty = 'normal') {
   }
 
   // Prefer mid martial range so 偏马步 / 冲拳 stay readable (avoid clinch)
-  if (dist < 2.0) {
+  if (dist < 1.55) {
     // Hard retreat when inside preferred space
     if (dx > 0) cpu.input.left = true;
     else cpu.input.right = true;
     return;
   }
 
-  if (dist > 3.5) {
+  if (dist > 2.25) {
     if (dx > 0) cpu.input.right = true;
     else cpu.input.left = true;
     if (cpu.loadout.melee.includes('dash') && dist > 5.5 && Math.random() < 0.012 * aggro) {
       cpu.input.skill2 = true;
     }
-  } else if (dist < 2.55) {
+  } else if (dist < 1.8) {
     // Soft drift out while still in kick/punch reach
     if (dx > 0) cpu.input.left = Math.random() < 0.55;
     else cpu.input.right = Math.random() < 0.55;
@@ -416,7 +420,7 @@ export function updateCpu(cpu, foe, difficulty = 'normal') {
   else if (Math.random() < 0.008 * aggro) cpu.input.up = true;
 
   // Reach extended to ~2.1–2.45 so mid-range strikes land without clinching
-  if (dist >= 2.05 && dist < 2.9 && Math.random() < 0.032 * aggro) {
+  if (dist >= 1.55 && dist < 2.45 && Math.random() < 0.032 * aggro) {
     if (Math.random() < 0.45) cpu.input.punch = true;
     else if (Math.random() < 0.7) cpu.input.kick = true;
     else cpu.input.skill1 = true;
@@ -445,6 +449,7 @@ export function resetFighter(f, side) {
   f.attackHit = false;
   f.cooldown = {};
   f.stun = 0;
+  f.blocked = false;
   f.invuln = 0;
   f.charge = null;
   f._pendingProjectile = null;

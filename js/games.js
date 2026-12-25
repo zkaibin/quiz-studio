@@ -17,6 +17,21 @@ const gameModals = {
     chengyu: { title: '🀄 成语游戏', subtitle: '猜猜成语的意思！' }
 };
 
+function playGameSfx(name, arg) {
+    if (window.GameSfx) window.GameSfx.play(name, arg);
+}
+
+function learningRewardHtml(score, total) {
+    if (!window.GameLearning) return '';
+    const requested = window.GameLearning.pointsForScore(score, Math.max(total, 1));
+    const result = window.GameLearning.awardGamePoints(Math.min(requested, 10));
+    return `<p class="reward-note">${window.GameLearning.rewardSummary(result)}</p>`;
+}
+
+function reviewMissedButton(game, starter) {
+    return window.GameLearning ? window.GameLearning.reviewButton(game, starter) : '';
+}
+
 function shuffleCopy(list, random = Math.random) {
     const arr = Array.isArray(list) ? list.slice() : [...list];
     for (let i = arr.length - 1; i > 0; i--) {
@@ -52,12 +67,14 @@ function createGameModal(gameId) {
     modal.innerHTML = `
         <div class="modal-content">
             <button class="close-btn" onclick="closeGame('${gameId}')">×</button>
+            <button class="sound-toggle modal-sound" type="button" data-sound-toggle>Sound</button>
             <h2 class="game-title">${gameInfo.title}</h2>
             <p class="game-subtitle">${gameInfo.subtitle}</p>
             <div id="game-${gameId}"></div>
         </div>
     `;
     container.appendChild(modal);
+    if (window.GameSfx) window.GameSfx.mountToggles();
     
     // Close on outside click
     modal.addEventListener('click', (e) => {
@@ -90,6 +107,7 @@ function cleanupGame(gameId) {
     if (gameId === 'snake') {
         if (window.snakeInterval) clearInterval(window.snakeInterval);
         document.removeEventListener('keydown', snakeKey);
+        if (snakeCanvas && snakeCanvas._swipeCleanup) snakeCanvas._swipeCleanup();
         snakeRunning = false;
     }
     if (gameId === 'whack' && window.whackInterval) {
@@ -117,6 +135,7 @@ function cleanupGame(gameId) {
 
 // ============= TIC-TAC-TOE =============
 let tttBoard, tttPlayer, tttActive, tttVsCpu = true, tttCpuThinking = false;
+let tttCpuLevel = localStorage.getItem('ttt-cpu-level') || 'normal';
 
 function initTicTacToe() {
     tttBoard = Array(9).fill(null);
@@ -130,6 +149,15 @@ function initTicTacToe() {
         <div style="text-align:center; margin-bottom:12px;">
             <label style="margin-right:14px; cursor:pointer;"><input type="radio" name="ttt-mode" value="cpu" ${tttVsCpu ? 'checked' : ''} onchange="setTttMode(true)"> vs Computer</label>
             <label style="cursor:pointer;"><input type="radio" name="ttt-mode" value="hotseat" ${!tttVsCpu ? 'checked' : ''} onchange="setTttMode(false)"> 2 Players</label>
+        </div>
+        <div style="text-align:center; margin-bottom:12px;">
+            <label>CPU
+                <select id="ttt-cpu-level" onchange="setTttCpuLevel(this.value)">
+                    <option value="easy" ${tttCpuLevel === 'easy' ? 'selected' : ''}>Easy</option>
+                    <option value="normal" ${tttCpuLevel === 'normal' ? 'selected' : ''}>Normal</option>
+                    <option value="hard" ${tttCpuLevel === 'hard' ? 'selected' : ''}>Hard</option>
+                </select>
+            </label>
         </div>
         <div class="status-text" id="ttt-status">${tttVsCpu ? 'Your turn (X)' : "Player X's turn"}</div>
         <div class="ttt-board" id="ttt-board"></div>
@@ -158,12 +186,18 @@ function setTttMode(vsCpu) {
     resetTicTacToe();
 }
 
+function setTttCpuLevel(level) {
+    tttCpuLevel = ['easy', 'normal', 'hard'].includes(level) ? level : 'normal';
+    localStorage.setItem('ttt-cpu-level', tttCpuLevel);
+}
+
 function tttApplyMove(index, player) {
     tttBoard[index] = player;
     const cells = document.querySelectorAll('#ttt-board .ttt-cell');
     cells[index].textContent = player;
     cells[index].classList.add(player.toLowerCase());
     cells[index].disabled = true;
+    playGameSfx('move');
 }
 
 function tttFinishIfNeeded(player) {
@@ -175,6 +209,7 @@ function tttFinishIfNeeded(player) {
             ? (player === 'X' ? '🎉 You win!' : '💻 Computer wins!')
             : `🎉 Player ${player} wins!`;
         document.getElementById('ttt-status').textContent = label;
+        playGameSfx(tttVsCpu && player !== 'X' ? 'lose' : 'win');
         winPattern.forEach(i => cells[i].classList.add('winner'));
         const key = `ttt-${player.toLowerCase()}`;
         const score = parseInt(localStorage.getItem(key) || '0') + 1;
@@ -185,6 +220,7 @@ function tttFinishIfNeeded(player) {
     if (tttBoard.every(cell => cell)) {
         tttActive = false;
         document.getElementById('ttt-status').textContent = "🤝 It's a draw!";
+        playGameSfx('tap');
         const score = parseInt(localStorage.getItem('ttt-draw') || '0') + 1;
         localStorage.setItem('ttt-draw', score);
         updateTTTScores();
@@ -195,6 +231,8 @@ function tttFinishIfNeeded(player) {
 
 function tttBestCpuMove() {
     const empties = tttBoard.map((v, i) => (v ? null : i)).filter(v => v !== null);
+    if (tttCpuLevel === 'easy') return empties[Math.floor(Math.random() * empties.length)];
+    if (tttCpuLevel === 'normal' && Math.random() < 0.45) return empties[Math.floor(Math.random() * empties.length)];
     for (const i of empties) {
         tttBoard[i] = 'O';
         if (checkTTTWin()) { tttBoard[i] = null; return i; }
@@ -310,14 +348,17 @@ function playRPS(player) {
         if (player === comp) {
             result = "It's a tie!";
             key = 'rps-tie';
+            playGameSfx('tap');
         } else if ((player === 'rock' && comp === 'scissors') ||
                    (player === 'paper' && comp === 'rock') ||
                    (player === 'scissors' && comp === 'paper')) {
             result = '🎉 You win!';
             key = 'rps-player';
+            playGameSfx('win');
         } else {
             result = 'Computer wins!';
             key = 'rps-comp';
+            playGameSfx('lose');
         }
 
         resultEl.innerHTML = `
@@ -350,8 +391,16 @@ function shuffleMemoryDeck(items) {
     return deck;
 }
 
+let memoryPairCount = parseInt(localStorage.getItem('memory-pairs') || '8', 10);
+
+function setMemoryPairs(count) {
+    memoryPairCount = [4, 6, 8].includes(count) ? count : 8;
+    localStorage.setItem('memory-pairs', String(memoryPairCount));
+    initMemory();
+}
+
 function initMemory() {
-    const emojis = ['🎮', '🎯', '🎲', '🎪', '🎨', '🎭', '🎺', '🎸'];
+    const emojis = ['🎮', '🎯', '🎲', '🎪', '🎨', '🎭', '🎺', '🎸'].slice(0, memoryPairCount);
     memoryCards = shuffleMemoryDeck([...emojis, ...emojis]);
     memoryFlipped = [];
     memoryMatched = 0;
@@ -360,7 +409,12 @@ function initMemory() {
     
     const container = document.getElementById('game-memory');
     container.innerHTML = `
-        <div class="status-text" id="memory-status">Moves: 0 | Pairs: 0/8</div>
+        <div style="text-align:center; margin-bottom:10px;">
+            <button class="btn" onclick="setMemoryPairs(4)">Easy 4</button>
+            <button class="btn" onclick="setMemoryPairs(6)">Medium 6</button>
+            <button class="btn" onclick="setMemoryPairs(8)">Hard 8</button>
+        </div>
+        <div class="status-text" id="memory-status">Moves: 0 | Pairs: 0/${memoryPairCount}</div>
         <div class="memory-grid" id="memory-grid"></div>
         <div style="text-align: center; margin-top: 20px;">
             <button class="btn" onclick="initMemory()">New Game</button>
@@ -389,6 +443,7 @@ function flipMemory(index) {
     
     card.classList.add('flipped');
     memoryFlipped.push(index);
+    playGameSfx('tap');
     
     if (memoryFlipped.length === 2) {
         memoryMoves++;
@@ -400,7 +455,8 @@ function flipMemory(index) {
                 cards[first].classList.add('matched');
                 cards[second].classList.add('matched');
                 memoryMatched++;
-                if (memoryMatched === 8) {
+                playGameSfx(memoryMatched === memoryPairCount ? 'win' : 'correct');
+                if (memoryMatched === memoryPairCount) {
                     const best = parseInt(localStorage.getItem('memory-best') || '9999', 10);
                     if (memoryMoves < best) {
                         localStorage.setItem('memory-best', String(memoryMoves));
@@ -409,12 +465,13 @@ function flipMemory(index) {
                     }
                     document.getElementById('memory-status').textContent = `🎉 Won in ${memoryMoves} moves!`;
                 } else {
-                    document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/8`;
+                    document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/${memoryPairCount}`;
                 }
             } else {
                 cards[first].classList.remove('flipped');
                 cards[second].classList.remove('flipped');
-                document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/8`;
+                playGameSfx('wrong');
+                document.getElementById('memory-status').textContent = `Moves: ${memoryMoves} | Pairs: ${memoryMatched}/${memoryPairCount}`;
             }
             memoryFlipped = [];
             memoryLocked = false;
@@ -465,6 +522,7 @@ function makeGuess() {
     
     if (guess === guessTarget) {
         guessActive = false;
+        playGameSfx('win');
         document.getElementById('guess-status').textContent = `🎉 Correct in ${guessAttempts} attempts!`;
         document.getElementById('guess-hint').textContent = `The number was ${guessTarget}!`;
         input.disabled = true;
@@ -476,9 +534,11 @@ function makeGuess() {
             document.getElementById('guess-hint').textContent += ' 🏆 New record!';
         }
     } else if (guess < guessTarget) {
+        playGameSfx('wrong');
         document.getElementById('guess-status').textContent = `Attempt ${guessAttempts}`;
         document.getElementById('guess-hint').textContent = '📈 Too low! Try higher.';
     } else {
+        playGameSfx('wrong');
         document.getElementById('guess-status').textContent = `Attempt ${guessAttempts}`;
         document.getElementById('guess-hint').textContent = '📉 Too high! Try lower.';
     }
@@ -490,13 +550,32 @@ function makeGuess() {
 let snakeCanvas, snakeCtx, snake, snakeFood, snakeDirection, snakeNextDirection, snakeScore, snakeRunning;
 let snakeCell = 20, snakeSize = 360, snakeTickMs = 130;
 
+function isTouchGameUi() {
+    return typeof window !== 'undefined' && (
+        window.matchMedia?.('(pointer: coarse)').matches ||
+        window.matchMedia?.('(hover: none)').matches
+    );
+}
+
+function snakeMoveHint() {
+    return isTouchGameUi()
+        ? 'Swipe the board or use the arrows to move'
+        : 'Use Arrow Keys or buttons below to move';
+}
+
+function snakeStartPrompt() {
+    return isTouchGameUi()
+        ? 'Score: 0 — swipe or tap an arrow to start!'
+        : 'Score: 0 — press an arrow key to start!';
+}
+
 function initSnake() {
     const container = document.getElementById('game-snake');
     const maxSide = Math.min(360, Math.max(240, Math.floor((container.clientWidth || 360) - 24)));
     snakeSize = Math.floor(maxSide / 20) * 20;
     snakeCell = 20;
     container.innerHTML = `
-        <div class="snake-info">Use Arrow Keys or buttons below to move</div>
+        <div class="snake-info">${snakeMoveHint()}</div>
         <div class="status-text" id="snake-status">Press Start to play!</div>
         <canvas id="snake-canvas" class="snake-canvas" width="${snakeSize}" height="${snakeSize}" style="max-width:100%; height:auto;"></canvas>
         <div class="snake-controls">
@@ -518,6 +597,36 @@ function initSnake() {
     
     snakeCanvas = document.getElementById('snake-canvas');
     snakeCtx = snakeCanvas.getContext('2d');
+    setupSnakeSwipe(snakeCanvas);
+}
+
+function setupSnakeSwipe(canvas) {
+    if (!canvas) return;
+    if (canvas._swipeCleanup) canvas._swipeCleanup();
+    let startX = 0, startY = 0, tracking = false;
+    const onStart = (e) => {
+        tracking = true;
+        startX = e.clientX;
+        startY = e.clientY;
+    };
+    const onEnd = (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) < 24) return;
+        if (Math.abs(dx) > Math.abs(dy)) snakeBtnDir(dx > 0 ? 'right' : 'left');
+        else snakeBtnDir(dy > 0 ? 'down' : 'up');
+    };
+    const onCancel = () => { tracking = false; };
+    canvas.addEventListener('pointerdown', onStart);
+    canvas.addEventListener('pointerup', onEnd);
+    canvas.addEventListener('pointercancel', onCancel);
+    canvas._swipeCleanup = () => {
+        canvas.removeEventListener('pointerdown', onStart);
+        canvas.removeEventListener('pointerup', onEnd);
+        canvas.removeEventListener('pointercancel', onCancel);
+    };
 }
 
 function snakeRefreshTick() {
@@ -536,7 +645,7 @@ function startSnake() {
     snakeRunning = true;
     
     placeSnakeFood();
-    document.getElementById('snake-status').textContent = 'Score: 0 — press an arrow key to start!';
+    document.getElementById('snake-status').textContent = snakeStartPrompt();
     
     document.removeEventListener('keydown', snakeKey);
     document.addEventListener('keydown', snakeKey);
@@ -581,6 +690,7 @@ function updateSnake() {
             document.getElementById('snake-best').textContent = snakeScore;
         }
         document.getElementById('snake-status').textContent = `💀 Game Over! Score: ${snakeScore} — press Start to retry`;
+        playGameSfx('lose');
         return;
     }
     
@@ -589,6 +699,7 @@ function updateSnake() {
     // Check food
     if (head.x === snakeFood.x && head.y === snakeFood.y) {
         snakeScore++;
+        playGameSfx('score');
         document.getElementById('snake-status').textContent = `Score: ${snakeScore}`;
         placeSnakeFood();
         snakeRefreshTick();
@@ -637,6 +748,10 @@ function ensureSimonAudio() {
 }
 
 function playSimonTone(index) {
+    if (window.GameSfx) {
+        window.GameSfx.play('simon', index);
+        return;
+    }
     const ctx = ensureSimonAudio();
     if (!ctx) return;
     const freqs = [329.63, 261.63, 220, 164.81];
@@ -727,6 +842,7 @@ function simonClick(index) {
     if (simonPlayerSeq[currentIndex] !== simonSequence[currentIndex]) {
         simonPlaying = false;
         simonLocked = true;
+        playGameSfx('lose');
         document.getElementById('simon-status').textContent = `Game Over! Reached level ${simonLevel}`;
         const best = parseInt(localStorage.getItem('simon-best') || '0');
         if (simonLevel > best) {
@@ -738,6 +854,7 @@ function simonClick(index) {
     
     if (simonPlayerSeq.length === simonSequence.length) {
         simonLocked = true;
+        playGameSfx('correct');
         document.getElementById('simon-status').textContent = `Nice! Get ready…`;
         setTimeout(nextSimonRound, 700);
     }
@@ -785,8 +902,10 @@ function startWhack() {
                 whackCombo++;
                 whackScore += whackCombo;
                 hole.classList.remove('active');
+                playGameSfx('score');
                 document.getElementById('whack-status').textContent = whackStatusText();
             } else {
+                playGameSfx('tap');
                 whackCombo = 0;
                 document.getElementById('whack-status').textContent = whackStatusText();
             }
@@ -806,6 +925,7 @@ function whackUpdate() {
         whackActive = false;
         clearInterval(window.whackInterval);
         document.querySelectorAll('.mole-hole').forEach(h => h.classList.remove('active'));
+        playGameSfx('win');
         document.getElementById('whack-status').textContent = `Game Over! Score: ${whackScore}`;
         const best = parseInt(localStorage.getItem('whack-best') || '0');
         if (whackScore > best) {
@@ -961,8 +1081,10 @@ function apply2048Move(direction) {
     const moved = slide2048(direction);
     if (moved && JSON.stringify(grid2048) !== oldGrid) {
         addTile2048();
-        if (!won2048 && grid2048.some(row => row.some(v => v >= 2048))) won2048 = true;
+        const justWon = !won2048 && grid2048.some(row => row.some(v => v >= 2048));
+        if (justWon) won2048 = true;
         if (!canMove2048()) over2048 = true;
+        playGameSfx(over2048 ? 'lose' : justWon ? 'win' : 'move');
         render2048();
     }
 }
@@ -1111,9 +1233,17 @@ function scrambleWord(word) {
     return shuffled === word ? scrambleWord(word) : shuffled;
 }
 
-async function initScramble() {
+let scrambleReviewMode = false;
+let scrambleBuilt = '';
+let scrambleTileOrder = [];
+
+async function initScramble(review = false) {
     const library = await loadScrambleLibrary();
-    const queue = shuffleCopy(library).slice(0, Math.min(SCRAMBLE_QUIZ_SIZE, library.length));
+    scrambleReviewMode = !!review;
+    const missed = window.GameLearning ? window.GameLearning.missedItems('scramble') : [];
+    const queue = scrambleReviewMode && missed.length
+        ? missed.map((item) => ({ word: item.word, hint: item.hint || 'A common English word' }))
+        : shuffleCopy(library).slice(0, Math.min(SCRAMBLE_QUIZ_SIZE, library.length));
     window._scrambleQueue = queue;
 
     scrambleIndex = 0;
@@ -1135,6 +1265,8 @@ async function initScramble() {
         <div class="scramble-word" id="scramble-display"></div>
         <p class="scramble-hint" id="scramble-hint" style="min-height:1.4em;"></p>
         <input class="scramble-input" id="scramble-input" type="text" maxlength="20" placeholder="Type your answer…" autocomplete="off">
+        <div class="letter-answer" id="scramble-answer" hidden></div>
+        <div class="letter-tiles" id="scramble-tiles" hidden></div>
         <div style="text-align:center; margin-top: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap:wrap;">
             <button class="btn" onclick="checkScramble()">Submit</button>
             <button class="btn" style="background: linear-gradient(135deg,#0ea5e9,#0284c7);" onclick="revealScrambleHint()" id="scramble-hint-btn">Show Hint</button>
@@ -1171,29 +1303,85 @@ function nextScramble() {
 
     scrambleCurrentWord = entry.word;
     scrambleLocked = false;
+    scrambleBuilt = '';
     document.getElementById('scramble-progress').textContent = `Question ${scrambleIndex + 1} of ${queue.length}`;
-    document.getElementById('scramble-display').textContent = scrambleWord(entry.word).toUpperCase();
+    const scrambled = scrambleWord(entry.word);
+    document.getElementById('scramble-display').textContent = scrambled.toUpperCase();
     document.getElementById('scramble-hint').textContent = '';
     const hintBtn = document.getElementById('scramble-hint-btn');
     if (hintBtn) hintBtn.disabled = false;
     const input = document.getElementById('scramble-input');
-    if (input) { input.value = ''; input.focus(); }
+    const tiles = document.getElementById('scramble-tiles');
+    const answer = document.getElementById('scramble-answer');
+    if (isTouchGameUi() && tiles && answer) {
+        if (input) input.hidden = true;
+        tiles.hidden = false;
+        answer.hidden = false;
+        scrambleTileOrder = scrambled.split('');
+        renderScrambleTiles();
+    } else if (input) {
+        input.hidden = false;
+        if (tiles) tiles.hidden = true;
+        if (answer) answer.hidden = true;
+        input.value = '';
+        input.focus();
+    }
     document.getElementById('scramble-status').textContent = '';
+}
+
+function renderScrambleTiles() {
+    const tiles = document.getElementById('scramble-tiles');
+    const answer = document.getElementById('scramble-answer');
+    if (!tiles || !answer) return;
+    answer.textContent = scrambleBuilt.toUpperCase() || 'Tap letters';
+    tiles.replaceChildren();
+    scrambleTileOrder.forEach((letter, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'letter-tile';
+        btn.textContent = letter.toUpperCase();
+        btn.disabled = letter === '';
+        btn.onclick = () => {
+            if (scrambleLocked || !scrambleTileOrder[index]) return;
+            scrambleBuilt += scrambleTileOrder[index];
+            scrambleTileOrder[index] = '';
+            renderScrambleTiles();
+        };
+        tiles.appendChild(btn);
+    });
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'letter-tile';
+    undo.textContent = '⌫';
+    undo.onclick = () => {
+        if (!scrambleBuilt || scrambleLocked) return;
+        const last = scrambleBuilt.slice(-1);
+        scrambleBuilt = scrambleBuilt.slice(0, -1);
+        const empty = scrambleTileOrder.findIndex((letter) => letter === '');
+        if (empty >= 0) scrambleTileOrder[empty] = last;
+        renderScrambleTiles();
+    };
+    tiles.appendChild(undo);
 }
 
 function checkScramble() {
     if (scrambleLocked) return;
     const input = document.getElementById('scramble-input');
-    if (!input) return;
+    if (!input && !isTouchGameUi()) return;
     scrambleLocked = true;
-    const answer = input.value.trim().toLowerCase();
+    const answer = (isTouchGameUi() ? scrambleBuilt : (input ? input.value : '')).trim().toLowerCase();
     scrambleTotal++;
     const statusEl = document.getElementById('scramble-status');
+    const entry = (window._scrambleQueue || [])[scrambleIndex];
     if (answer === scrambleCurrentWord) {
         scrambleScore++;
+        playGameSfx('correct');
+        if (window.GameLearning) window.GameLearning.clearMiss('scramble', scrambleCurrentWord);
         statusEl.textContent = '✅ Correct!';
         statusEl.style.color = '#10b981';
     } else {
+        playGameSfx('wrong');
+        if (window.GameLearning) window.GameLearning.rememberMiss('scramble', { id: scrambleCurrentWord, word: scrambleCurrentWord, hint: entry && entry.hint });
         statusEl.textContent = `❌ The word was: ${scrambleCurrentWord.toUpperCase()}`;
         statusEl.style.color = '#ef4444';
     }
@@ -1227,29 +1415,78 @@ function endScramble() {
             <div style="font-size:4em; margin-bottom:12px;">${badge}</div>
             <h3 style="font-size:1.8em; color:#2c3e50; margin-bottom:10px;">Word Scramble Complete!</h3>
             <p style="font-size:1.2em; color:#7f8c8d; margin-bottom:20px;">You scored <strong style="color:#667eea;">${scrambleScore}</strong> out of <strong>${scrambleTotal}</strong>.</p>
+            ${learningRewardHtml(scrambleScore, scrambleTotal)}
             <button class="btn" onclick="initScramble()">Play New 20 🔁</button>
+            ${reviewMissedButton('scramble', 'initScramble(true)')}
         </div>
     `;
 }
 
 // ============= MATH CHALLENGE =============
 let mathScore, mathQuestionCount, mathTimeLeft, mathCorrectAnswer;
+let mathLevel = localStorage.getItem('math-level') || 'P4';
+let mathStreak = 0;
+let mathBestStreak = 0;
+let mathMissedTypes = {};
+let mathReviewMode = false;
+let mathCurrentQuestion = null;
 
-function generateMathQuestion(level) {
-    const ops = level < 5 ? ['+', '-'] : level < 10 ? ['+', '-', '*'] : ['+', '-', '*', '/'];
+function generateMathQuestion(levelName) {
+    const level = { P3: 3, P4: 4, P5: 5, P6: 6 }[levelName] || 4;
+    const ops = level <= 3 ? ['+', '-', '*'] : ['+', '-', '*', '/'];
     const op = ops[Math.floor(Math.random() * ops.length)];
     let a, b, answer;
-    if (op === '+') { a = Math.floor(Math.random() * (10 * level)) + 1; b = Math.floor(Math.random() * (10 * level)) + 1; answer = a + b; }
-    else if (op === '-') { a = Math.floor(Math.random() * (10 * level)) + 1; b = Math.floor(Math.random() * a) + 1; answer = a - b; }
-    else if (op === '*') { a = Math.floor(Math.random() * 12) + 1; b = Math.floor(Math.random() * 12) + 1; answer = a * b; }
-    else { b = Math.floor(Math.random() * 11) + 2; answer = Math.floor(Math.random() * 11) + 1; a = b * answer; }
-    return { question: `${a} ${op} ${b}`, answer };
+    if (op === '+') {
+        const max = level <= 3 ? 20 : level === 4 ? 100 : level === 5 ? 500 : 1000;
+        a = Math.floor(Math.random() * max) + 1;
+        b = Math.floor(Math.random() * max) + 1;
+        answer = a + b;
+    } else if (op === '-') {
+        const max = level <= 3 ? 20 : level === 4 ? 100 : level === 5 ? 500 : 1000;
+        a = Math.floor(Math.random() * max) + 1;
+        b = Math.floor(Math.random() * a) + 1;
+        answer = a - b;
+    } else if (op === '*') {
+        const max = level <= 3 ? 5 : level === 4 ? 10 : 12;
+        a = Math.floor(Math.random() * max) + 1;
+        b = Math.floor(Math.random() * max) + 1;
+        answer = a * b;
+    } else {
+        b = Math.floor(Math.random() * (level === 4 ? 5 : 11)) + 2;
+        answer = Math.floor(Math.random() * (level === 4 ? 5 : 12)) + 1;
+        a = b * answer;
+    }
+    const names = { '+': 'Addition', '-': 'Subtraction', '*': 'Multiplication', '/': 'Division' };
+    return { question: `${a} ${op} ${b}`, answer, type: names[op], id: `${a}${op}${b}` };
+}
+
+function chooseMathLevel(level) {
+    mathLevel = level;
+    localStorage.setItem('math-level', level);
+    startMathRound(false);
 }
 
 function initMathChallenge() {
+    const container = document.getElementById('game-mathchallenge');
+    if (!container) return;
+    if (window.mathTimer) clearInterval(window.mathTimer);
+    container.innerHTML = `
+        <p class="status-text">Choose a level for Singapore primary school.</p>
+        <div class="level-picker">
+            ${['P3', 'P4', 'P5', 'P6'].map((level) => `<button class="btn" type="button" onclick="chooseMathLevel('${level}')">${level}${mathLevel === level ? ' ✓' : ''}</button>`).join('')}
+        </div>
+        ${reviewMissedButton('math', 'startMathRound(true)')}
+    `;
+}
+
+function startMathRound(review = false) {
     mathScore = 0;
     mathQuestionCount = 0;
-    mathTimeLeft = 60;
+    mathTimeLeft = review ? 90 : 60;
+    mathStreak = 0;
+    mathBestStreak = 0;
+    mathMissedTypes = {};
+    mathReviewMode = !!review;
     if (window.mathTimer) clearInterval(window.mathTimer);
 
     const container = document.getElementById('game-mathchallenge');
@@ -1260,7 +1497,8 @@ function initMathChallenge() {
         </div>
         <div class="math-problem" id="math-problem">3</div>
         <div class="math-options" id="math-options"></div>
-        <div class="status-text" id="math-status" style="min-height:28px;">Best: ${localStorage.getItem('math-best') || '0'}</div>
+        <div class="status-text" id="math-status" style="min-height:28px;">${mathLevel} · Best: ${localStorage.getItem('math-best') || '0'}</div>
+        <div class="status-text" id="math-streak">Streak: 0</div>
     `;
 
     let countdown = 3;
@@ -1292,8 +1530,11 @@ function initMathChallenge() {
 
 function nextMathQuestion() {
     mathQuestionCount++;
-    const level = Math.min(Math.ceil(mathScore / 3) + 1, 10);
-    const { question, answer } = generateMathQuestion(level);
+    const missed = window.GameLearning ? window.GameLearning.missedItems('math') : [];
+    mathCurrentQuestion = mathReviewMode && missed.length
+        ? missed[(mathQuestionCount - 1) % missed.length]
+        : generateMathQuestion(mathLevel);
+    const { question, answer } = mathCurrentQuestion;
     mathCorrectAnswer = answer;
 
     const problemEl = document.getElementById('math-problem');
@@ -1339,12 +1580,31 @@ function answerMath(choice, btn) {
     if (choice === mathCorrectAnswer) {
         btn.classList.add('correct');
         mathScore++;
+        mathStreak++;
+        mathBestStreak = Math.max(mathBestStreak, mathStreak);
+        if (mathStreak > 0 && mathStreak % 3 === 0) {
+            mathScore++;
+            statusEl.textContent = `✅ Correct! Streak bonus +1`;
+        } else {
+            statusEl.textContent = '✅ Correct!';
+        }
+        playGameSfx('correct');
+        if (window.GameLearning && mathCurrentQuestion) window.GameLearning.clearMiss('math', mathCurrentQuestion.id);
         document.getElementById('math-score').textContent = `Score: ${mathScore}`;
-        statusEl.textContent = '✅ Correct!';
+        const streakEl = document.getElementById('math-streak');
+        if (streakEl) streakEl.textContent = `Streak: ${mathStreak}`;
         statusEl.style.color = '#10b981';
         setTimeout(nextMathQuestion, 700);
     } else {
         btn.classList.add('wrong');
+        mathStreak = 0;
+        const streakEl = document.getElementById('math-streak');
+        if (streakEl) streakEl.textContent = 'Streak: 0';
+        if (mathCurrentQuestion) {
+            mathMissedTypes[mathCurrentQuestion.type] = (mathMissedTypes[mathCurrentQuestion.type] || 0) + 1;
+            if (window.GameLearning) window.GameLearning.rememberMiss('math', mathCurrentQuestion);
+        }
+        playGameSfx('wrong');
         // Highlight correct answer
         optionsEl.querySelectorAll('.math-option-btn').forEach(b => {
             if (parseInt(b.textContent) === mathCorrectAnswer) b.classList.add('correct');
@@ -1361,13 +1621,17 @@ function endMathChallenge() {
     const best = parseInt(localStorage.getItem('math-best') || '0', 10);
     const isRecord = mathScore > best;
     if (isRecord) localStorage.setItem('math-best', String(mathScore));
+    playGameSfx(isRecord || mathScore > 0 ? 'win' : 'lose');
     container.innerHTML = `
         <div style="text-align:center; padding: 30px;">
             <div style="font-size:4em; margin-bottom:15px;">${isRecord ? '🏅' : '🏆'}</div>
             <h3 style="font-size:1.8em; color:#2c3e50; margin-bottom:10px;">Time's Up!</h3>
             <p style="font-size:1.3em; color:#7f8c8d; margin-bottom:12px;">You scored <strong style="color:#0f766e;">${mathScore}</strong> out of <strong>${Math.max(0, mathQuestionCount - 1)}</strong> questions.</p>
-            <p style="color:#7f8c8d; margin-bottom:20px;">${isRecord ? 'New best score!' : `Best: ${Math.max(best, mathScore)}`}</p>
+            <p style="color:#7f8c8d; margin-bottom:12px;">${isRecord ? 'New best score!' : `Best: ${Math.max(best, mathScore)}`} · Best streak ${mathBestStreak}</p>
+            <p style="color:#7f8c8d; margin-bottom:12px;">Missed types: ${Object.keys(mathMissedTypes).length ? Object.entries(mathMissedTypes).map(([type, count]) => `${type} (${count})`).join(', ') : 'None'}</p>
+            ${learningRewardHtml(mathScore, Math.max(1, mathQuestionCount - 1))}
             <button class="btn" onclick="initMathChallenge()">Play Again</button>
+            ${reviewMissedButton('math', 'startMathRound(true)')}
         </div>
     `;
 }
@@ -1581,10 +1845,123 @@ const stickFightCharacters = {
     }
 };
 
+const stickFightCast = {
+    goku: 'ren_kai',
+    vegeta: 'kael_voss',
+    piccolo: 'orin_quill',
+    frieza: 'vesper_lane',
+    android18: 'mira_sol'
+};
+
+function stickFightPortraitUrl(characterKey) {
+    const castId = stickFightCast[characterKey];
+    return castId ? `assets/arena/${castId}.webp` : '';
+}
+
 function getStickFightCharacterOptions(selectedKey) {
     return Object.entries(stickFightCharacters)
         .map(([key, character]) => `<option value="${key}"${key === selectedKey ? ' selected' : ''}>${character.name}</option>`)
         .join('');
+}
+
+function stickFightWants3D(mode) {
+    if (mode === 'stick') return false;
+    if (mode === '3d') return true;
+    const memory = navigator.deviceMemory;
+    const cores = navigator.hardwareConcurrency;
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+    if (memory && memory <= 2) return false;
+    if (cores && cores <= 2 && coarse) return false;
+    try {
+        const probe = document.createElement('canvas');
+        return !!(probe.getContext('webgl') || probe.getContext('experimental-webgl'));
+    } catch {
+        return false;
+    }
+}
+
+function stickFight3DSnapshot() {
+    return {
+        roundActive: stickFightState.roundActive,
+        winnerId: stickFightState.winnerId,
+        loserId: stickFightState.loserId,
+        groundY: stickFightConfig.groundY,
+        fighters: stickFightState.fighters.map(fighter => {
+            const attack = getStickFightAttackDefinition(fighter.attackType);
+            return {
+                id: fighter.id,
+                characterKey: fighter.characterKey,
+                x: fighter.x,
+                y: fighter.y,
+                vx: fighter.vx,
+                facing: fighter.facing,
+                attackType: fighter.attackType,
+                attackTimer: fighter.attackTimer,
+                attackDuration: attack?.timer || 0,
+                projectile: !!attack?.projectile,
+                hitFlash: fighter.hitFlash,
+                shielding: fighter.shielding
+            };
+        })
+    };
+}
+
+async function ensureStickFight3D() {
+    if (!stickFightState) return null;
+    if (stickFightState.view3d) return stickFightState.view3d;
+    if (stickFightState.view3dLoading) return stickFightState.view3dLoading;
+    stickFightState.view3dLoading = import('./stickfight-3d.js?v=1').then(async mod => {
+        if (!stickFightState) return null;
+        if (!mod.canUseWebGL()) throw new Error('WebGL unavailable');
+        const view = mod.createStickFight3D(stickFightState.arena, stickFightState.canvas);
+        stickFightState.view3d = view;
+        await view.syncSelections(stickFightState.characterSelections);
+        if (stickFightState) {
+            stickFightState.use3d = true;
+            resizeStickFightCanvas();
+        }
+        return view;
+    }).catch(error => {
+        console.warn('Stick Man Fighter 3D mode unavailable; using stick figures.', error);
+        if (stickFightState) {
+            stickFightState.use3d = false;
+            stickFightState.renderMode = 'stick';
+            stickFightState.view3dLoading = null;
+            setStickFightStatus('3D fighters could not load, so stick figures are on.');
+            syncStickFightUi();
+            drawStickFight();
+        }
+        return null;
+    });
+    return stickFightState.view3dLoading;
+}
+
+function disposeStickFight3D() {
+    if (!stickFightState?.view3d) return;
+    stickFightState.view3d.dispose();
+    stickFightState.view3d = null;
+    stickFightState.view3dLoading = null;
+    stickFightState.use3d = false;
+}
+
+function setStickFightRenderMode(mode) {
+    if (!stickFightState || !['auto', 'stick', '3d'].includes(mode)) return;
+    stickFightState.renderMode = mode;
+    localStorage.setItem('stickfight-render', mode);
+    const wants3d = stickFightWants3D(mode);
+    if (!wants3d) {
+        disposeStickFight3D();
+        syncStickFightUi();
+        drawStickFight();
+        return;
+    }
+    syncStickFightUi();
+    setStickFightStatus('Loading 3D fighters…');
+    ensureStickFight3D().then(view => {
+        if (!stickFightState || !view) return;
+        setStickFightStatus(stickFightState.roundActive ? stickFightState.statusText || 'Fight!' : 'Pick a mode and start the match.');
+        drawStickFight();
+    });
 }
 
 const stickFightAttackConfig = {
@@ -1639,7 +2016,7 @@ function ensureStickFightAudio() {
 }
 
 function playStickFightTone(frequency, duration, type = 'square', volume = 0.12, delay = 0, endFrequency = frequency) {
-    if (!stickFightAudio.sfxEnabled || !ensureStickFightAudio()) return;
+    if (!stickFightAudio.sfxEnabled || (window.GameSfx && window.GameSfx.isMuted()) || !ensureStickFightAudio()) return;
     const context = stickFightAudio.context;
     const start = context.currentTime + delay;
     const oscillator = context.createOscillator();
@@ -1657,7 +2034,7 @@ function playStickFightTone(frequency, duration, type = 'square', volume = 0.12,
 }
 
 function playStickFightNoise(duration = 0.08, volume = 0.14, filterFrequency = 900) {
-    if (!stickFightAudio.sfxEnabled || !ensureStickFightAudio()) return;
+    if (!stickFightAudio.sfxEnabled || (window.GameSfx && window.GameSfx.isMuted()) || !ensureStickFightAudio()) return;
     const context = stickFightAudio.context;
     const buffer = context.createBuffer(1, context.sampleRate * duration, context.sampleRate);
     const data = buffer.getChannelData(0);
@@ -1736,11 +2113,11 @@ function playStickFightMusicVoice(frequency, duration, type, volume, delay = 0) 
 }
 
 function scheduleStickFightMusic() {
-    if (!stickFightAudio.musicEnabled || !ensureStickFightAudio() || stickFightAudio.musicTimer) return;
+    if (!stickFightAudio.musicEnabled || (window.GameSfx && window.GameSfx.isMuted()) || !ensureStickFightAudio() || stickFightAudio.musicTimer) return;
     const bassNotes = [73.42, 73.42, 87.31, 65.41, 73.42, 73.42, 98, 65.41];
     const melody = [293.66, 349.23, 440, 523.25, 440, 349.23, 293.66, 261.63];
     const playNote = () => {
-        if (!stickFightAudio.musicEnabled) return;
+        if (!stickFightAudio.musicEnabled || (window.GameSfx && window.GameSfx.isMuted())) return;
         const step = stickFightAudio.musicStep % bassNotes.length;
         playStickFightMusicVoice(bassNotes[step], 0.42, 'sawtooth', 0.11);
         playStickFightMusicVoice(melody[step], 0.22, 'square', 0.045);
@@ -1791,10 +2168,18 @@ function initStickFight() {
                     <button class="btn mode-btn active" id="stickfight-p2-cpu" onclick="setStickFightControl('p2', 'cpu')">CPU</button>
                 </div>
                 <div class="stickfight-character-group">
+                    <img class="stickfight-portrait" id="stickfight-p1-portrait" alt="" width="44" height="44" hidden>
                     <label for="stickfight-p1-character">P1 Fighter</label>
                     <select id="stickfight-p1-character" onchange="setStickFightCharacter('p1', this.value)">${getStickFightCharacterOptions('goku')}</select>
+                    <img class="stickfight-portrait" id="stickfight-p2-portrait" alt="" width="44" height="44" hidden>
                     <label for="stickfight-p2-character">P2 Fighter</label>
                     <select id="stickfight-p2-character" onchange="setStickFightCharacter('p2', this.value)">${getStickFightCharacterOptions('vegeta')}</select>
+                </div>
+                <div class="stickfight-mode-group" id="stickfight-render-group">
+                    <span class="stickfight-difficulty-label">Fighters</span>
+                    <button class="btn mode-btn" id="stickfight-render-auto" onclick="setStickFightRenderMode('auto')">Auto</button>
+                    <button class="btn mode-btn" id="stickfight-render-3d" onclick="setStickFightRenderMode('3d')">3D fighters</button>
+                    <button class="btn mode-btn" id="stickfight-render-stick" onclick="setStickFightRenderMode('stick')">Stick figures</button>
                 </div>
                 <div class="stickfight-difficulty-group" id="stickfight-difficulty-group">
                     <span class="stickfight-difficulty-label">CPU Level</span>
@@ -1813,7 +2198,7 @@ function initStickFight() {
                     <div class="fighter-name" id="stickfight-p1-name">Ren Kai</div>
                     <div class="fighter-subtitle" id="stickfight-p1-subtitle">Dawn Wave • Gathered Star</div>
                     <div class="bar-label"><span>Blood</span><span id="stickfight-p1-health-value">100 / 100</span></div>
-                    <div class="health-bar"><div class="health-fill" id="stickfight-p1-health"></div></div>
+                    <div class="health-bar"><div class="health-fill" id="stickfight-p1-health" style="width: 100%"></div></div>
                     <div class="bar-label"><span>Energy</span><span id="stickfight-p1-energy-value">100 / 100</span></div>
                     <div class="energy-bar"><div class="energy-fill" id="stickfight-p1-energy" style="width: 100%"></div></div>
                     <div class="fighter-guard" id="stickfight-p1-guard">Guard ready</div>
@@ -1822,7 +2207,7 @@ function initStickFight() {
                     <div class="fighter-name" id="stickfight-p2-name">Kael Voss CPU</div>
                     <div class="fighter-subtitle" id="stickfight-p2-subtitle">Pride Lance • Burst Star</div>
                     <div class="bar-label"><span>Blood</span><span id="stickfight-p2-health-value">100 / 100</span></div>
-                    <div class="health-bar"><div class="health-fill" id="stickfight-p2-health"></div></div>
+                    <div class="health-bar"><div class="health-fill" id="stickfight-p2-health" style="width: 100%"></div></div>
                     <div class="bar-label"><span>Energy</span><span id="stickfight-p2-energy-value">100 / 100</span></div>
                     <div class="energy-bar"><div class="energy-fill" id="stickfight-p2-energy" style="width: 100%"></div></div>
                     <div class="fighter-guard" id="stickfight-p2-guard">Guard ready</div>
@@ -1904,7 +2289,12 @@ function initStickFight() {
         gestureMoveTimeout: null,
         touchGesture: null,
         pseudoFullscreen: false,
-        renderScale: { x: 1, y: 1 }
+        renderScale: { x: 1, y: 1 },
+        renderMode: localStorage.getItem('stickfight-render') || 'auto',
+        use3d: false,
+        view3d: null,
+        view3dLoading: null,
+        statusText: ''
     };
 
     stickFightState.keydown = handleStickFightKeyDown;
@@ -1918,6 +2308,9 @@ function initStickFight() {
     syncStickFightUi();
     setStickFightMode('single');
     resizeStickFightCanvas();
+    if (stickFightWants3D(stickFightState.renderMode)) {
+        setStickFightRenderMode(stickFightState.renderMode);
+    }
 }
 
 function shouldEnableStickFightMobileMode() {
@@ -1928,6 +2321,26 @@ function shouldEnableStickFightMobileMode() {
     );
 }
 
+function shouldUseStickFightPhoneMatchLayout() {
+    return typeof window !== 'undefined'
+        && !!stickFightState?.roundActive
+        && !!window.matchMedia?.('(max-width: 900px), (max-height: 500px)').matches;
+}
+
+function syncStickFightMatchLayout() {
+    const modal = document.getElementById('modal-stickfight');
+    const active = shouldUseStickFightPhoneMatchLayout();
+    if (modal) modal.classList.toggle('stickfight-match-active', active);
+    if (stickFightState?.shell) stickFightState.shell.classList.toggle('stickfight-phone-match', active);
+    document.body.classList.toggle('stickfight-phone-match', active);
+    if (!active && modal) {
+        modal.scrollTop = 0;
+        const content = modal.querySelector('.modal-content');
+        if (content) content.scrollTop = 0;
+    }
+    resizeStickFightCanvas();
+}
+
 function setStickFightMode(mode) {
     if (!stickFightState) return;
     stickFightState.controlModes = mode === 'duo'
@@ -1936,7 +2349,7 @@ function setStickFightMode(mode) {
     stickFightState.mode = mode;
 
     syncStickFightUi();
-    startStickFightRound();
+    prepareStickFightRound();
 }
 
 function setStickFightControl(playerId, controlMode) {
@@ -1946,14 +2359,17 @@ function setStickFightControl(playerId, controlMode) {
         ? 'single'
         : 'custom';
     syncStickFightUi();
-    startStickFightRound();
+    prepareStickFightRound();
 }
 
 function setStickFightCharacter(playerId, characterKey) {
     if (!stickFightState || !['p1', 'p2'].includes(playerId) || !stickFightCharacters[characterKey]) return;
     stickFightState.characterSelections[playerId] = characterKey;
     syncStickFightUi();
-    startStickFightRound();
+    prepareStickFightRound();
+    if (stickFightState.view3d) {
+        stickFightState.view3d.syncSelections(stickFightState.characterSelections).then(() => drawStickFight());
+    }
 }
 
 function isStickFightCpu(playerId) {
@@ -1965,11 +2381,11 @@ function setStickFightDifficulty(level) {
     stickFightState.difficulty = level;
     syncStickFightUi();
     if (isStickFightCpu('p1') || isStickFightCpu('p2')) {
-        startStickFightRound();
+        prepareStickFightRound();
     }
 }
 
-function startStickFightRound() {
+function resetStickFightRoundState() {
     if (!stickFightState) return;
 
     if (stickFightState.victoryLoop) clearInterval(stickFightState.victoryLoop);
@@ -1980,7 +2396,7 @@ function startStickFightRound() {
     stickFightState.endingFall = false;
     stickFightState.victoryFrame = 0;
     stickFightState.timeLeft = stickFightConfig.roundTime;
-    stickFightState.roundActive = true;
+    stickFightState.roundActive = false;
     stickFightState.inputs.p1 = { left: false, right: false, jump: false, shield: false };
     stickFightState.inputs.p2 = { left: false, right: false, jump: false, shield: false };
     if (stickFightState.tapTimeout) clearTimeout(stickFightState.tapTimeout);
@@ -2003,12 +2419,32 @@ function startStickFightRound() {
     ];
 
     if (stickFightState.loop) clearInterval(stickFightState.loop);
+    stickFightState.loop = null;
+    window.stickFightInterval = null;
+
+    updateStickFightHud();
+    drawStickFight();
+}
+
+function prepareStickFightRound() {
+    if (!stickFightState) return;
+    resetStickFightRoundState();
+    setStickFightStatus('Pick a mode and start the match.');
+    syncStickFightMatchLayout();
+}
+
+function startStickFightRound() {
+    if (!stickFightState) return;
+    resetStickFightRoundState();
+    stickFightState.roundActive = true;
     stickFightState.loop = setInterval(updateStickFight, 1000 / 60);
     window.stickFightInterval = stickFightState.loop;
 
     updateStickFightHud();
+    const difficulty = getStickFightDifficultyProfile();
     const controlSummary = `${isStickFightCpu('p1') ? 'CPU' : 'Human'} versus ${isStickFightCpu('p2') ? 'CPU' : 'Human'}`;
     setStickFightStatus(`Fight! ${stickFightState.fighters[0].name} versus ${stickFightState.fighters[1].name} (${controlSummary}${isStickFightCpu('p1') || isStickFightCpu('p2') ? `, ${difficulty.label}` : ''}).`);
+    syncStickFightMatchLayout();
     drawStickFight();
 }
 
@@ -2058,6 +2494,7 @@ function toggleStickFightMobileMode(forceValue) {
     stickFightState.mobileMode = typeof forceValue === 'boolean' ? forceValue : !stickFightState.mobileMode;
     releaseStickFightInputs('p1');
     syncStickFightUi();
+    syncStickFightMatchLayout();
 }
 
 function syncStickFightUi() {
@@ -2115,6 +2552,20 @@ function syncStickFightUi() {
     if (p2Cpu) p2Cpu.classList.toggle('active', isStickFightCpu('p2'));
     if (p1CharacterSelect) p1CharacterSelect.value = stickFightState.characterSelections.p1;
     if (p2CharacterSelect) p2CharacterSelect.value = stickFightState.characterSelections.p2;
+    [['p1', 'stickfight-p1-portrait'], ['p2', 'stickfight-p2-portrait']].forEach(([playerId, imageId]) => {
+        const image = document.getElementById(imageId);
+        if (!image) return;
+        const url = stickFightPortraitUrl(stickFightState.characterSelections[playerId]);
+        image.hidden = !url;
+        if (url && image.getAttribute('src') !== url) {
+            image.onerror = () => { image.hidden = true; };
+            image.src = url;
+        }
+    });
+    ['auto', '3d', 'stick'].forEach(mode => {
+        const button = document.getElementById(`stickfight-render-${mode}`);
+        if (button) button.classList.toggle('active', stickFightState.renderMode === mode);
+    });
 
     if (mobilePanel) {
         mobilePanel.classList.toggle('active', !!stickFightState.mobileMode);
@@ -2576,6 +3027,7 @@ function spawnStickFightEnergyPopup(fighter, amount) {
 }
 
 function setStickFightStatus(message) {
+    if (stickFightState) stickFightState.statusText = message;
     const status = document.getElementById('stickfight-status');
     if (status) status.textContent = message;
 }
@@ -2595,8 +3047,13 @@ function drawStickFight() {
     if (!stickFightState.fighters.length) return;
     stickFightState.projectiles.forEach(drawStickFightProjectile);
     stickFightState.effects.forEach(drawStickFightEffect);
-    stickFightState.fighters.forEach(drawStickFighter);
+    const view = stickFightState.use3d ? stickFightState.view3d : null;
+    stickFightState.fighters.forEach(fighter => {
+        if (view?.hasModel(fighter.id)) return;
+        drawStickFighter(fighter);
+    });
     drawStickFightResultOverlay();
+    if (view) view.render(stickFight3DSnapshot());
 }
 
 function drawStickFightBackdrop() {
@@ -3095,6 +3552,7 @@ function drawStickFightResultOverlay() {
 function finishStickFight(result, message) {
     if (!stickFightState) return;
     stickFightState.roundActive = false;
+    syncStickFightMatchLayout();
     stickFightState.matchResult = null;
     stickFightState.winnerId = result === 'draw' ? null : result;
     stickFightState.loserId = result === 'p1' ? 'p2' : result === 'p2' ? 'p1' : null;
@@ -3188,6 +3646,9 @@ function stopStickFight() {
         exitStickFightFullscreen().catch(() => {});
     }
     window.stickFightInterval = null;
+    document.getElementById('modal-stickfight')?.classList.remove('stickfight-match-active');
+    document.body.classList.remove('stickfight-phone-match');
+    disposeStickFight3D();
     stickFightState = null;
 }
 
@@ -3200,31 +3661,45 @@ function bindStickFightMobileControls() {
         const inputType = button.dataset.stickfightInput;
         const attackType = button.dataset.stickfightAttack;
 
+        const heldPointers = new Set();
+
+        const refreshHeldInput = () => {
+            if (!stickFightState || !inputType) return;
+            stickFightState.inputs.p1[inputType] = heldPointers.size > 0;
+            button.classList.toggle('active', heldPointers.size > 0);
+        };
+
         const onPointerDown = (event) => {
             if (!stickFightState?.mobileMode) return;
             event.preventDefault();
+            try { button.setPointerCapture(event.pointerId); } catch (error) { /* capture is optional */ }
+            heldPointers.add(event.pointerId);
             if (inputType) {
-                stickFightState.inputs.p1[inputType] = true;
+                refreshHeldInput();
             } else if (attackType) {
                 queueStickFightAttack('p1', attackType);
+                button.classList.add('active');
             }
         };
 
         const onPointerUp = (event) => {
-            if (!stickFightState?.mobileMode || !inputType) return;
+            if (!stickFightState?.mobileMode) return;
             event.preventDefault();
-            stickFightState.inputs.p1[inputType] = false;
+            heldPointers.delete(event.pointerId);
+            if (inputType) {
+                refreshHeldInput();
+            } else if (heldPointers.size === 0) {
+                button.classList.remove('active');
+            }
         };
 
         button.addEventListener('pointerdown', onPointerDown);
         button.addEventListener('pointerup', onPointerUp);
         button.addEventListener('pointercancel', onPointerUp);
-        button.addEventListener('pointerleave', onPointerUp);
         cleanup.push(() => {
             button.removeEventListener('pointerdown', onPointerDown);
             button.removeEventListener('pointerup', onPointerUp);
             button.removeEventListener('pointercancel', onPointerUp);
-            button.removeEventListener('pointerleave', onPointerUp);
         });
     });
 
@@ -3260,13 +3735,13 @@ function bindStickFightMobileControls() {
 
 function bindStickFightViewport() {
     if (!stickFightState) return;
-    const onResize = () => resizeStickFightCanvas();
+    const onResize = () => syncStickFightMatchLayout();
     const onFullscreenChange = () => {
         stickFightState.pseudoFullscreen = false;
         stickFightState.shell.classList.remove('stickfight-fullscreen');
         document.body.classList.remove('stickfight-fullscreen-active');
         syncStickFightUi();
-        resizeStickFightCanvas();
+        syncStickFightMatchLayout();
     };
     window.addEventListener('resize', onResize);
     document.addEventListener('fullscreenchange', onFullscreenChange);
@@ -3284,13 +3759,21 @@ function resizeStickFightCanvas() {
     if (!stickFightState?.canvas || !stickFightState.arena) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const fullscreen = isStickFightFullscreen();
+    const phoneMatch = shouldUseStickFightPhoneMatchLayout();
     let displayWidth = Math.max(320, stickFightState.arena.clientWidth - 6);
-    if (!fullscreen) {
+    if (!fullscreen && !phoneMatch) {
         displayWidth = Math.min(displayWidth, stickFightConfig.width);
     }
     let displayHeight = displayWidth * (stickFightConfig.height / stickFightConfig.width);
-    if (fullscreen) {
-        const maxHeight = Math.max(240, window.innerHeight - 190);
+    if (fullscreen || phoneMatch) {
+        const maxHeight = phoneMatch
+            ? Math.max(96, stickFightState.arena.clientHeight - 12)
+            : Math.max(240, window.innerHeight - 190);
+        const maxWidth = phoneMatch
+            ? Math.max(160, stickFightState.arena.clientWidth - 12)
+            : displayWidth;
+        displayWidth = Math.min(displayWidth, maxWidth);
+        displayHeight = displayWidth * (stickFightConfig.height / stickFightConfig.width);
         if (displayHeight > maxHeight) {
             displayHeight = maxHeight;
             displayWidth = displayHeight * (stickFightConfig.width / stickFightConfig.height);
@@ -3306,6 +3789,7 @@ function resizeStickFightCanvas() {
         x: stickFightState.canvas.width / stickFightConfig.width,
         y: stickFightState.canvas.height / stickFightConfig.height
     };
+    stickFightState.view3d?.resize();
     drawStickFight();
 }
 
@@ -3679,7 +4163,7 @@ function startHangmanRound() {
 
     const hintEl = document.getElementById('hangman-hint');
     if (hintEl) {
-        hintEl.textContent = hangmanWrong >= 3 ? `💡 ${hangmanHint}` : 'Hint unlocks after 3 misses · type letters on your keyboard';
+        hintEl.textContent = hangmanWrong >= 3 ? `💡 ${hangmanHint}` : (isTouchGameUi() ? 'Hint unlocks after 3 misses · tap the letters' : 'Hint unlocks after 3 misses · type letters on your keyboard');
     }
 
     const statusEl = document.getElementById('hangman-status');
@@ -3707,10 +4191,13 @@ function hangmanKeyHandler(e) {
     guessHangman(letter);
 }
 
-async function initHangman() {
+async function initHangman(review = false) {
     document.removeEventListener('keydown', hangmanKeyHandler);
     const library = await loadHangmanLibrary();
-    const queue = shuffleCopy(library).slice(0, Math.min(HANGMAN_QUIZ_SIZE, library.length));
+    const missed = window.GameLearning ? window.GameLearning.missedItems('hangman') : [];
+    const queue = review && missed.length
+        ? missed.map((item) => ({ word: item.word, hint: item.hint || 'A common English word' }))
+        : shuffleCopy(library).slice(0, Math.min(HANGMAN_QUIZ_SIZE, library.length));
     window._hangmanQueue = queue;
 
     hangmanIndex = 0;
@@ -3728,7 +4215,7 @@ async function initHangman() {
     container.innerHTML = `
         <div class="score-display" id="hangman-score" style="margin-bottom:10px;">Score: 0 / 0</div>
         <div class="status-text" id="hangman-progress" style="margin-bottom:12px;">Question 1 of ${queue.length}</div>
-        <div style="display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; justify-content:center;">
+        <div class="hangman-layout">
             <pre class="hangman-drawing" id="hangman-drawing"></pre>
             <div style="flex:1; min-width:200px;">
                 <p class="scramble-hint" id="hangman-hint"></p>
@@ -3786,6 +4273,7 @@ function guessHangman(letter) {
     const statusEl = document.getElementById('hangman-status');
 
     if (hangmanWord.includes(letter)) {
+        playGameSfx('correct');
         if (btn) btn.classList.add('right-key');
         // Check win
         const allRevealed = hangmanWord.split('').every(l => hangmanGuessed.has(l));
@@ -3793,11 +4281,14 @@ function guessHangman(letter) {
             renderHangman();
             if (btn) btn.disabled = true;
             completeHangmanRound(true);
+            if (window.GameLearning) window.GameLearning.clearMiss('hangman', hangmanWord);
+            playGameSfx('win');
             if (statusEl) { statusEl.textContent = '🎉 You won!'; statusEl.style.color = '#10b981'; }
             return;
         }
     } else {
         hangmanWrong++;
+        playGameSfx('wrong');
         if (btn) btn.classList.add('wrong-key');
         const hintEl = document.getElementById('hangman-hint');
         if (hintEl && hangmanWrong >= 3) hintEl.textContent = `💡 ${hangmanHint}`;
@@ -3806,6 +4297,8 @@ function guessHangman(letter) {
             renderHangman();
             if (btn) btn.disabled = true;
             completeHangmanRound(false);
+            if (window.GameLearning) window.GameLearning.rememberMiss('hangman', { id: hangmanWord, word: hangmanWord, hint: hangmanHint });
+            playGameSfx('lose');
             if (statusEl) {
                 statusEl.textContent = `💀 Game over! The word was: ${hangmanWord.toUpperCase()}`;
                 statusEl.style.color = '#ef4444';
@@ -3861,7 +4354,9 @@ function endHangmanQuiz() {
             <div style="font-size:4em; margin-bottom:12px;">${badge}</div>
             <h3 style="font-size:1.8em; color:#2c3e50; margin-bottom:10px;">Hangman Complete!</h3>
             <p style="font-size:1.2em; color:#7f8c8d; margin-bottom:20px;">You solved <strong style="color:#667eea;">${hangmanScore}</strong> out of <strong>${hangmanTotal}</strong> words.</p>
+            ${learningRewardHtml(hangmanScore, hangmanTotal)}
             <button class="btn" onclick="initHangman()">Play New 20 🔁</button>
+            ${reviewMissedButton('hangman', 'initHangman(true)')}
         </div>
     `;
 }
@@ -3926,15 +4421,16 @@ async function loadKpopEmojiLibrary() {
 
 let kpopScore, kpopTotal, kpopCurrentIndex, kpopAnswered;
 
-async function initKpopEmoji() {
+async function initKpopEmoji(review = false) {
     const library = await loadKpopEmojiLibrary();
     const shuffled = shuffleCopy(library);
+    const missed = window.GameLearning ? window.GameLearning.missedItems('kpopemoji') : [];
 
     kpopScore = 0;
     kpopTotal = 0;
     kpopAnswered = false;
     kpopCurrentIndex = 0;
-    window._kpopQueue = shuffled.slice(0, Math.min(KPOP_QUIZ_SIZE, shuffled.length));
+    window._kpopQueue = review && missed.length ? missed : shuffled.slice(0, Math.min(KPOP_QUIZ_SIZE, shuffled.length));
 
     const container = document.getElementById('game-kpopemoji');
     if (!container) return;
@@ -4015,12 +4511,17 @@ function answerKpop(chosen, btn, correct) {
 
     if (chosen === correct) {
         btn.classList.add('kpop-correct');
+        playGameSfx('correct');
         kpopScore++;
+        if (window.GameLearning) window.GameLearning.clearMiss('kpopemoji', correct);
         document.getElementById('kpop-score').textContent = `Score: ${kpopScore}`;
         statusEl.textContent = '✅ Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('kpop-wrong');
+        playGameSfx('wrong');
+        const missedItem = (window._kpopQueue || [])[kpopCurrentIndex];
+        if (window.GameLearning && missedItem) window.GameLearning.rememberMiss('kpopemoji', { ...missedItem, id: correct });
         // Highlight correct answer
         optionsEl.querySelectorAll('.kpop-opt-btn').forEach(b => {
             if (b.textContent === correct) b.classList.add('kpop-correct');
@@ -4059,7 +4560,9 @@ function endKpopEmoji() {
             <p style="font-size:1.3em; color:#7f8c8d; margin-bottom:20px;">
                 You got <strong style="color:#667eea;">${kpopScore}</strong> out of <strong>${kpopTotal}</strong> correct!
             </p>
+            ${learningRewardHtml(kpopScore, kpopTotal)}
             <button class="btn" onclick="initKpopEmoji()">Play Again 🔁</button>
+            ${reviewMissedButton('kpopemoji', 'initKpopEmoji(true)')}
         </div>
         <style>
             .kpop-result { text-align:center; padding:20px; }
@@ -4148,15 +4651,16 @@ async function loadKpopIdolLibrary() {
 
 let kpopIdolScore, kpopIdolTotal, kpopIdolCurrentIndex, kpopIdolAnswered;
 
-async function initKpopIdol() {
+async function initKpopIdol(review = false) {
     const library = await loadKpopIdolLibrary();
     const shuffled = shuffleCopy(library);
+    const missed = window.GameLearning ? window.GameLearning.missedItems('kpopidol') : [];
 
     kpopIdolScore = 0;
     kpopIdolTotal = 0;
     kpopIdolAnswered = false;
     kpopIdolCurrentIndex = 0;
-    window._kpopIdolQueue = shuffled.slice(0, Math.min(KPOP_QUIZ_SIZE, shuffled.length));
+    window._kpopIdolQueue = review && missed.length ? missed : shuffled.slice(0, Math.min(KPOP_QUIZ_SIZE, shuffled.length));
 
     const container = document.getElementById('game-kpopidol');
     if (!container) return;
@@ -4237,12 +4741,17 @@ function answerKpopIdol(chosen, btn, correct) {
 
     if (chosen === correct) {
         btn.classList.add('idol-correct');
+        playGameSfx('correct');
         kpopIdolScore++;
+        if (window.GameLearning) window.GameLearning.clearMiss('kpopidol', correct);
         document.getElementById('idol-score').textContent = `Score: ${kpopIdolScore}`;
         statusEl.textContent = '✅ Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('idol-wrong');
+        playGameSfx('wrong');
+        const missedItem = (window._kpopIdolQueue || [])[kpopIdolCurrentIndex];
+        if (window.GameLearning && missedItem) window.GameLearning.rememberMiss('kpopidol', { ...missedItem, id: correct });
         optionsEl.querySelectorAll('.idol-opt-btn').forEach(b => {
             if (b.textContent === correct) b.classList.add('idol-correct');
         });
@@ -4280,7 +4789,9 @@ function endKpopIdol() {
             <p style="font-size:1.3em; color:#7f8c8d; margin-bottom:20px;">
                 You got <strong style="color:#e91e8c;">${kpopIdolScore}</strong> out of <strong>${kpopIdolTotal}</strong> correct!
             </p>
+            ${learningRewardHtml(kpopIdolScore, kpopIdolTotal)}
             <button class="btn" onclick="initKpopIdol()">Play Again 🔁</button>
+            ${reviewMissedButton('kpopidol', 'initKpopIdol(true)')}
         </div>
         <style>
             .idol-result { text-align:center; padding:20px; }
@@ -4457,6 +4968,8 @@ let chengyuScore, chengyuTotal, chengyuCurrentIndex, chengyuAnswered;
 const CHENGYU_QUIZ_SIZE = 20;
 let chengyuLibraryCache = null;
 let chengyuActiveCategory = 'all';
+let chengyuShowEnglish = false;
+let chengyuReviewMode = false;
 
 const CHENGYU_CATEGORY_META = {
     all: { label: '全部 All' },
@@ -4488,7 +5001,8 @@ function normalizeChengyuEntry(entry) {
         emoji: entry.emoji || '📚',
         meaning: entry.meaning || fallbackLabel,
         meaning_cn: entry.meaning_cn || fallbackLabelCn,
-        story: entry.story || `${entry.chengyu}：${entry.meaning_cn || fallbackLabelCn}`
+        story: entry.story || `${entry.chengyu}：${entry.meaning_cn || fallbackLabelCn}`,
+        story_en: entry.story_en || ''
     };
     const explicitCategory = normalizeChengyuCategory(entry.category);
     return {
@@ -4497,16 +5011,17 @@ function normalizeChengyuEntry(entry) {
     };
 }
 
-function buildChengyuQueue(categoryKey) {
+function buildChengyuQueue(categoryKey, review = false) {
     const fullLibrary = window._chengyuLibrary || [];
     const pool = categoryKey === 'all'
         ? fullLibrary
         : fullLibrary.filter(item => item.category === categoryKey);
     const shuffled = shuffleCopy(pool);
     const quizSize = Math.min(CHENGYU_QUIZ_SIZE, shuffled.length);
+    const missed = window.GameLearning ? window.GameLearning.missedItems('chengyu') : [];
 
     window._chengyuPool = pool;
-    window._chengyuQueue = shuffled.slice(0, quizSize);
+    window._chengyuQueue = review && missed.length ? missed : shuffled.slice(0, quizSize);
 
     chengyuScore = 0;
     chengyuTotal = 0;
@@ -4517,7 +5032,8 @@ function buildChengyuQueue(categoryKey) {
 function startChengyuRound() {
     const categorySelect = document.getElementById('cy-category');
     chengyuActiveCategory = categorySelect ? categorySelect.value : 'all';
-    buildChengyuQueue(chengyuActiveCategory);
+    buildChengyuQueue(chengyuActiveCategory, chengyuReviewMode);
+    chengyuReviewMode = false;
 
     const emptyEl = document.getElementById('cy-empty');
     const panelEl = document.getElementById('cy-main-panel');
@@ -4570,6 +5086,11 @@ async function loadChengyuLibrary() {
     return chengyuLibraryCache;
 }
 
+async function startChengyuReview() {
+    chengyuReviewMode = true;
+    await initChengyu();
+}
+
 async function initChengyu() {
     const fullLibrary = await loadChengyuLibrary();
     window._chengyuLibrary = fullLibrary;
@@ -4597,7 +5118,12 @@ async function initChengyu() {
             .cy-opt-btn.cy-correct { background:#10b981 !important; color:white !important; border-color:#10b981 !important; }
             .cy-opt-btn.cy-wrong { background:#ef4444 !important; color:white !important; border-color:#ef4444 !important; }
             .cy-status { text-align:center; font-size:1em; font-weight:600; min-height:24px; margin-bottom:6px; }
-            .cy-story { text-align:center; font-size:0.88em; color:#7f8c8d; font-style:italic; min-height:20px; margin-bottom:10px; padding:0 8px; }
+            .cy-story { text-align:left; font-size:0.9em; color:#475569; min-height:20px; margin:10px 0; padding:12px; background:#fff7ed; border-radius:12px; line-height:1.5; }
+            .cy-learn { display:none; }
+            .cy-learn.visible { display:block; }
+            .cy-learn p { margin:0 0 6px; }
+            .cy-toggle { padding:10px 14px; font-size:0.9em; }
+            .cy-opt-btn { min-height:44px; }
             .cy-next-btn { display:block; margin:0 auto; }
             .cy-toolbar { display:flex; justify-content:center; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
             .cy-filter-label { font-size:0.95em; color:#555; font-weight:600; }
@@ -4615,7 +5141,8 @@ async function initChengyu() {
                 <option value="intermediate">${CHENGYU_CATEGORY_META.intermediate.label}</option>
                 <option value="advanced">${CHENGYU_CATEGORY_META.advanced.label}</option>
             </select>
-            <button class="btn cy-filter-btn" onclick="startChengyuRound()">随机新题 New 20</button>
+            <button class="btn cy-filter-btn" type="button" onclick="startChengyuRound()">随机新题 New 20</button>
+            <button class="btn cy-toggle" type="button" id="cy-english-toggle" aria-pressed="false" onclick="toggleChengyuEnglish()">显示英文 Show English</button>
         </div>
         <div id="cy-empty" class="cy-empty" style="display:none;"></div>
         <div id="cy-main-panel">
@@ -4629,7 +5156,7 @@ async function initChengyu() {
             </div>
             <div class="cy-options" id="cy-options"></div>
             <div class="cy-status" id="cy-status"></div>
-            <div class="cy-story" id="cy-story"></div>
+            <div class="cy-story cy-learn" id="cy-story" aria-live="polite"></div>
             <button class="btn cy-next-btn" id="cy-next-btn" style="display:none;" onclick="nextChengyuQuestion()">下一题 Next ➡️</button>
         </div>
     `;
@@ -4652,14 +5179,25 @@ function renderChengyuQuestion() {
     document.getElementById('cy-characters').textContent = item.chengyu;
     document.getElementById('cy-pinyin').textContent = item.pinyin;
     document.getElementById('cy-status').textContent = '';
-    document.getElementById('cy-story').textContent = '';
+    const storyEl = document.getElementById('cy-story');
+    storyEl.replaceChildren();
+    storyEl.classList.remove('visible');
     const nextBtn = document.getElementById('cy-next-btn');
     if (nextBtn) nextBtn.style.display = 'none';
+    syncChengyuEnglishToggle();
 
-    // Build 4 options: the correct answer + 3 random wrong answers
+    // Wrong answers use other idioms' whole meanings, in the same language as the question options.
     const optionPool = (window._chengyuPool && window._chengyuPool.length >= 4) ? window._chengyuPool : queue;
-    const wrongPool = optionPool.filter(entry => entry.chengyu !== item.chengyu);
-    const wrongs = shuffleCopy(wrongPool).slice(0, 3);
+    const correctText = chengyuOptionText(item);
+    const wrongPool = optionPool.filter(entry => entry.chengyu !== item.chengyu && chengyuOptionText(entry) !== correctText);
+    const wrongs = [];
+    const used = new Set([correctText]);
+    shuffleCopy(wrongPool).forEach(entry => {
+        const text = chengyuOptionText(entry);
+        if (wrongs.length >= 3 || used.has(text)) return;
+        used.add(text);
+        wrongs.push(entry);
+    });
     const options = shuffleCopy([item, ...wrongs]);
 
     const optionsEl = document.getElementById('cy-options');
@@ -4667,14 +5205,32 @@ function renderChengyuQuestion() {
     options.forEach(opt => {
         const btn = document.createElement('button');
         btn.className = 'cy-opt-btn';
+        btn.type = 'button';
         btn.dataset.chengyu = opt.chengyu;
-        btn.innerHTML = `${opt.meaning}<br><small style="font-weight:400;color:inherit;opacity:0.85">${opt.meaning_cn}</small>`;
-        btn.onclick = () => answerChengyu(opt.chengyu, btn, item.chengyu, item.story);
+        btn.textContent = chengyuOptionText(opt);
+        btn.onclick = () => answerChengyu(opt.chengyu, btn, item);
         optionsEl.appendChild(btn);
     });
 }
 
-function answerChengyu(chosen, btn, correct, story) {
+function chengyuOptionText(entry) {
+    return chengyuShowEnglish ? entry.meaning : entry.meaning_cn;
+}
+
+function syncChengyuEnglishToggle() {
+    const toggle = document.getElementById('cy-english-toggle');
+    if (!toggle) return;
+    toggle.setAttribute('aria-pressed', chengyuShowEnglish ? 'true' : 'false');
+    toggle.textContent = chengyuShowEnglish ? '显示中文 Show Chinese' : '显示英文 Show English';
+}
+
+function toggleChengyuEnglish() {
+    chengyuShowEnglish = !chengyuShowEnglish;
+    syncChengyuEnglishToggle();
+    if (!chengyuAnswered) renderChengyuQuestion();
+}
+
+function answerChengyu(chosen, btn, item) {
     if (chengyuAnswered) return;
     chengyuAnswered = true;
     chengyuTotal++;
@@ -4684,24 +5240,39 @@ function answerChengyu(chosen, btn, correct, story) {
     const optionsEl = document.getElementById('cy-options');
     optionsEl.querySelectorAll('.cy-opt-btn').forEach(b => { b.disabled = true; });
 
-    if (chosen === correct) {
+    if (chosen === item.chengyu) {
         btn.classList.add('cy-correct');
+        playGameSfx('correct');
         chengyuScore++;
+        if (window.GameLearning) window.GameLearning.clearMiss('chengyu', item.chengyu);
         document.getElementById('cy-score').textContent = `得分 Score: ${chengyuScore}`;
         statusEl.textContent = '✅ 答对了！Correct! 🎉';
         statusEl.style.color = '#10b981';
     } else {
         btn.classList.add('cy-wrong');
-        const correctItem = window._chengyuQueue.find(c => c.chengyu === correct);
+        playGameSfx('wrong');
+        if (window.GameLearning) window.GameLearning.rememberMiss('chengyu', { ...item, id: item.chengyu });
         optionsEl.querySelectorAll('.cy-opt-btn').forEach(b => {
-            if (b.dataset.chengyu === correct) b.classList.add('cy-correct');
+            if (b.dataset.chengyu === item.chengyu) b.classList.add('cy-correct');
         });
-        const correctMeaning = correctItem ? ` — ${correctItem.meaning}` : '';
-        statusEl.textContent = `❌ 答错了！The answer was: ${correct}${correctMeaning}`;
+        statusEl.textContent = `❌ 答错了！The answer was: ${item.chengyu}`;
         statusEl.style.color = '#ef4444';
     }
 
-    storyEl.textContent = `📖 ${story}`;
+    storyEl.replaceChildren();
+    const lines = [
+        `拼音 Pinyin: ${item.pinyin}`,
+        `意思 Meaning: ${item.meaning_cn}`,
+        `English: ${item.meaning}`,
+        `故事 Story: ${item.story}`,
+    ];
+    if (item.story_en) lines.push(item.story_en);
+    lines.forEach(text => {
+        const line = document.createElement('p');
+        line.textContent = text;
+        storyEl.appendChild(line);
+    });
+    storyEl.classList.add('visible');
 
     const nextBtn = document.getElementById('cy-next-btn');
     if (nextBtn) {
@@ -4726,6 +5297,7 @@ function endChengyu() {
     const pct = Math.round((chengyuScore / chengyuTotal) * 100);
     let medal = pct === 100 ? '🥇' : pct >= 80 ? '🥈' : pct >= 60 ? '🥉' : '📚';
     let msg = pct === 100 ? '成语大师！Chengyu Master!' : pct >= 80 ? '非常棒！Excellent!' : pct >= 60 ? '还不错！Good job!' : '继续加油！Keep practising!';
+    playGameSfx(pct >= 60 ? 'win' : 'lose');
     container.innerHTML = `
         <div class="cy-result">
             <div class="big-emoji">${medal}</div>
@@ -4733,7 +5305,9 @@ function endChengyu() {
             <p style="font-size:1.3em; color:#7f8c8d; margin-bottom:20px;">
                 你答对了 <strong style="color:#e74c3c;">${chengyuScore}</strong> / <strong>${chengyuTotal}</strong> 题！
             </p>
+            ${learningRewardHtml(chengyuScore, chengyuTotal)}
             <button class="btn" onclick="initChengyu()">再玩一次 Play Again 🔁</button>
+            ${reviewMissedButton('chengyu', 'startChengyuReview()')}
         </div>
         <style>
             .cy-result { text-align:center; padding:20px; }

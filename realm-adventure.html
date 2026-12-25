@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌍</text></svg>">
-  <link rel="stylesheet" href="css/realm-adventure.css?v=atlas111">
+  <link rel="stylesheet" href="css/realm-adventure.css?v=pets118">
   <script type="importmap">
   {
     "imports": {
@@ -23,9 +23,24 @@
     <a class="back-link" href="games.html">← Games</a>
     <a class="back-link home-link" href="index.html">Quiz Studio</a>
 
+    <nav class="game-tools" aria-label="Game controls">
+      <button id="game-menu" aria-haspopup="dialog">Menu</button>
+      <a href="games.html" aria-label="Exit game">Exit</a>
+    </nav>
+    <dialog id="game-options" aria-label="Game menu">
+      <form method="dialog">
+        <button value="close" autofocus>Resume</button>
+        <button value="open-missions-hud">Missions</button>
+        <button value="open-avatar-ingame">Avatar</button>
+        <button value="reset-view">Reset view</button>
+        <button id="game-screen" type="button" hidden>Fullscreen</button>
+      </form>
+    </dialog>
+
     <div id="realm-scene" class="scene" aria-label="Open realm world"></div>
     <div id="battle-scene" class="scene" hidden aria-label="Boss battle arena"></div>
 
+    <div id="pet-chat" role="status" hidden></div>
     <div id="toast" role="status" aria-live="polite"></div>
 
     <aside class="realm-minimap" id="realm-minimap-wrap" hidden aria-label="Realm map">
@@ -188,7 +203,8 @@
             <div class="meta-chip">Active mission <b id="welcome-mission">Plaza Briefing</b></div>
           </div>
           <p class="intro controls-note">
-            WASD move · Shift run or boost · Space jump · hold Space to fly · J punch · K kick · O energy blast · G Dawn Form · R turns the camera.
+            <span class="controls-desktop">WASD move · Shift run or boost · Space jump · hold Space to fly · J punch · K kick · O energy blast · G Dawn Form · R turns the camera.</span>
+            <span class="controls-touch">Move stick · JUMP jump · hold JUMP to fly · PUNCH · KICK · BLAST · DAWN.</span>
           </p>
         </div>
         <div class="panel-actions">
@@ -196,6 +212,7 @@
           <button type="button" class="secondary-button" id="enter-avatar">Choose avatar</button>
           <button type="button" class="secondary-button" id="open-missions-welcome">View missions</button>
           <button type="button" class="danger-button" id="reset-progress">Reset progress</button>
+          <a class="secondary-button welcome-exit" href="games.html">Exit game</a>
         </div>
       </div>
     </section>
@@ -261,16 +278,24 @@
           <p class="intro">Say hello to the guide, duel Street Phantom, then keep exploring.</p>
           <button id="open-atlas" type="button" class="secondary-button" hidden>World map · N</button>
           <details class="growth" id="travel-panel" hidden><summary>Fast travel</summary><div></div></details>
+          <details class="growth" id="chime-panel">
+            <summary>The Lost Chime · Side quest</summary>
+            <p id="chime-clue"></p>
+            <button type="button" id="chime-track">Track quest</button>
+          </details>
           <details class="growth" id="daily-panel"><summary>Daily challenges</summary><div id="daily-list"></div></details>
           <details class="growth"><summary>Companion</summary><label>Travel with <select id="companion"><option value="">Solo</option><option value="Pip">Pip · Sky fox</option><option value="Lumi">Lumi · Moon rabbit</option>
             <option value="Maple">Maple · Red panda</option>
             <option value="Mochi">Mochi · Calico kitten</option>
             <option value="Pebble">Pebble · Penguin</option>
-            <option value="Boba">Boba · Axolotl</option></select></label><p>Your companion follows you on foot and in flight and rests during duels.</p></details>
+            <option value="Boba">Boba · Axolotl</option></select></label><p>Tap to say hello, hold for a hug, or stroke your pet. Rub back and forth to tickle, or swipe up for a jump! Pets rest during duels.</p>
+            <label>Follow distance <select id="pet-distance"><option value="normal">Normal</option><option value="close">Stay close</option></select></label>
+            <label>Discovery hints <input type="checkbox" id="pet-hints"></label></details>
           <details class="growth"><summary>World settings</summary>
             <label>World events <input type="checkbox" id="events-enabled"></label>
             <button type="button" id="start-event">Start event</button>
             <label>Music <input type="range" id="realm-music" min="0" max="100" step="5"><output></output></label>
+            <label>Effects <input type="range" id="realm-effects" min="0" max="100" step="5"><output></output></label>
             <label>Ambience <input type="range" id="realm-ambience" min="0" max="100" step="5"><output></output></label>
             <label>Time of day <select id="realm-time"><option value="auto">Auto · 12 min cycle</option><option value="day">Noon</option><option value="dusk">Sunset</option><option value="night">Midnight</option></select></label>
             <label>Weather <select id="realm-weather"><option value="auto">Regional showers</option><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
@@ -347,6 +372,6 @@
       <button value="next" autofocus>Next →</button>
     </form>
   </dialog>
-  <script type="module" src="js/realm-adventure.js?v=daily115"></script>
+  <script type="module" src="js/realm-adventure.js?v=play119"></script>
 </body>
 </html>

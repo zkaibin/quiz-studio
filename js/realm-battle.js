@@ -7,10 +7,10 @@ import * as THREE from './vendor/three/three.module.min.js';
 import {
   createCombatant, disposeCombatant, updateCombatant, resolveRealmCombat,
   updateCombatCpu, resetCombatant, createBattleFx, createBattleStage, REALM_MATCH,
-  measureFighter
-} from './realm-combat.js?paths105';
+  measureFighter, evaded
+} from './realm-combat.js?chime116';
 import { buildPlayerDef, getBoss, getBossDef } from './realm-roster.js?quay95';
-import { sfx, unlockAudio } from './realm-audio.js?music112';
+import { sfx, unlockAudio } from './realm-audio.js?pets118';
 
 /**
  * Run a one-shot boss fight inside `hostEl`.
@@ -183,7 +183,30 @@ export async function runRealmBattle({
   let hitStop = 0;
   let shakePx = 0;
   let shakePhase = 0;
-  let prevAttack = null;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let reaction='', reactionTime=0;
+  const prevAttack = { p1: null, p2: null };
+
+  function strikeKind(fighter) {
+    if (fighter.attackId === 'kick') {
+      if (fighter.airborne && fighter.assistTarget?.y < fighter.y - 0.55) return 'diving';
+      fighter._kickN = (fighter._kickN || 0) + 1;
+      return fighter._kickN % 2 ? 'frontkick' : 'roundhouse';
+    }
+    if (fighter.attackId === 'punch') {
+      fighter._punchN = (fighter._punchN || 0) + 1;
+      return fighter._punchN % 2 ? 'jab' : 'cross';
+    }
+    return fighter.attackId;
+  }
+
+  function playHitCue(hit) {
+    const taken = hit.victim === 'p1';
+    if (hit.guarded) sfx.block({ taken });
+    else if (hit.ko) sfx.ko({ taken });
+    else if (taken) sfx.hurt({ id: hit.id, dmg: hit.dmg });
+    else sfx.hit({ id: hit.id, dmg: hit.dmg, crit: (hit.dmg || 0) >= 18 });
+  }
 
   function paintHud() {
     if (!hud) return;
@@ -228,30 +251,45 @@ export async function runRealmBattle({
     taps.clear();
     p1.assistTarget = p2;
     p2.assistTarget = p1;
+    const winding=p2.tactics?.wind>0;
+    const striking=p2.attackTimer>0;
+    reactionTime=Math.max(0,reactionTime-dt);
     if (drill) drill.drive(p2,p1,dt);
     else if (dt > 0) {
       const message = updateCombatCpu(p2, p1, bossId, dt);
-      coach.hidden = !message;
-      cue.textContent = message;
+      if (!winding && p2.tactics?.wind>0) sfx.warning(p2.tactics.move==='special');
+      cue.textContent = message || (reactionTime>0 ? reaction : '');
+      coach.hidden = !cue.textContent;
     }
     if (!drill) p2.input.up=p1.y>1.35 && !p2.guarding;
     updateCombatant(p1, dt, stage.bounds);
     aura.update(p1);
     updateCombatant(p2, dt, stage.bounds);
-    if (p1.attackId && p1.attackTimer > 0 && p1.attackId !== prevAttack) sfx.swing();
-    prevAttack = p1.attackTimer > 0 ? p1.attackId : null;
+    for (const fighter of [p1, p2]) {
+      if (fighter.attackId && fighter.attackTimer > 0 && fighter.attackId !== prevAttack[fighter.id]) {
+        sfx.swing(strikeKind(fighter));
+      }
+      prevAttack[fighter.id] = fighter.attackTimer > 0 ? fighter.attackId : null;
+    }
     const hits = resolveRealmCombat(p1, p2, fx, dt) || [];
     if (drill) {
       for (const hit of hits) drill.contact(hit,p1.guarding);
       cue.textContent = drill.cue;
       if (drill.complete) finish('win');
     }
+    if (!drill) {
+      const received=hits.find(h=>h.victim===p1.id);
+      if(received || (striking && !p2.attackTimer && evaded(p2,p1))) {
+        reaction=received ? (received.guarded?'Blocked':'') : 'Dodged';
+        reactionTime=.55;
+      }
+    }
     if (hits.length) {
       hitStop = 0.065;
-      if (wallMs <= 100) shakePx = Math.max(shakePx, 4);
+      if (!reduced.matches && wallMs <= 100) shakePx = Math.max(shakePx, 4);
       const dealt = Math.round(hits.reduce((sum, hit) => sum + (hit.dmg || 0), 0));
       if (dealt > 0) showBattleDamage(`-${dealt}`);
-      sfx.hit();
+      for (const hit of hits) playHitCue(hit);
     }
     fx.update(realDt);
 
@@ -259,7 +297,7 @@ export async function runRealmBattle({
     const midY = Math.max(p1.y, p2.y) * 0.5 + 1.3;
     let jx = 0;
     let jy = 0;
-    if (wallMs <= 100 && shakePx > 0.15) {
+    if (!reduced.matches && wallMs <= 100 && shakePx > 0.15) {
       shakePhase += realDt * 8 * Math.PI * 2;
       const dist = 13.5;
       const viewH = Math.max(1, hostEl.clientHeight || 800);
